@@ -35,7 +35,7 @@ import {
 export function WebSpotDetail() {
   const { id } = useParams()
   const { state, update, storageProtected } = useApp()
-  const { result, toggleSaved, savedSpots } = useWebSearch()
+  const { result, personal, toggleSaved, savedSpots } = useWebSearch()
   const navigate = useNavigate()
   const location = useLocation()
   const back = useBack(
@@ -49,7 +49,15 @@ export function WebSpotDetail() {
   const visitedSpot = visited?.kind === 'web' ? visited.spot : undefined
   // Keep this view usable after removing a saved item, until leaving the screen.
   const original = state.savedWebSpots.find((s) => s.id === id) ?? visitedSpot
-  const found = result?.spots.find((s) => s.id === id || (original && sameWebSpot(s, original)))
+  const searchResults = location.state?.personal
+    ? [personal?.result, result]
+    : [result, personal?.result]
+  const sourceResult = searchResults.find((r) =>
+    r?.spots.some((s) => s.id === id || (original && sameWebSpot(s, original))),
+  )
+  const found = sourceResult?.spots.find(
+    (s) => s.id === id || (original && sameWebSpot(s, original)),
+  )
   const stored = savedSpots.find((s) => s.id === id || (original && sameWebSpot(s, original)))
   const current =
     stored && found
@@ -93,7 +101,7 @@ export function WebSpotDetail() {
       <div className="detail-body page-pad">
         <WebSpotStatus spot={spot} />
         <RecommendationBadges spot={spot} />
-        <WebSpotHobby spot={spot} />
+        <WebSpotHobby spot={spot} personal={sourceResult?.query.purpose === 'preferences'} />
         <h1>{spot.name}</h1>
         <p className="detail-subtitle">{spot.area}</p>
         <p className="body-copy">{spot.summary}</p>
@@ -118,8 +126,8 @@ export function WebSpotDetail() {
             : 'AIが検索情報を整理した候補です。施設への確認は行っていません。訪問前に出典で最新情報を確認してください。'}
         </p>
         <WebSpotSource spot={spot} />
-        {found && result?.searchAttribution && (
-          <GoogleSearchAttribution html={result.searchAttribution.html} />
+        {found && sourceResult?.searchAttribution && (
+          <GoogleSearchAttribution html={sourceResult.searchAttribution.html} />
         )}
         <InfoRows
           rows={[

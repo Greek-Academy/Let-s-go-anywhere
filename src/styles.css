@@ -2144,6 +2144,37 @@ small {
   color: var(--teal);
   font-size: 13px;
 }
+.personal-recommendations {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.personal-recommendation-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--teal);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  margin-bottom: 10px;
+}
+.personal-recommendation-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--teal);
+  background: #edf7f3;
+  padding: 4px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.personal-recommendation-note {
+  padding: 16px;
+  border-radius: 12px;
+  background: #f3f8f5;
+  color: var(--muted);
+  font-size: 13px;
+}
 .saved-link {
   border: 1px solid #e6ede2;
   border-radius: 13px;

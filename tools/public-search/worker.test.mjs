@@ -1,5 +1,6 @@
 import { eventDates } from '../../src/domain/eventSearch.ts'
 import { placeLookupQuery } from '../../src/domain/placeLookup.ts'
+import { preferenceQuery } from '../../src/domain/preferenceQuery.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -73,6 +74,7 @@ function fixture(options = {}) {
         ...query,
         ...(input.purpose === 'events' ? { purpose: 'events', eventDates: input.eventDates } : {}),
         ...(input.purpose === 'place-lookup' ? placeLookupQuery(input.name) : {}),
+        ...(input.purpose === 'preferences' ? preferenceQuery(query, input.preferenceTags) : {}),
       }),
     )
   }
@@ -159,6 +161,23 @@ test('authenticated name lookup counts usage and preserves the last discovery re
   )
   assert.equal(
     (await f.send('owner', 'compare', { query: lookup, headers: { 'X-Test-Code': 'wrong' } }))
+      .status,
+    403,
+  )
+  assert.equal(f.paid().length, 4)
+})
+
+test('personal recommendations use the same authentication and allowance without overwriting normal results', async () => {
+  const f = fixture()
+  const before = await (await f.send('owner')).json()
+  const personalized = preferenceQuery(query, ['自然'])
+  const response = await f.send('owner', 'compare', { query: personalized })
+  assert.equal(response.status, 200)
+  assert.equal((await response.json()).query.purpose, 'preferences')
+  assert.deepEqual(await (await f.send('owner', 'comparison-result')).json(), before)
+  assert.equal((await (await f.send('owner', 'comparison-status')).json()).attemptCount, 2)
+  assert.equal(
+    (await f.send('owner', 'compare', { query: personalized, headers: { 'X-Test-Code': 'wrong' } }))
       .status,
     403,
   )

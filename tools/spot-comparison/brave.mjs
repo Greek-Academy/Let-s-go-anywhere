@@ -1,6 +1,7 @@
 import { comparisonDefinition, sourceUrl } from './core.mjs'
 import { PilotError } from '../spot-research/core.mjs'
 import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
+import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 
 export const BRAVE_SEARCH_LIMIT = 4
 
@@ -19,13 +20,15 @@ export function braveQueries(query) {
   )
   hobbies.forEach((hobby, index) => groups[index % groups.length].push(hobby))
   const theme =
-    query.drive?.mode === 'conditions'
-      ? [...query.drive.activities, query.drive.timing, query.drive.road, query.drive.pace]
-          .filter((v) => v !== 'こだわらない')
-          .join(' ')
-      : query.drive?.mode === 'default'
-        ? ''
-        : query.theme
+    query.purpose === PREFERENCE_PURPOSE
+      ? query.preferenceTags.join(' ')
+      : query.drive?.mode === 'conditions'
+        ? [...query.drive.activities, query.drive.timing, query.drive.road, query.drive.pace]
+            .filter((v) => v !== 'こだわらない')
+            .join(' ')
+        : query.drive?.mode === 'default'
+          ? ''
+          : query.theme
   const variants = [
     '日帰り おすすめ 観光スポット',
     '周辺県 おでかけ 行き先 一覧',

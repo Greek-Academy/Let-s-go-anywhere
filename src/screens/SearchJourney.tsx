@@ -109,7 +109,9 @@ export function SearchJourney() {
   const [initiated, setInitiated] = useState(false)
   const started = useRef(false)
   const leavingWithResults = useRef(false)
-  const ready = initiated && !web.loading && !web.error && !!web.result?.spots.length
+  // The ordinary results are usable while the separate preference search continues.
+  const ready =
+    initiated && !web.error && !!(web.result?.spots.length || web.personal?.result?.spots.length)
   const settled = initiated && web.homeSearchState === 'done' && !web.loading && !gps.loading
   const empty = settled && !!web.result && !web.result.spots.length
   const failure = !ready && settled

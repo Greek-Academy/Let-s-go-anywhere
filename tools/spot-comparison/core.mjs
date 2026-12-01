@@ -12,6 +12,7 @@ import {
 import tags from '../../src/data/recommendationTags.json' with { type: 'json' }
 import { groupPlaces } from '../../src/domain/placeIdentity.ts'
 import { providerCandidateLimits } from '../../src/domain/searchLimits.ts'
+import { PREFERENCE_PURPOSE, decodePreferenceTags } from '../../src/domain/preferenceQuery.ts'
 import {
   placeLookupQuery,
   PLACE_LOOKUP_PURPOSE,
@@ -51,6 +52,22 @@ export function localComparisonLimit(value = COMPARISON_LIMIT) {
 export const PRICING_DATE = '2026-10-04'
 
 export function validateComparisonQuery(input) {
+  if (input?.purpose === PREFERENCE_PURPOSE) {
+    try {
+      const { purpose, preferenceTags, ...ordinary } = input
+      const parsed = validateComparisonQuery(ordinary)
+      if (
+        parsed.drive &&
+        (parsed.drive.mode !== 'conditions' ||
+          parsed.drive.hobbies.length ||
+          parsed.drive.activities.length)
+      )
+        throw new Error('好みの検索には選択中の趣味や活動を指定できません。')
+      return { ...parsed, purpose, preferenceTags: decodePreferenceTags(preferenceTags) }
+    } catch (error) {
+      throw new PilotError('input', error.message)
+    }
+  }
   if (input?.purpose === PLACE_LOOKUP_PURPOSE) {
     try {
       if (
@@ -218,9 +235,15 @@ Use at most ${searchLimit} web searches. Prefer facility/organizer/official tour
     (valid.drive ? driveInstructions : baseInstructions) +
     (hobbies.length
       ? ` Balance distinct candidates across hobbyTargets; do not spend all candidates on one hobby. Each candidate must include matchedHobbies listing ONLY supplied hobbies supported by its cited source and explanation in matchReason. A place may support several hobbies, but counts as one candidate, not several. Do not label an ordinary shop as music/art/hot springs without source evidence. If one hobby has insufficient evidence, use other selected hobbies for spare slots; never invent a match to meet a target. Keep the existing search-call limit.`
+      : '') +
+    (valid.purpose === PREFERENCE_PURPOSE
+      ? ' This is a separate recommendation search based on the user’s liked and visited places. Use ONLY preferenceTags for the interests, independently of any current hobby selections or free-text wishes. These are tentative positive place characteristics, not demographic or sensitive personal traits. Keep the supplied departure point and driving constraints. Prefer concrete new destinations with source-supported connections to preferenceTags and explain that connection concisely in matchReason. Do not claim that the user has visited a result or disclose a visit history.'
       : '')
   const station = railStation(valid.stationId)
   const input = JSON.stringify({
+    ...(valid.purpose === PREFERENCE_PURPOSE
+      ? { purpose: valid.purpose, preferenceTags: valid.preferenceTags }
+      : {}),
     region: valid.region,
     theme: valid.theme,
     ...(valid.location
@@ -389,6 +412,13 @@ export function buildGeminiEvidenceRequest(query, evidence) {
   return {
     systemInstruction: {
       parts: [
+        ...(query.purpose === PREFERENCE_PURPOSE
+          ? [
+              {
+                text: 'This separate recommendation panel uses conditions.preferenceTags derived from liked and visited places. Select places with source-supported connections to those tags, independently of current hobby choices. Preserve the departure point and driving constraints. Explain the place-characteristic connection in matchReason; never infer sensitive traits or claim the user has visited a candidate.',
+              },
+            ]
+          : []),
         {
           text:
             query.purpose === PLACE_LOOKUP_PURPOSE

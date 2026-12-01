@@ -2,7 +2,8 @@ import { WebSpotFacts } from './WebSpotFacts'
 import { providerNames } from '../domain/recommendations'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Heart, ExternalLink } from 'lucide-react'
+import { Heart, ExternalLink, Sparkles } from 'lucide-react'
+import { PREFERENCE_CARD_LABEL } from '../domain/preferenceQuery'
 import { SpotIllustration } from './SpotIllustration'
 import { spotIllustrationKind } from '../data/spotIllustrations'
 import type { WebSpot } from '../domain/webSearch'
@@ -39,7 +40,13 @@ export function WebSpotStatus({ spot }: { spot: WebSpot }) {
     </Tag>
   )
 }
-export function WebSpotHobby({ spot }: { spot: WebSpot }) {
+export function WebSpotHobby({ spot, personal = false }: { spot: WebSpot; personal?: boolean }) {
+  if (personal)
+    return (
+      <span className="web-spot-hobby personal-recommendation-label">
+        <Sparkles size={13} aria-hidden="true" /> {PREFERENCE_CARD_LABEL}
+      </span>
+    )
   return spot.hobby ? (
     <span className="web-spot-hobby" aria-label={`この候補に反映した趣味：${spot.hobby}`}>
       {spot.hobby}
@@ -97,7 +104,7 @@ export function searchDate(value: string): string {
     minute: '2-digit',
   })
 }
-export function WebSpotCard({ spot }: { spot: WebSpot }) {
+export function WebSpotCard({ spot, personal = false }: { spot: WebSpot; personal?: boolean }) {
   const navigate = useNavigate()
   const { state, storageProtected } = useApp()
   const { toggleSaved } = useWebSearch()
@@ -108,7 +115,7 @@ export function WebSpotCard({ spot }: { spot: WebSpot }) {
         className="event-photo-button"
         data-focus-key={`web-spot:${spot.id}`}
         aria-label={`${spot.name}の詳細を見る`}
-        onClick={() => navigate(`/web-spots/${spot.id}`)}
+        onClick={() => navigate(`/web-spots/${spot.id}`, { state: { personal } })}
       >
         <WebSpotImage spot={spot} className="event-photo" />
       </button>
@@ -122,8 +129,11 @@ export function WebSpotCard({ spot }: { spot: WebSpot }) {
         <Heart size={20} fill={saved ? 'currentColor' : 'none'} strokeWidth={1.8} />
       </button>
       <div className="event-card-body">
-        <button className="card-title-button" onClick={() => navigate(`/web-spots/${spot.id}`)}>
-          <WebSpotHobby spot={spot} />
+        <button
+          className="card-title-button"
+          onClick={() => navigate(`/web-spots/${spot.id}`, { state: { personal } })}
+        >
+          <WebSpotHobby spot={spot} personal={personal} />
           <h3>{spot.name}</h3>
         </button>
         <WebSpotFacts spot={spot} compact />

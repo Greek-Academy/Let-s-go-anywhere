@@ -1,5 +1,6 @@
 import { withoutSearchCoordinates } from '../../src/domain/discoveryLocation.ts'
 import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
+import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 import { PilotError } from '../spot-research/core.mjs'
 import { validateComparisonQuery } from '../spot-comparison/core.mjs'
 import { runComparison } from '../spot-comparison/providers.mjs'
@@ -238,7 +239,9 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
         }
         const state = result.reports.every((r) => r.state === 'completed') ? 'completed' : 'failed'
         // A personal lookup must not replace the last restorable discovery search.
-        const rememberResult = result.spots.length > 0 && query.purpose !== PLACE_LOOKUP_PURPOSE
+        const rememberResult =
+          result.spots.length > 0 &&
+          ![PLACE_LOOKUP_PURPOSE, PREFERENCE_PURPOSE].includes(query.purpose)
         await env.DB.prepare(
           `UPDATE attempts SET state = ?,
            result = CASE WHEN ? THEN ? ELSE result END,
