@@ -1,4 +1,6 @@
 import { decodePlaceRating } from './placeRating'
+import { PLACE_LOOKUP_PURPOSE, PLACE_LOOKUP_REGION } from './placeLookup'
+import { PREFERENCE_PURPOSE, decodePreferenceTags } from './preferenceQuery'
 import type { PlaceRating } from './placeRating'
 import { decodeEventDates, decodeEventSchedule, sameEventDates } from './eventSearch'
 import type { EventDates, EventSchedule } from './eventSearch'
@@ -42,7 +44,8 @@ export interface WebSearchResult {
   spots: WebSpot[]
   query: {
     drive?: DriveQuery
-    purpose?: 'events'
+    purpose?: 'events' | typeof PLACE_LOOKUP_PURPOSE | typeof PREFERENCE_PURPOSE
+    preferenceTags?: string[]
     eventDates?: EventDates
     region: string
     theme: string
@@ -161,7 +164,10 @@ export async function parseWebSearchResult(
     throw new Error('ドライブの検索条件と結果が一致しません。')
   const dates = query.purpose === 'events' ? decodeEventDates(query.eventDates) : undefined
   if (
-    (query.purpose !== undefined && query.purpose !== 'events') ||
+    (query.purpose !== undefined &&
+      query.purpose !== 'events' &&
+      query.purpose !== PREFERENCE_PURPOSE &&
+      query.purpose !== PLACE_LOOKUP_PURPOSE) ||
     (dates
       ? query.theme !== 'イベント' || data.kind !== 'comparison'
       : query.eventDates !== undefined) ||
@@ -169,6 +175,27 @@ export async function parseWebSearchResult(
     !sameEventDates(expected.eventDates, dates)
   )
     throw new Error('イベントの検索条件と結果が一致しません。')
+  const preferenceTags =
+    query.purpose === PREFERENCE_PURPOSE ? decodePreferenceTags(query.preferenceTags) : undefined
+  if (
+    JSON.stringify(preferenceTags) !== JSON.stringify(expected.preferenceTags) ||
+    (query.purpose !== PREFERENCE_PURPOSE && query.preferenceTags !== undefined) ||
+    (query.purpose === PREFERENCE_PURPOSE &&
+      (data.kind !== 'comparison' ||
+        (drive &&
+          (drive.mode !== 'conditions' || drive.hobbies.length || drive.activities.length))))
+  )
+    throw new Error('好みの検索条件と結果が一致しません。')
+  if (
+    query.purpose === PLACE_LOOKUP_PURPOSE &&
+    (data.kind !== 'comparison' ||
+      query.region !== PLACE_LOOKUP_REGION ||
+      query.drive !== undefined ||
+      query.location !== undefined ||
+      query.stationId !== undefined ||
+      query.locationSearch !== undefined)
+  )
+    throw new Error('場所名の検索条件と結果が一致しません。')
   if (
     (expected.location !== undefined &&
       (!validDiscoveryCenter(query.location) || !sameCenter(query.location, expected.location))) ||
@@ -292,6 +319,8 @@ export async function parseWebSearchResult(
     query: {
       ...(drive ? { drive } : {}),
       ...(dates ? { purpose: 'events' as const, eventDates: dates } : {}),
+      ...(query.purpose === PLACE_LOOKUP_PURPOSE ? { purpose: PLACE_LOOKUP_PURPOSE } : {}),
+      ...(preferenceTags ? { purpose: PREFERENCE_PURPOSE, preferenceTags } : {}),
       region: shortText(query.region, 120),
       theme: shortText(query.theme, 80),
       ...(typeof query.stationId === 'string' ? { stationId: query.stationId } : {}),

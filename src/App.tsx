@@ -28,6 +28,7 @@ import { SearchJourney } from './screens/SearchJourney'
 import { DriveGuide } from './screens/DriveGuide'
 import { Arrival } from './screens/Arrival'
 import { Saved } from './screens/Saved'
+import { Visited } from './screens/Visited'
 import { RealCars, RealStationDetail, CarMapSources } from './screens/RealCars'
 import { Cars, StationDetail } from './screens/Cars'
 import { CarSearch } from './screens/CarSearch'
@@ -106,6 +107,7 @@ function AppRoutes() {
         <Route path="/web-spots/:id" element={<WebSpotDetail />} />
         <Route path="/events/:id/arrival" element={<Arrival />} />
         <Route path="/saved" element={<Saved />} />
+        <Route path="/visited" element={<Visited />} />
         <Route
           path="/saved/cloud/preparation"
           element={

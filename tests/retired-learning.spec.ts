@@ -16,6 +16,7 @@ test('old learning URLs replace their history entry and retain a single active t
   await expect(navigation.getByRole('button')).toHaveText([
     '見つける',
     '行きたい',
+    '行ったところ',
     '車を探す',
     'マイページ',
   ])

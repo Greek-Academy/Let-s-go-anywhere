@@ -6,6 +6,8 @@ import { DriveConditions, HobbyChoices } from '../components/DriveSearchControls
 import type { SearchDraft } from '../state/WebSearchState'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
 import { ShareCandidateButton } from '../sharing/components'
+import { VisitButton } from '../components/VisitButton'
+import { outingDestination } from '../domain/visitedPlaces'
 import { fromOuting } from '../sharing/candidates'
 import { ExternalModal } from '../components/ExternalLinkModal'
 import { evaluateOuting, outingStateLabels } from '../domain/outingLifecycle'
@@ -557,7 +559,7 @@ export function Discover() {
           }}
         >
           <p className="body-copy">
-            現在地を一度取得し、その地点からドライブ先を探します。許可したあとに検索を1回実行し、候補をホームに表示します。
+            現在地を一度取得し、その地点からドライブ先を探します。許可したあとに検索し、候補をホームに表示します。
           </p>
           {locationIntent === 'default' && (
             <p className="body-copy">
@@ -570,7 +572,9 @@ export function Discover() {
             約100m単位に丸めた位置と検索条件を接続先のAI（OpenAI・Anthropic、またはGoogleのGemini）へ、経路計算が有効な場合はGoogle
             Mapsへ送ります。Brave検索を利用する場合は、近くの駅・地域名と検索条件をBraveへ送ります。位置は端末・検索履歴・共有リストに保存せず、移動を追跡しません。取得から10分間だけメモリ内で利用します。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。
           </p>
-          <p className="small muted">新しい実検索にはAPI料金がかかります。</p>
+          <p className="small muted">
+            新しい実検索にはAPI料金がかかります。記録から好みを見つけられる場合は、あなた向けの候補も追加で検索します。
+          </p>
           {gps.error && (
             <p className="field-error" role="alert">
               {gps.error}
@@ -609,8 +613,8 @@ export function EventDetail() {
   const { id } = useParams()
   const outing = outings.find((o) => o.id === id)
   const navigate = useNavigate()
-  const back = useBack()
   const location = useLocation()
+  const back = useBack(location.state?.tab === 'visited' ? '/visited' : '/discover')
   const { state, update, toggleEvent, toast } = useApp()
   const [external, setExternal] = useState<'official' | 'map' | 'sns' | null>(null)
   const [goalOpen, setGoalOpen] = useState(false)
@@ -618,7 +622,7 @@ export function EventDetail() {
   if (!outing)
     return (
       <>
-        <Header back title="お出かけ" />
+        <Header back={back} title="お出かけ" />
         <EmptyState
           title="お出かけが見つかりません"
           description="一覧から、別のお出かけを探せます。"
@@ -631,7 +635,7 @@ export function EventDetail() {
   if (status.state === 'withdrawn')
     return (
       <div className="screen">
-        <Header back title="お出かけ" />
+        <Header back={back} title="お出かけ" />
         <div className="page-pad">
           <h1>このお出かけは掲載停止中です</h1>
           <OutingStatus outing={outing} detail />
@@ -694,6 +698,7 @@ export function EventDetail() {
           </p>
         </div>
         <p className="body-copy">{outing.description}</p>
+        <VisitButton destination={outingDestination(outing)} />
         <PrimaryButton
           icon={Heart}
           variant={saved ? 'secondary' : 'primary'}

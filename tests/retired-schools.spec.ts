@@ -14,6 +14,7 @@ test('retired URLs lead to home without a referral form or a back loop', async (
   await expect(navigation.getByRole('button')).toHaveText([
     '見つける',
     '行きたい',
+    '行ったところ',
     '車を探す',
     'マイページ',
   ])

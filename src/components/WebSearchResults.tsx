@@ -3,6 +3,7 @@ import { useWebSearch } from '../state/WebSearchState'
 import { useApp } from '../state/AppState'
 import { WebSpotCard } from './WebSpotCard'
 import { EmptyState } from './ui'
+import { PersonalRecommendations } from './PersonalRecommendations'
 
 export function WebSearchResults() {
   const { result, loading, waiting, cancelSearch, error, status } = useWebSearch()
@@ -19,7 +20,7 @@ export function WebSearchResults() {
         : ''
   return (
     <section className="web-search-results" aria-label="Web検索の結果" aria-busy={loading}>
-      {loading && (
+      {loading && !result && (
         <div className="notice" role="status">
           <div>
             <p>
@@ -75,6 +76,7 @@ export function WebSearchResults() {
               出典・形式・所要時間などの確認で{result.omitted}件を除外しました。
             </p>
           )}
+          <PersonalRecommendations />
         </>
       )}
       {status?.demo && (

@@ -1,6 +1,6 @@
 import { decodeDriveQuery, driveQuery, driveTheme, withoutDriveTravel } from '../domain/driveSearch'
 import type { DriveQuery } from '../domain/driveSearch'
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { parseWebSearchResult, sameWebSpot } from '../domain/webSearch'
 import { groupPlaces } from '../domain/placeIdentity'
@@ -18,6 +18,10 @@ import { railStation, stationRegion } from '../domain/railStations'
 import { searchTheme, searchThemeError } from '../domain/searchTheme'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
 import { isNativeApp } from '../platform/runtime'
+import { placeLookupQuery } from '../domain/placeLookup'
+import { preferenceQuery } from '../domain/preferenceQuery'
+import { inferPlacePreferences } from '../domain/placePreferences'
+import { useContent } from '../content/ContentProvider'
 
 export interface SearchDraft {
   drive?: DriveQuery
@@ -46,6 +50,8 @@ export type SearchPhase =
   'idle' | 'connecting' | 'waiting' | 'searching' | 'preparing' | 'complete' | 'error'
 type HomeSearchOptions = { retry?: boolean; stationId?: string; interactive?: boolean }
 interface SearchContext {
+  personal: PersonalSearch | null
+  preferences: ReturnType<typeof inferPlacePreferences>
   startHomeSearch: (options?: HomeSearchOptions) => void
   homeSearchState: 'idle' | 'locating' | 'ready' | 'done'
   searchPhase: SearchPhase
@@ -62,6 +68,11 @@ interface SearchContext {
   showSamples: () => void
   restoreComparison: () => Promise<void>
   toggleSaved: (spot: WebSpot) => void
+}
+interface PersonalSearch {
+  result: WebSearchResult | null
+  loading: boolean
+  error: string
 }
 const Context = createContext<SearchContext | null>(null)
 const unavailable =
@@ -130,8 +141,70 @@ function readStatus(value: unknown, method: SearchMethod): SearchStatus {
   return { ...s, ...(method === 'comparison' ? { kind: 'comparison' as const } : {}) }
 }
 
+/** Independent result: lookup never updates home search filters, results or history. */
+export async function lookupPlaceByName(
+  name: string,
+  signal: AbortSignal,
+): Promise<WebSearchResult> {
+  return additionalComparison(placeLookupQuery(name), signal)
+}
+async function additionalComparison(
+  query: WebSearchResult['query'],
+  signal: AbortSignal,
+  expectedMode?: WebSearchResult['mode'],
+): Promise<WebSearchResult> {
+  if (!publicSearchOrigin && (!import.meta.env.DEV || isNativeApp)) throw new Error(unavailable)
+  const config = readStatus(
+    await json(
+      await requestApi('/api/spot-search/comparison-status', {
+        signal,
+        cache: 'no-store',
+      }),
+    ),
+    'comparison',
+  )
+  if (expectedMode && expectedMode !== (config.demo ? 'sample' : 'live'))
+    throw new Error('検索の接続先が変わりました。もう一度検索してください。')
+  if (!config.configured || config.enabled === false)
+    throw new Error('場所検索は現在利用できません。時間をおいてお試しください。')
+  if (config.busy) throw new Error('別の検索を実行中です。完了してから検索してください。')
+  if (
+    !config.demo &&
+    config.maxAttempts !== null &&
+    (config.attemptCount ?? config.attempts.length) >= config.maxAttempts
+  )
+    throw new Error('検索の利用上限に達しました。保存した場所は引き続き確認できます。')
+  signal.throwIfAborted()
+  const result = await parseWebSearchResult(
+    await json(
+      await requestApi('/api/spot-search/compare', {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(!publicSearchOrigin ? { 'X-Pilot-Token': config.token! } : {}),
+        },
+        body: JSON.stringify(query),
+      }),
+    ),
+    query,
+  )
+  if (
+    result.kind !== 'comparison' ||
+    result.mode !== (config.demo ? 'sample' : 'live') ||
+    (config.searchProvider === 'brave') !== (result.searchBackend === 'brave')
+  )
+    throw new Error('検索元と結果が一致しません。もう一度画面を開いてください。')
+  if (result.reports?.every((report) => report.state === 'failed'))
+    throw new Error(
+      result.reports[0].error ?? '検索を完了できませんでした。時間をおいてお試しください。',
+    )
+  return result
+}
+
 export function WebSearchProvider({ children }: { children: ReactNode }) {
   const { state, update, toast, memoryOnly, storageProtected } = useApp()
+  const { outings, source } = useContent()
   const gps = useDiscoveryLocation()
   const launchStarted = useRef(false)
   const launchSequence = useRef(0)
@@ -143,8 +216,13 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [waiting, setWaiting] = useState(false)
   type ViewKey = 'places' | 'default' | 'conditions'
-  type View = { active: boolean; error: string; result: WebSearchResult | null }
-  const emptyView = (): View => ({ active: false, error: '', result: null })
+  type View = {
+    active: boolean
+    error: string
+    result: WebSearchResult | null
+    personal: PersonalSearch | null
+  }
+  const emptyView = (): View => ({ active: false, error: '', result: null, personal: null })
   const [views, setViews] = useState<Record<ViewKey, View>>({
     places: emptyView(),
     default: emptyView(),
@@ -155,13 +233,19 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       ? state.discover.driveMode
       : 'places'
   const requestView = useRef<ViewKey>('places')
-  const { active, error, result } = views[viewKey]
+  const { active, error, result, personal } = views[viewKey]
+  const preferences = useMemo(
+    () => inferPlacePreferences(state, outings, result?.mode ?? 'live', source === 'sample'),
+    [state.savedWebSpots, state.savedEvents, state.visitedPlaces, outings, result?.mode, source],
+  )
   const setActive = (active: boolean) =>
     setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], active } }))
   const setError = (error: string) =>
     setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], error } }))
   const setResult = (result: WebSearchResult | null) =>
     setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], result } }))
+  const setPersonal = (personal: PersonalSearch | null) =>
+    setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], personal } }))
   const [status, setStatus] = useState<SearchStatus | null>(null)
   const running = useRef(false)
   const sequence = useRef(0)
@@ -172,7 +256,18 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
         Object.fromEntries(
           Object.entries(v).map(([key, view]) => [
             key,
-            { ...view, result: view.result ? withoutSearchCoordinates(view.result) : null },
+            {
+              ...view,
+              result: view.result ? withoutSearchCoordinates(view.result) : null,
+              personal: view.personal
+                ? {
+                    ...view.personal,
+                    result: view.personal.result
+                      ? withoutSearchCoordinates(view.personal.result)
+                      : null,
+                  }
+                : null,
+            },
           ]),
         ) as Record<ViewKey, View>,
     )
@@ -189,6 +284,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
         ...v,
         [key]: {
           ...v[key],
+          personal: null,
           error: '現在地の利用を終了しました。保存した候補は「行きたい」で確認できます。',
         },
       }))
@@ -240,6 +336,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
     setActive(true)
     setError('')
     setResult(null)
+    setPersonal(null)
     setStatus(null)
     setSearchPhase('error')
     if (
@@ -415,6 +512,39 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
         if (request === sequence.current) {
           setResult(next)
         }
+        if (request !== sequence.current) return
+        const preference = inferPlacePreferences(state, outings, next.mode, source === 'sample')
+        // Snapshot the history for this search. Saving/rating, changing tabs or hobbies
+        // never triggers a request; normal results appear before this optional second call.
+        if (
+          method === 'comparison' &&
+          preference.topics.length &&
+          next.reports?.some((report) => report.state === 'completed')
+        ) {
+          setPersonal({ result: null, loading: true, error: '' })
+          clearTimeout(timer)
+          timer = setTimeout(() => abort.abort(), 130_000)
+          try {
+            const recommended = await additionalComparison(
+              preferenceQuery(query, preference.topics),
+              abort.signal,
+              next.mode,
+            )
+            if (request === sequence.current)
+              setPersonal({ result: recommended, loading: false, error: '' })
+          } catch (error) {
+            if (request === sequence.current)
+              setPersonal({
+                result: null,
+                loading: false,
+                error: abort.signal.aborted
+                  ? '好みのおすすめを受け取れませんでした。通常の検索結果は引き続き確認できます。'
+                  : error instanceof Error
+                    ? error.message
+                    : '好みのおすすめを取得できませんでした。',
+              })
+          }
+        }
         break
       }
     } catch (e) {
@@ -495,7 +625,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       setSearchPhase('error')
       setViews((views) => ({
         ...views,
-        default: { active: true, result: null, error: unavailable },
+        default: { active: true, result: null, error: unavailable, personal: null },
       }))
       return
     }
@@ -601,7 +731,10 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
           next.query.drive?.mode === 'default' || next.query.drive?.mode === 'conditions'
             ? next.query.drive.mode
             : 'places'
-        setViews((v) => ({ ...v, [restoredKey]: { active: true, error: '', result: next } }))
+        setViews((v) => ({
+          ...v,
+          [restoredKey]: { active: true, error: '', result: next, personal: null },
+        }))
         update((s) => ({
           ...s,
           discover: {
@@ -644,6 +777,8 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        personal,
+        preferences,
         startHomeSearch,
         homeSearchState: startup,
         searchPhase,

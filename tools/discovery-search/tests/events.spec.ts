@@ -21,7 +21,11 @@ for (const category of ['イベント', '今週末']) {
     }
     const posts: Record<string, any>[] = []
     page.on('request', (r) => {
-      if (r.url().endsWith('/api/spot-search/compare')) posts.push(r.postDataJSON())
+      if (
+        r.url().endsWith('/api/spot-search/compare') &&
+        r.postDataJSON().purpose !== 'preferences'
+      )
+        posts.push(r.postDataJSON())
     })
     await page.addInitScript((s) => {
       if (!localStorage.getItem('driveplus.mock.v1'))
@@ -35,7 +39,9 @@ for (const category of ['イベント', '今週末']) {
     expect(posts).toHaveLength(0)
     await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
     await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
-    await expect(page.locator('.web-spot-card')).toHaveCount(10)
+    await expect(
+      page.locator('.web-search-results > .comparison-results .web-spot-card'),
+    ).toHaveCount(10)
     expect(posts).toHaveLength(1)
     expect(posts[0]).toMatchObject({ theme: 'カフェ', drive: driveQuery('free') })
     expect(posts[0]).not.toHaveProperty('purpose')

@@ -4,14 +4,20 @@ import { WebSpotCard } from './WebSpotCard'
 import { EmptyState } from './ui'
 import { GoogleSearchAttribution } from './GoogleSearchAttribution'
 
-export function ComparisonResults({ result }: { result: WebSearchResult }) {
+export function ComparisonResults({
+  result,
+  personal = false,
+}: {
+  result: WebSearchResult
+  personal?: boolean
+}) {
   const searchFailed = result.reports?.some((report) => report.state === 'failed')
   return (
     <div className="comparison-results">
       {result.spots.length ? (
         <div className="event-list">
           {result.spots.map((spot) => (
-            <WebSpotCard key={spot.id} spot={spot} />
+            <WebSpotCard key={spot.id} spot={spot} personal={personal} />
           ))}
         </div>
       ) : (
