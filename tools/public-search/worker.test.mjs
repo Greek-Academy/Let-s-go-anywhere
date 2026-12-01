@@ -1,4 +1,5 @@
 import { eventDates } from '../../src/domain/eventSearch.ts'
+import { placeLookupQuery } from '../../src/domain/placeLookup.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -71,6 +72,7 @@ function fixture(options = {}) {
       comparisonSample(provider, {
         ...query,
         ...(input.purpose === 'events' ? { purpose: 'events', eventDates: input.eventDates } : {}),
+        ...(input.purpose === 'place-lookup' ? placeLookupQuery(input.name) : {}),
       }),
     )
   }
@@ -137,6 +139,30 @@ test('authenticated comparison, private free restore, no key leakage or extra AI
   }
   assert.equal(r.headers.get('Access-Control-Allow-Origin'), origin)
   assert.equal(r.headers.get('Cache-Control'), 'no-store')
+})
+
+test('authenticated name lookup counts usage and preserves the last discovery result', async () => {
+  const f = fixture()
+  const before = await (await f.send('owner')).json()
+  const lookup = placeLookupQuery('高尾山')
+  const response = await f.send('owner', 'compare', { query: lookup })
+  assert.equal(response.status, 200)
+  const result = await response.json()
+  assert.equal(result.spots[0].name, '高尾山（検索サンプル）')
+  assert.deepEqual(result.query, lookup)
+  assert.deepEqual(await (await f.send('owner', 'comparison-result')).json(), before)
+  assert.equal((await (await f.send('owner', 'comparison-status')).json()).attemptCount, 2)
+  assert.equal(f.paid().length, 4)
+  assert.equal(
+    (await f.send('owner', 'compare', { query: { ...lookup, stationId: '100216' } })).status,
+    400,
+  )
+  assert.equal(
+    (await f.send('owner', 'compare', { query: lookup, headers: { 'X-Test-Code': 'wrong' } }))
+      .status,
+    403,
+  )
+  assert.equal(f.paid().length, 4)
 })
 
 test('unlimited attempts preserve usage and free restore, with atomic per-account concurrency', async () => {

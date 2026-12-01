@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './support/mapFixture'
 import { createInitialState } from '../src/state/model'
 import { decodeStoredState, STORAGE_KEY } from '../src/state/storage'
-import { addVisitedPlace, webDestination } from '../src/domain/visitedPlaces'
+import { addVisitedPlace, rateVisitedPlace, webDestination } from '../src/domain/visitedPlaces'
 import type { VisitedPlace } from '../src/domain/visitedPlaces'
 import type { WebSpot } from '../src/domain/webSearch'
 
@@ -99,6 +99,7 @@ test('malformed, duplicate and oversized visits protect the stored record', () =
     [{ ...visit, kind: 'unknown' }],
     [{ ...visit, recordedAt: '2026-02-30T00:00:00Z' }],
     [{ ...visit, id: 'mismatched-id' }],
+    ...[0, 6, 1.5, '5', null].map((rating) => [{ ...visit, rating }]),
     [{ ...visit, spot: { ...spot, sourceUrl: 'javascript:alert(1)' } }],
     [{ ...visit, spot: { ...spot, googleRating: { rating: 4.5 } } }],
     Array.from({ length: 501 }, (_, index) => ({
@@ -125,6 +126,42 @@ test('empty tab explains how to collect places and opens the wishlist', async ({
   await expect(page.getByRole('heading', { name: '最初の思い出を残そう' })).toBeVisible()
   await page.getByRole('button', { name: '行きたいから選ぶ' }).click()
   await expect(page).toHaveURL(/#\/saved$/)
+})
+
+test('personal ratings round-trip without changing the snapshot, date or legacy unrated visits', () => {
+  const before = { ...createInitialState(), visitedPlaces: [visit], savedWebSpots: [spot] }
+  const rated = { ...before, visitedPlaces: rateVisitedPlace(before.visitedPlaces, visit, 5) }
+  expect(rated.visitedPlaces[0]).toEqual({ ...visit, rating: 5 })
+  expect(decodeStoredState(JSON.stringify(rated))).toEqual({ state: rated, problem: null })
+  expect(before.visitedPlaces[0]).not.toHaveProperty('rating')
+  expect(rateVisitedPlace(rated.visitedPlaces, visit, null)).toEqual([visit])
+})
+
+test('rate from one to five stars, edit from detail, clear and preserve across reload', async ({
+  page,
+}) => {
+  await seed(page, { visitedPlaces: [visit] })
+  const rating = page.getByRole('group', { name: `${spot.name}の自分の評価`, exact: true })
+  await expect(rating).toContainText('未評価')
+  for (const stars of [1, 2, 3, 4, 5]) {
+    await rating.getByRole('button', { name: `${stars}つ星`, exact: true }).click()
+    await expect.poll(async () => (await stored(page)).visitedPlaces[0].rating).toBe(stars)
+  }
+  await page.reload()
+  await expect(rating.getByRole('button', { name: '5つ星' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.getByRole('button', { name: `${spot.name}の詳細を見る` }).click()
+  await rating.getByRole('button', { name: '3つ星' }).click()
+  await visitedTab(page).click()
+  await expect(rating).toContainText('3 / 5')
+  expect((await stored(page)).visitedPlaces[0].recordedAt).toBe(stamp)
+  await rating.getByRole('button', { name: '評価を解除' }).click()
+  await expect.poll(async () => (await stored(page)).visitedPlaces[0].rating).toBeUndefined()
+  await page.reload()
+  await expect(rating).toContainText('未評価')
+  expect((await stored(page)).savedWebSpots).toEqual([])
 })
 
 test('sample outing can be collected without wishlist changes and survives reload', async ({
@@ -215,6 +252,7 @@ test('protected storage disables additions and removals without rewriting origin
   await expect(
     page.getByRole('button', { name: `${spot.name}の訪問記録を削除`, exact: true }),
   ).toBeDisabled()
+  await expect(page.getByRole('button', { name: '4つ星', exact: true })).toBeDisabled()
   await page.goto('/#/events/fuji')
   await expect(page.getByRole('button', { name: '行ったところに追加', exact: true })).toBeDisabled()
   expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe(before)

@@ -187,12 +187,17 @@ const schema: Record<keyof AppState, Rule> = {
         source.kind === 'web'
           ? { spot: (spot: unknown) => decodeSavedWebSpots([spot])[0] }
           : { title: text, area: text }
-      const place = shape({
-        kind: oneOf(['outing', 'web']),
-        id,
-        recordedAt: date,
-        ...fields,
-      })(source) as VisitedPlace
+      const place = shape(
+        {
+          kind: oneOf(['outing', 'web']),
+          id,
+          recordedAt: date,
+          rating: number(1, 5, true),
+          ...fields,
+        },
+        {},
+        ['rating'],
+      )(source) as VisitedPlace
       if (
         (place.kind === 'web' && place.id !== place.spot.id) ||
         places.some((previous) => sameDestination(previous, place))

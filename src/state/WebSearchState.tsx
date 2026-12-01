@@ -18,6 +18,7 @@ import { railStation, stationRegion } from '../domain/railStations'
 import { searchTheme, searchThemeError } from '../domain/searchTheme'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
 import { isNativeApp } from '../platform/runtime'
+import { placeLookupQuery } from '../domain/placeLookup'
 
 export interface SearchDraft {
   drive?: DriveQuery
@@ -128,6 +129,59 @@ function readStatus(value: unknown, method: SearchMethod): SearchStatus {
   )
     throw new Error('検索の利用状態を確認できません。自動では再検索しません。')
   return { ...s, ...(method === 'comparison' ? { kind: 'comparison' as const } : {}) }
+}
+
+/** Independent result: lookup never updates home search filters, results or history. */
+export async function lookupPlaceByName(
+  name: string,
+  signal: AbortSignal,
+): Promise<WebSearchResult> {
+  const query = placeLookupQuery(name)
+  if (!publicSearchOrigin && (!import.meta.env.DEV || isNativeApp)) throw new Error(unavailable)
+  const config = readStatus(
+    await json(
+      await requestApi('/api/spot-search/comparison-status', {
+        signal,
+        cache: 'no-store',
+      }),
+    ),
+    'comparison',
+  )
+  if (!config.configured || config.enabled === false)
+    throw new Error('場所検索は現在利用できません。時間をおいてお試しください。')
+  if (config.busy) throw new Error('別の検索を実行中です。完了してから検索してください。')
+  if (
+    !config.demo &&
+    config.maxAttempts !== null &&
+    (config.attemptCount ?? config.attempts.length) >= config.maxAttempts
+  )
+    throw new Error('検索の利用上限に達しました。保存した場所は引き続き確認できます。')
+  signal.throwIfAborted()
+  const result = await parseWebSearchResult(
+    await json(
+      await requestApi('/api/spot-search/compare', {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(!publicSearchOrigin ? { 'X-Pilot-Token': config.token! } : {}),
+        },
+        body: JSON.stringify(query),
+      }),
+    ),
+    query,
+  )
+  if (
+    result.kind !== 'comparison' ||
+    result.mode !== (config.demo ? 'sample' : 'live') ||
+    (config.searchProvider === 'brave') !== (result.searchBackend === 'brave')
+  )
+    throw new Error('検索元と結果が一致しません。もう一度画面を開いてください。')
+  if (result.reports?.every((report) => report.state === 'failed'))
+    throw new Error(
+      result.reports[0].error ?? '検索を完了できませんでした。時間をおいてお試しください。',
+    )
+  return result
 }
 
 export function WebSearchProvider({ children }: { children: ReactNode }) {

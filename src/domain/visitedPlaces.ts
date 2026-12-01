@@ -9,7 +9,22 @@ export type VisitDestination =
   | { kind: 'outing'; id: string; title: string; area: string }
   | { kind: 'web'; id: string; spot: WebSpot }
 
-export type VisitedPlace = VisitDestination & { recordedAt: string }
+export const visitRatings = [1, 2, 3, 4, 5] as const
+export type VisitRating = (typeof visitRatings)[number]
+export type VisitedPlace = VisitDestination & { recordedAt: string; rating?: VisitRating }
+
+export function rateVisitedPlace(
+  places: VisitedPlace[],
+  destination: VisitDestination,
+  rating: VisitRating | null,
+): VisitedPlace[] {
+  if (rating !== null && !visitRatings.includes(rating)) return places
+  return places.map((place) => {
+    if (!sameDestination(place, destination)) return place
+    const { rating: _rating, ...rest } = place
+    return rating === null ? rest : { ...rest, rating }
+  })
+}
 
 export function outingDestination(outing: Outing): VisitDestination {
   return { kind: 'outing', id: outing.id, title: outing.title, area: outing.area }

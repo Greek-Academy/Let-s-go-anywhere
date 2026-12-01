@@ -1,4 +1,5 @@
 import { withoutSearchCoordinates } from '../../src/domain/discoveryLocation.ts'
+import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -124,7 +125,7 @@ export function createComparison({
             { providers: reports, placeRatings: result.placeRatings },
             Date.now() - started,
           )
-        if (searchProvider !== 'comparison') return result
+        if (searchProvider !== 'comparison' || query.purpose === PLACE_LOOKUP_PURPOSE) return result
         if (demo) sampleResult = withoutSearchCoordinates(result)
         else {
           mkdirSync(directory, { recursive: true, mode: 0o700 })

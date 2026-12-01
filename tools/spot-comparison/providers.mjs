@@ -14,6 +14,7 @@ import { searchBrave, braveEvidence } from './brave.mjs'
 import { comparisonSample } from './sample.mjs'
 import { addDrivingTimes } from './routes.mjs'
 import { providerCandidateLimits } from '../../src/domain/searchLimits.ts'
+import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 
 // Keep diagnostics useful without copying upstream messages, URLs, keys or coordinates.
 function failureDetails(error, source) {
@@ -217,7 +218,12 @@ export async function runComparison({
     fetcher,
   })
 
-  const rated = await addPlaceRatings(driving.spots, { apiKey: placesApiKey, demo, fetcher })
+  // The visitor supplies their own stars; named lookups need no Google rating request.
+  const rated = await addPlaceRatings(driving.spots, {
+    apiKey: query.purpose === PLACE_LOOKUP_PURPOSE ? undefined : placesApiKey,
+    demo,
+    fetcher,
+  })
   return {
     ...combined,
     ...(searchProvider === 'brave' ? { searchBackend: 'brave' } : {}),

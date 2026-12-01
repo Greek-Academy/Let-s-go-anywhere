@@ -1,5 +1,6 @@
 import { comparisonDefinition, sourceUrl } from './core.mjs'
 import { PilotError } from '../spot-research/core.mjs'
+import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 
 export const BRAVE_SEARCH_LIMIT = 4
 
@@ -7,6 +8,8 @@ export const BRAVE_SEARCH_LIMIT = 4
 // The precise (rounded) origin and all conditions still go to Gemini and Routes.
 export function braveQueries(query) {
   const input = JSON.parse(comparisonDefinition(query).input)
+  if (query.purpose === PLACE_LOOKUP_PURPOSE)
+    return [`${input.name} 公式 所在地`, `${input.name} 観光協会 施設名`]
   const origin = input.station ?? input.nearbyReference
   const place = `${origin.prefecture} ${origin.name}発`
   const hobbies = query.drive?.hobbies ?? []

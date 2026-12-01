@@ -2076,6 +2076,74 @@ small {
   flex: 0 0 79px;
   border-radius: 12px;
 }
+.visited-record {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+.visited-record .saved-outing {
+  border-bottom: 0;
+}
+.visit-rating {
+  border: 0;
+  margin: 12px 0;
+  padding: 0;
+  min-width: 0;
+}
+.visit-rating legend {
+  font-size: 12px;
+  color: var(--ink);
+}
+.visit-rating legend span {
+  margin-left: 8px;
+  color: var(--muted);
+}
+.visit-rating-stars {
+  display: flex;
+  gap: 4px;
+  margin: 5px 0;
+}
+.visit-rating-stars button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: #8b9b87;
+}
+.visit-rating-stars button.rated {
+  color: #b58020;
+  background: #fff7e6;
+}
+.visit-rating .text-button {
+  min-height: 36px;
+  font-size: 12px;
+}
+.visited-search-form {
+  margin: 16px 0;
+}
+.visited-search-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 16px;
+  background: white;
+}
+.visited-search-result {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.visited-search-result h3 {
+  margin: 8px 0;
+}
+.visited-search-area {
+  color: var(--teal);
+  font-size: 13px;
+}
 .saved-link {
   border: 1px solid #e6ede2;
   border-radius: 13px;
