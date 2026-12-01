@@ -2052,6 +2052,30 @@ small {
   font-size: 14px;
   margin: 28px 0 15px;
 }
+.visited-list {
+  margin-bottom: 24px;
+}
+.visited-list .saved-outing > button:first-child {
+  padding-right: 40px;
+}
+.visited-list .saved-outing .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.visited-list strong,
+.visited-list small {
+  overflow-wrap: anywhere;
+}
+.visited-list .round-icon {
+  flex: 0 0 79px;
+  height: 93px;
+}
+.visited-list .web-spot-image {
+  width: 79px;
+  height: 93px;
+  flex: 0 0 79px;
+  border-radius: 12px;
+}
 .saved-link {
   border: 1px solid #e6ede2;
   border-radius: 13px;

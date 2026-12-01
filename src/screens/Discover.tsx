@@ -6,6 +6,8 @@ import { DriveConditions, HobbyChoices } from '../components/DriveSearchControls
 import type { SearchDraft } from '../state/WebSearchState'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
 import { ShareCandidateButton } from '../sharing/components'
+import { VisitButton } from '../components/VisitButton'
+import { outingDestination } from '../domain/visitedPlaces'
 import { fromOuting } from '../sharing/candidates'
 import { ExternalModal } from '../components/ExternalLinkModal'
 import { evaluateOuting, outingStateLabels } from '../domain/outingLifecycle'
@@ -609,8 +611,8 @@ export function EventDetail() {
   const { id } = useParams()
   const outing = outings.find((o) => o.id === id)
   const navigate = useNavigate()
-  const back = useBack()
   const location = useLocation()
+  const back = useBack(location.state?.tab === 'visited' ? '/visited' : '/discover')
   const { state, update, toggleEvent, toast } = useApp()
   const [external, setExternal] = useState<'official' | 'map' | 'sns' | null>(null)
   const [goalOpen, setGoalOpen] = useState(false)
@@ -618,7 +620,7 @@ export function EventDetail() {
   if (!outing)
     return (
       <>
-        <Header back title="お出かけ" />
+        <Header back={back} title="お出かけ" />
         <EmptyState
           title="お出かけが見つかりません"
           description="一覧から、別のお出かけを探せます。"
@@ -631,7 +633,7 @@ export function EventDetail() {
   if (status.state === 'withdrawn')
     return (
       <div className="screen">
-        <Header back title="お出かけ" />
+        <Header back={back} title="お出かけ" />
         <div className="page-pad">
           <h1>このお出かけは掲載停止中です</h1>
           <OutingStatus outing={outing} detail />
@@ -694,6 +696,7 @@ export function EventDetail() {
           </p>
         </div>
         <p className="body-copy">{outing.description}</p>
+        <VisitButton destination={outingDestination(outing)} />
         <PrimaryButton
           icon={Heart}
           variant={saved ? 'secondary' : 'primary'}

@@ -8,6 +8,8 @@ import type { TripConditions } from '../domain/tripConditions'
 import { validTimestamp } from '../domain/dates'
 import { prefectures } from '../data/regions'
 import { decodeSavedWebSpots } from '../domain/webSearch'
+import { MAX_VISITED_PLACES, sameDestination } from '../domain/visitedPlaces'
+import type { VisitedPlace } from '../domain/visitedPlaces'
 import { carProviders } from '../data/carProviders'
 
 export const STORAGE_KEY = 'driveplus.mock.v1'
@@ -176,6 +178,30 @@ const schema: Record<keyof AppState, Rule> = {
   ),
   savedEvents: list(id),
   savedWebSpots: decodeSavedWebSpots,
+  visitedPlaces: (value) => {
+    if (!Array.isArray(value) || value.length > MAX_VISITED_PLACES) return bad()
+    const places: VisitedPlace[] = []
+    for (const entry of value) {
+      const source = object(entry)
+      const fields: Record<string, Rule> =
+        source.kind === 'web'
+          ? { spot: (spot: unknown) => decodeSavedWebSpots([spot])[0] }
+          : { title: text, area: text }
+      const place = shape({
+        kind: oneOf(['outing', 'web']),
+        id,
+        recordedAt: date,
+        ...fields,
+      })(source) as VisitedPlace
+      if (
+        (place.kind === 'web' && place.id !== place.spot.id) ||
+        places.some((previous) => sameDestination(previous, place))
+      )
+        return bad()
+      places.push(place)
+    }
+    return places
+  },
   savedStations: list(id),
   hiddenEvents: list(id),
   learned: list(id),
