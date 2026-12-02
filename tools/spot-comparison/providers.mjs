@@ -1,3 +1,5 @@
+import { filterSeasonalResult } from '../../src/domain/seasonalSearch.ts'
+import { japanDate } from '../../src/domain/dates.ts'
 import { addPlaceRatings } from './ratings.mjs'
 import { PilotError } from '../spot-research/core.mjs'
 import {
@@ -69,6 +71,7 @@ export async function runComparison({
   searchProvider = 'comparison',
   fetcher = fetch,
   timeoutMs = 110_000,
+  now = new Date(),
 }) {
   const started = Date.now()
   const results = await Promise.all(
@@ -148,6 +151,7 @@ export async function runComparison({
             source = 'Brave検索サービス'
             evidence = await searchBrave(query, {
               apiKey: braveApiKey,
+              now,
               fetcher,
               signal,
               onAttempt: () => {
@@ -155,14 +159,14 @@ export async function runComparison({
               },
             })
             source = providerName
-            response = await request(buildGeminiEvidenceRequest(query, evidence))
-          } else response = await request(buildComparisonRequest(provider, query))
+            response = await request(buildGeminiEvidenceRequest(query, evidence, now))
+          } else response = await request(buildComparisonRequest(provider, query, now))
           usage = comparisonUsage(provider, response)
           if (provider === 'gemini' && searchProvider !== 'brave') {
             research = response
             // Fails before the second call unless the first response has actual
             // Google Search evidence. Formatting never enables search tools.
-            response = await request(buildGeminiExtractionRequest(query, research))
+            response = await request(buildGeminiExtractionRequest(query, research, now))
             const extractionUsage = comparisonUsage(provider, response)
             usage =
               usage && extractionUsage
@@ -175,7 +179,7 @@ export async function runComparison({
                 : null
           }
         }
-        const parsed = parseComparisonResponse(provider, response, query, research, evidence)
+        const parsed = parseComparisonResponse(provider, response, query, research, evidence, now)
         return {
           ...parsed,
           report: {
@@ -210,7 +214,13 @@ export async function runComparison({
     }),
   )
   const reports = results.map((r) => r.report)
-  const combined = combineCandidates(results)
+  // Filter each source before merging: last year's period must not hide a
+  // second provider's supported current period for the same destination.
+  const filtered = results.map((result) =>
+    filterSeasonalResult({ ...result, query }, japanDate(now)),
+  )
+  const seasonalOmitted = filtered.reduce((sum, result) => sum + (result.seasonalOmitted ?? 0), 0)
+  const combined = combineCandidates(filtered)
   const driving = await addDrivingTimes(combined.spots, query, {
     candidateLimit: searchProvider !== 'comparison' ? providerCandidateLimits.gemini : 20,
     apiKey: routesApiKey,
@@ -228,8 +238,9 @@ export async function runComparison({
     ...combined,
     ...(searchProvider === 'brave' ? { searchBackend: 'brave' } : {}),
     spots: rated.spots,
+    ...(seasonalOmitted ? { seasonalOmitted } : {}),
     placeRatings: rated.usage,
-    omitted: results.reduce((sum, r) => sum + r.omitted, 0) + driving.excluded,
+    omitted: filtered.reduce((sum, r) => sum + r.omitted, 0) + driving.excluded,
     reports,
     ...(results.find((r) => r.searchAttribution)?.searchAttribution
       ? { searchAttribution: results.find((r) => r.searchAttribution).searchAttribution }
@@ -237,7 +248,7 @@ export async function runComparison({
     query,
     mode: demo ? 'sample' : 'live',
     kind: 'comparison',
-    retrievedAt: new Date().toISOString(),
+    retrievedAt: now.toISOString(),
     elapsedMs: Date.now() - started,
   }
 }

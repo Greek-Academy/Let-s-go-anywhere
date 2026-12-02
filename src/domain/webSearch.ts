@@ -1,3 +1,5 @@
+import { decodeSeason } from './seasonalSearch'
+import type { SeasonInfo } from './seasonalSearch'
 import { decodePlaceRating } from './placeRating'
 import { PLACE_LOOKUP_PURPOSE, PLACE_LOOKUP_REGION } from './placeLookup'
 import { PREFERENCE_PURPOSE, decodePreferenceTags } from './preferenceQuery'
@@ -17,6 +19,7 @@ import { decodeHobbyMatches, searchHobbies } from './hobbyBalance'
 import { providerCandidateLimits } from './searchLimits'
 
 export interface WebSpot {
+  season?: SeasonInfo
   /** Supported AI hobby classifications and the single display slot assigned after filtering. */
   matchedHobbies?: string[]
   hobby?: string
@@ -39,6 +42,7 @@ export interface WebSpot {
   likedFor?: string[]
 }
 export interface WebSearchResult {
+  seasonalOmitted?: number
   searchBackend?: 'brave'
   searchAttribution?: { html: string }
   spots: WebSpot[]
@@ -99,6 +103,7 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
     const s = record(entry)
     const fields = [
       'event',
+      'season',
       'id',
       'name',
       'area',
@@ -231,6 +236,14 @@ export async function parseWebSearchResult(
     Number(data.omitted) > (data.kind === 'comparison' ? poolLimit : 3)
   )
     throw new Error('検索結果の件数を確認できません。')
+  const seasonalOmitted = data.seasonalOmitted
+  if (
+    seasonalOmitted !== undefined &&
+    (!Number.isInteger(seasonalOmitted) ||
+      Number(seasonalOmitted) < 0 ||
+      Number(seasonalOmitted) > Number(data.omitted))
+  )
+    throw new Error('季節による除外件数を確認できません。')
   const mode = data.mode as WebSpot['mode']
   const retrievedAt = stamp(data.retrievedAt)
   const spots: WebSpot[] = []
@@ -311,6 +324,7 @@ export async function parseWebSearchResult(
       throw new Error('Google検索の出典情報を確認できません。')
   }
   return {
+    ...(seasonalOmitted !== undefined ? { seasonalOmitted: Number(seasonalOmitted) } : {}),
     ...(brave ? { searchBackend: 'brave' as const } : {}),
     ...(searchAttribution
       ? { searchAttribution: { html: (searchAttribution as { html: string }).html } }
@@ -343,10 +357,14 @@ export async function parseWebSearchResult(
 function comparisonMetadata(
   s: Record<string, unknown>,
 ):
-  | Pick<WebSpot, 'recommendations' | 'tags' | 'likedFor' | 'event' | 'matchedHobbies' | 'hobby'>
+  | Pick<
+      WebSpot,
+      'recommendations' | 'tags' | 'likedFor' | 'event' | 'matchedHobbies' | 'hobby' | 'season'
+    >
   | undefined {
   if (s.recommendations === undefined) {
     if (
+      s.season !== undefined ||
       s.tags !== undefined ||
       s.likedFor !== undefined ||
       s.event !== undefined ||
@@ -358,6 +376,14 @@ function comparisonMetadata(
   }
   const recommendations = decodeRecommendations(s.recommendations)
   const tags = decodeTags(s.tags)
+  const season = s.season === undefined ? undefined : decodeSeason(s.season)
+  if (
+    season &&
+    !recommendations.some(
+      (r) => sourceIdentity(r.sourceUrl, true) === sourceIdentity(season.sourceUrl, true),
+    )
+  )
+    throw new Error('シーズンの出典が候補と一致しません。')
   if (
     !recommendations.some(
       (r) =>
@@ -376,6 +402,7 @@ function comparisonMetadata(
   )
     throw new Error('表示する趣味と候補が一致しません。')
   return {
+    ...(season ? { season } : {}),
     ...(matchedHobbies ? { matchedHobbies, hobby: s.hobby as string } : {}),
     ...(s.event === undefined ? {} : { event: decodeEventSchedule(s.event) }),
     recommendations,

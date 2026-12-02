@@ -4926,3 +4926,47 @@ small {
   color: #5e5e5e;
   overflow-wrap: anywhere;
 }
+/* Source precision is preserved for seasonal dates, including month/旬 estimates. */
+.spot-season-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+.spot-season-summary svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+.spot-season {
+  margin: 22px 0;
+  padding: 20px;
+  border: 1px solid #d6e3d8;
+  border-radius: 20px;
+  background: #f3f7ef;
+  overflow-wrap: anywhere;
+}
+.spot-season-heading {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: #3c6654;
+}
+.spot-season-heading h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.spot-season-label {
+  margin: 16px 0 5px;
+  font-size: 12px;
+  color: #55705b;
+}
+.spot-season-period {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.7;
+}

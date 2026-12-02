@@ -1,3 +1,5 @@
+import { filterSeasonalResult } from '../../src/domain/seasonalSearch.ts'
+import { japanDate } from '../../src/domain/dates.ts'
 import { withoutSearchCoordinates } from '../../src/domain/discoveryLocation.ts'
 import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
@@ -183,7 +185,11 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           })
         }
         if (url.pathname.endsWith('/comparison-result'))
-          return json(attempt?.result ? JSON.parse(attempt.result) : null)
+          return json(
+            attempt?.result
+              ? filterSeasonalResult(JSON.parse(attempt.result), japanDate(new Date(time)))
+              : null,
+          )
         if (env.SEARCH_ENABLED !== 'true' || !env.OPENAI_API_KEY || !env.ANTHROPIC_API_KEY)
           throw new PilotError(
             'disabled',
@@ -213,6 +219,7 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
         try {
           result = await runComparison({
             query,
+            now: new Date(time),
             apiKey: env.OPENAI_API_KEY,
             anthropicApiKey: env.ANTHROPIC_API_KEY,
             routesApiKey: env.GOOGLE_ROUTES_API_KEY,

@@ -1,3 +1,5 @@
+import { japanDate } from '../../src/domain/dates.ts'
+import { seasonalIntent } from '../../src/domain/seasonalSearch.ts'
 import { comparisonDefinition, sourceUrl } from './core.mjs'
 import { PilotError } from '../spot-research/core.mjs'
 import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
@@ -7,8 +9,8 @@ export const BRAVE_SEARCH_LIMIT = 4
 
 // Use the catalog's geographic reference instead of transmitting GPS to Brave.
 // The precise (rounded) origin and all conditions still go to Gemini and Routes.
-export function braveQueries(query) {
-  const input = JSON.parse(comparisonDefinition(query).input)
+export function braveQueries(query, now = new Date()) {
+  const input = JSON.parse(comparisonDefinition(query, 10, undefined, now).input)
   if (query.purpose === PLACE_LOOKUP_PURPOSE)
     return [`${input.name} 公式 所在地`, `${input.name} 観光協会 施設名`]
   const origin = input.station ?? input.nearbyReference
@@ -44,6 +46,7 @@ export function braveQueries(query) {
           (group.length ? group : hobbies).join(' '),
           theme,
           variants[index],
+          seasonalIntent(query).required ? `${japanDate(now)} 見頃 時期 公式` : '',
         ]
           .filter(Boolean)
           .join(' ')
@@ -94,13 +97,13 @@ export function braveEvidence(responses) {
 
 export async function searchBrave(
   query,
-  { apiKey, fetcher = fetch, signal, onAttempt = () => {} },
+  { apiKey, fetcher = fetch, signal, onAttempt = () => {}, now = new Date() },
 ) {
   if (!apiKey) throw new PilotError('key', 'Brave SearchのAPIキーを設定してください。', 503)
   // A fixed batch, no retries or fallback. All requests finish before returning,
   // including failures, so another app search cannot overlap unfinished requests.
   const responses = await Promise.allSettled(
-    braveQueries(query).map(async (q) => {
+    braveQueries(query, now).map(async (q) => {
       const url = new URL('https://api.search.brave.com/res/v1/llm/context')
       url.search = new URLSearchParams({
         q,

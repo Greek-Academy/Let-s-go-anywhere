@@ -1,3 +1,4 @@
+import { WebSpotSeason } from './WebSpotSeason'
 import { WebSpotFacts } from './WebSpotFacts'
 import { providerNames } from '../domain/recommendations'
 import { useState } from 'react'
@@ -137,6 +138,7 @@ export function WebSpotCard({ spot, personal = false }: { spot: WebSpot; persona
           <h3>{spot.name}</h3>
         </button>
         <WebSpotFacts spot={spot} compact />
+        <WebSpotSeason spot={spot} compact />
       </div>
     </article>
   )

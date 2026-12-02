@@ -1,3 +1,4 @@
+import { filterSeasonalResult } from '../../src/domain/seasonalSearch.ts'
 import { withoutSearchCoordinates } from '../../src/domain/discoveryLocation.ts'
 import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
@@ -49,9 +50,9 @@ export function createComparison({
       // Grounded Gemini answers and search suggestions remain in the current view only.
       // In particular, do not persist suggestions that might contain location queries.
       if (searchProvider !== 'comparison') return null
-      if (demo) return sampleResult
+      if (demo) return sampleResult ? filterSeasonalResult(sampleResult) : null
       try {
-        const result = JSON.parse(readFileSync(resultFile, 'utf8'))
+        const result = filterSeasonalResult(JSON.parse(readFileSync(resultFile, 'utf8')))
         const combined = combineCandidates([{ spots: result.spots }])
         return {
           ...result,

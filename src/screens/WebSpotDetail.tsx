@@ -1,3 +1,4 @@
+import { WebSpotSeason } from '../components/WebSpotSeason'
 import { GoogleSearchAttribution } from '../components/GoogleSearchAttribution'
 import { VisitButton } from '../components/VisitButton'
 import { webDestination } from '../domain/visitedPlaces'
@@ -108,6 +109,7 @@ export function WebSpotDetail() {
         <VisitButton destination={webDestination(spot)} />
         <WebEventSchedule spot={spot} />
         <WebSpotFacts spot={spot} />
+        <WebSpotSeason spot={spot} />
         <SectionHeading title={spot.event ? 'イベントを提案した理由' : '希望に合うと考えた理由'} />
         {spot.recommendations ? (
           spot.recommendations.map((r) => (
