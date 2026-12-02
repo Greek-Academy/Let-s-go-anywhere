@@ -68,6 +68,10 @@ test('typical estimates retain source precision; winter spans and leap days are 
   })
   assert.equal(seasonStatus(season('毎年12月〜2月', '雪景色'), '2027-01-05'), 'active')
   assert.equal(seasonWindow('2024年2月29日〜2024年3月1日').startDate, '2024-02-29')
+  const leap = decodeSeason({ ...season('例年2月29日〜3月1日'), checkedAt: '2024-02-29' })
+  assert.equal(seasonStatus(leap, '2024-02-29'), 'active')
+  assert.equal(seasonStatus(leap, '2025-03-01'), 'unknown')
+  assert.equal(availableInSeason({ ...spot(), season: leap }, query, '2025-03-01'), false)
   for (const period of [
     '11月〜12月',
     '例年11月',

@@ -213,6 +213,30 @@ test('midnight removes seasonal cards without another search and keeps saved rec
   await expect(detail).toContainText('記載されたシーズンは終了しています。')
 })
 
+test('saved leap-day estimates remain readable when the current year has no matching date', async ({
+  page,
+}) => {
+  await enter(page, '2026-03-01T03:00:00Z')
+  const before = await stored(page)
+  before.savedWebSpots[0].season = {
+    topic: '梅の花',
+    period: '例年2月29日〜3月1日',
+    checkedAt: '2024-02-29',
+    sourceUrl: before.savedWebSpots[0].sourceUrl,
+  }
+  await page.evaluate(
+    (value) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(value)),
+    before,
+  )
+  await page.reload()
+  await page.getByRole('navigation').getByRole('button', { name: '行きたい', exact: true }).click()
+  await page.getByRole('button').filter({ hasText: '記録用の喫茶店' }).click()
+  const detail = page.getByRole('region', { name: 'シーズンの期間' })
+  await expect(detail).toContainText('例年2月29日〜3月1日')
+  await expect(detail).toContainText('現在のシーズン状況は確認できません。')
+  expect((await stored(page)).savedWebSpots).toEqual(before.savedWebSpots)
+})
+
 test('season metadata round-trips in storage, old records load, and unrelated evidence is rejected', async () => {
   const query = { stationId: '1130208', region: '東京都 新宿駅周辺', theme: '紅葉' }
   const result = await parseWebSearchResult(response(query), query)

@@ -168,11 +168,16 @@ export function decodeSeason(value: unknown): SeasonInfo {
 }
 
 export function seasonStatus(season: SeasonInfo, at = japanDate(new Date())) {
-  const window = seasonWindow(season.period, at)
-  if (season.checkedAt > at) return 'unknown'
-  if (at < window.startDate) return 'before'
-  if (at > window.endDate) return 'after'
-  return 'active'
+  try {
+    const window = seasonWindow(season.period, at)
+    if (season.checkedAt > at) return 'unknown'
+    if (at < window.startDate) return 'before'
+    if (at > window.endDate) return 'after'
+    return 'active'
+  } catch {
+    // A saved leap-day estimate may not define a valid period in the current year.
+    return 'unknown'
+  }
 }
 
 export function availableInSeason(

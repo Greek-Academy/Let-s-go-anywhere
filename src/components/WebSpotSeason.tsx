@@ -8,7 +8,7 @@ export function WebSpotSeason({ spot, compact = false }: { spot: WebSpot; compac
   const season = spot.season
   if (!season) return null
   const status = seasonStatus(season, today)
-  const window = seasonWindow(season.period, today)
+  const window = seasonWindow(season.period, season.checkedAt)
   const label = window.basis === 'typical' ? '例年の見頃の目安' : '出典に記載された見頃'
   if (compact)
     return (
