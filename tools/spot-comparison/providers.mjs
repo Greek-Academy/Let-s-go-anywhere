@@ -1,4 +1,5 @@
-import { filterSeasonalResult } from '../../src/domain/seasonalSearch.ts'
+import { filterSeasonalResult, preferCurrentSeasons } from '../../src/domain/seasonalSearch.ts'
+import { samePlace } from '../../src/domain/placeIdentity.ts'
 import { japanDate } from '../../src/domain/dates.ts'
 import { addPlaceRatings } from './ratings.mjs'
 import { PilotError } from '../spot-research/core.mjs'
@@ -214,11 +215,32 @@ export async function runComparison({
     }),
   )
   const reports = results.map((r) => r.report)
-  // Filter each source before merging: last year's period must not hide a
-  // second provider's supported current period for the same destination.
-  const filtered = results.map((result) =>
-    filterSeasonalResult({ ...result, query }, japanDate(now)),
-  )
+  // Compare evidence before dropping unavailable cards: a current ended season
+  // must veto another source's typical estimate for the same place and topic.
+  const date = japanDate(now)
+  const pool = results.flatMap((result) => result.spots)
+  const historical = ['place-lookup', 'events'].includes(query.purpose)
+  const filtered = results.map((result) => {
+    const spots = historical
+      ? result.spots
+      : result.spots.filter((spot) =>
+          preferCurrentSeasons(
+            pool.filter((other) => samePlace(spot, other)),
+            date,
+          ).includes(spot),
+        )
+    const superseded = result.spots.length - spots.length
+    return filterSeasonalResult(
+      {
+        ...result,
+        spots,
+        query,
+        omitted: result.omitted + superseded,
+        seasonalOmitted: superseded,
+      },
+      date,
+    )
+  })
   const seasonalOmitted = filtered.reduce((sum, result) => sum + (result.seasonalOmitted ?? 0), 0)
   const combined = combineCandidates(filtered)
   const driving = await addDrivingTimes(combined.spots, query, {

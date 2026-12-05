@@ -29,6 +29,11 @@ export function WebSpotSeason({ spot, compact = false }: { spot: WebSpot; compac
       </div>
       <p className="spot-season-label">{label}</p>
       <p className="spot-season-period">{season.period}</p>
+      {season.current && (
+        <p className="small">
+          出典の状況（{season.current.asOf}時点）：{season.current.evidence}
+        </p>
+      )}
       <p className="small">
         {status === 'before'
           ? '現在は記載されたシーズンの開始前です。'
@@ -36,9 +41,11 @@ export function WebSpotSeason({ spot, compact = false }: { spot: WebSpot; compac
             ? '記載されたシーズンは終了しています。'
             : status === 'unknown'
               ? '現在のシーズン状況は確認できません。'
-              : window.basis === 'typical'
-                ? '現在は例年の見頃の範囲内です。今年の状況は出典で確認してください。'
-                : '現在は出典に記載された期間内です。実際の見頃は天候などで変わります。'}
+              : season.current?.asOf === today
+                ? '情報日時点で見頃と報告されています。最新の状況は出典で確認してください。'
+                : window.basis === 'typical'
+                  ? '現在は例年の見頃の範囲内です。今年の状況は出典で確認してください。'
+                  : '現在は出典に記載された期間内です。実際の見頃は天候などで変わります。'}
       </p>
       <p className="small muted">
         検索情報をAIが整理しています。取得日：{season.checkedAt}

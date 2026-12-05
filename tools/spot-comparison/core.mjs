@@ -225,7 +225,7 @@ export function comparisonDefinition(
   const hobbies = searchHobbies(valid.drive)
   const outputSchema = structuredClone(schema)
   outputSchema.properties.spots.maxItems = poolSize
-  outputSchema.properties.spots.items.properties.season = seasonSchema
+  outputSchema.properties.spots.items.properties.season = structuredClone(seasonSchema)
   outputSchema.properties.spots.items.required.push('season')
   if (hobbies.length) {
     outputSchema.properties.spots.items.properties.matchedHobbies = {
@@ -333,8 +333,17 @@ export function buildComparisonRequest(provider, query, now = new Date()) {
         thinkingConfig: { thinkingLevel: 'low' },
       },
     }
+  // These responses expose source URLs, but not source passages we can verify.
+  // Keep period handling, and reserve observed conditions for the evidence-backed path.
+  const seasonal = outputSchema.properties.spots.items.properties.season?.anyOf.find(
+    (s) => s.type === 'object',
+  )
+  if (seasonal) seasonal.properties.current = { type: 'null' }
   const instructions =
     definition.instructions +
+    (seasonal
+      ? ' Set season.current to null in this response; observation excerpts cannot be independently checked on this API path. Still prefer the source-supported period for the current year over typical estimates.'
+      : '') +
     ` The final answer must be one JSON object, without introductory prose, matching: ${JSON.stringify(outputSchema)}`
   if (provider === 'openai')
     return {
@@ -658,6 +667,7 @@ export function parseComparisonResponse(
           url,
           japanDate(now),
           geminiSources?.find((source) => sourceUrl(source.url) === url)?.claims,
+          fields.name,
         )
       if (query?.purpose === 'events') event = decodeEventSchedule(s.event, query.eventDates)
       else if (s.event !== undefined) continue

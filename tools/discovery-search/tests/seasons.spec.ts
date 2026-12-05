@@ -5,6 +5,8 @@ import { decodeStoredState } from '../../../src/state/storage'
 import { parseWebSearchResult } from '../../../src/domain/webSearch'
 import type { WebSearchResult, WebSpot } from '../../../src/domain/webSearch'
 import { PREFERENCE_CARD_LABEL } from '../../../src/domain/preferenceQuery'
+import { mergePlace } from '../../../src/domain/placeIdentity'
+import { filterSeasonalResult } from '../../../src/domain/seasonalSearch'
 
 const stamp = '2026-01-01T03:00:00Z'
 const seasons = [
@@ -57,11 +59,35 @@ function response(query: WebSearchResult['query']) {
   }
 }
 
-async function enter(page: Page, time: string, history = true) {
+function mixedResponse(query: WebSearchResult['query']) {
+  const result = response(query)
+  const cafe = { ...result.spots[4], name: '庭園喫茶（重複統合）' }
+  const garden = {
+    ...result.spots[0],
+    name: cafe.name,
+    season: { ...result.spots[0].season!, period: '例年11月上旬〜12月初め' },
+    recommendations: [{ ...result.spots[0].recommendations[0], provider: 'anthropic' }],
+  }
+  if (query.drive?.hobbies.length) {
+    cafe.matchedHobbies = ['グルメ']
+    garden.matchedHobbies = ['季節イベント']
+  }
+  const combined: typeof cafe & Pick<WebSpot, 'seasonalVariants'> = mergePlace(cafe, garden)
+  if (query.drive?.hobbies.length) combined.hobby = '季節イベント'
+  return { ...result, spots: [combined], duplicates: 1 }
+}
+
+async function enter(
+  page: Page,
+  time: string,
+  history = true,
+  reply = response,
+  interests = ['自然'],
+) {
   await page.clock.install({ time: new Date(time) })
   const state = createInitialState()
   state.onboarded = true
-  state.profile.interests = ['自然']
+  state.profile.interests = interests
   if (history)
     state.savedWebSpots = [
       {
@@ -87,7 +113,7 @@ async function enter(page: Page, time: string, history = true) {
   let calls = 0
   await page.route('**/api/spot-search/compare', async (route) => {
     calls++
-    await route.fulfill({ json: response(route.request().postDataJSON()) })
+    await route.fulfill({ json: reply(route.request().postDataJSON()) })
   })
   await page.addInitScript((value) => {
     if (!localStorage.getItem('driveplus.mock.v1'))
@@ -253,4 +279,135 @@ test('season metadata round-trips in storage, old records load, and unrelated ev
   const tampered = response(query)
   tampered.spots[0].season!.sourceUrl = 'https://unrelated.example.com/season'
   await expect(parseWebSearchResult(tampered, query)).rejects.toThrow('出典')
+})
+
+test('merged purposes retain the original period, expire without a request, and preserve saved visits', async ({
+  page,
+}) => {
+  const calls = await enter(page, '2026-12-10T14:59:00Z', true, mixedResponse, [
+    '季節イベント',
+    'グルメ',
+  ])
+  const card = normal(page).locator('.web-spot-card')
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('季節イベント')
+  await expect(card).toContainText('例年11月上旬〜12月初め')
+  await card.getByRole('button', { name: '庭園喫茶（重複統合）の詳細を見る', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'シーズンの期間' })).toContainText(
+    '例年11月上旬〜12月初め',
+  )
+  await page.getByRole('button', { name: '行きたいに保存', exact: true }).first().click()
+  await page.getByRole('button', { name: '行ったところに追加', exact: true }).click()
+  await page.getByRole('button', { name: '4つ星', exact: true }).click()
+  const before = await stored(page)
+  expect(before.savedWebSpots.at(-1).seasonalVariants).toHaveLength(2)
+  expect(decodeStoredState(JSON.stringify(before)).problem).toBeNull()
+  await page.getByRole('button', { name: '戻る', exact: true }).click()
+  await page.clock.fastForward(70_000)
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('グルメ')
+  await expect(card).not.toContainText('季節イベント')
+  await expect(card).not.toContainText('紅葉')
+  await expect(personal(page)).not.toContainText('紅葉')
+  expect(calls()).toBe(2)
+  await card.getByRole('button', { name: '庭園喫茶（重複統合）の詳細を見る', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'シーズンの期間' })).toHaveCount(0)
+  await expect(page.locator('.recommendation-reason')).toHaveCount(1)
+  await expect(page.locator('.recommendation-reason')).toContainText('コーヒー')
+  const after = await stored(page)
+  expect(after.savedWebSpots).toEqual(before.savedWebSpots)
+  expect(after.visitedPlaces).toEqual(before.visitedPlaces)
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'シーズンの期間' })).toContainText('終了しています')
+  expect((await stored(page)).visitedPlaces[0].rating).toBe(4)
+})
+
+test('summer place-name searches keep cafes containing sakura while actual blossom requests remain seasonal', async ({
+  page,
+}) => {
+  await enter(page, '2026-07-01T03:00:00Z', false, (query) => {
+    const result = response(query)
+    return {
+      ...result,
+      spots: [{ ...result.spots[4], name: query.theme, summary: `${query.theme}の通年のお店` }],
+    }
+  })
+  for (const name of ['桜島のカフェ', '桜木町のカフェ']) {
+    await page.getByRole('textbox', { name: 'お出かけを検索' }).fill(name)
+    await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
+    await expect(normal(page).locator('.web-spot-card')).toHaveCount(1)
+    await expect(normal(page)).toContainText(name)
+  }
+  await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('桜木町で花見')
+  await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
+  await expect(normal(page).locator('.web-spot-card')).toHaveCount(0)
+})
+
+test('merged seasonal evidence survives decoding; nested or unrelated evidence cannot bypass validation', async () => {
+  const query = { stationId: '1130208', region: '東京都 新宿駅周辺', theme: '自然' }
+  const result = await parseWebSearchResult(mixedResponse(query), query)
+  const state = createInitialState()
+  state.savedWebSpots = result.spots
+  state.savedWebSpots[0].likedFor = ['自然']
+  const restored = decodeStoredState(JSON.stringify(state))
+  expect(restored).toEqual({ state, problem: null })
+  const after = filterSeasonalResult(
+    { ...result, spots: restored.state.savedWebSpots },
+    '2026-12-25',
+  )
+  expect(after.spots[0].season).toBeUndefined()
+  expect(after.spots[0].likedFor).toEqual(['自然'])
+  state.savedWebSpots = after.spots
+  expect(decodeStoredState(JSON.stringify(state)).problem).toBeNull()
+  const tampered = mixedResponse(query)
+  tampered.spots[0].seasonalVariants![1].season!.sourceUrl = 'https://unrelated.example.com/period'
+  await expect(parseWebSearchResult(tampered, query)).rejects.toThrow('出典')
+  const recursive = mixedResponse(query)
+  Object.assign(recursive.spots[0].seasonalVariants![0], { seasonalVariants: [] })
+  await expect(parseWebSearchResult(recursive, query)).rejects.toThrow('形式')
+})
+
+test('a dated current report wins over the typical period, survives saving, and is not treated as tomorrow’s observation', async ({
+  page,
+}) => {
+  const reply = (query: WebSearchResult['query']) => {
+    const result = mixedResponse(query)
+    const card = result.spots[0]
+    const variant = card.seasonalVariants![1]
+    card.seasonalVariants!.push({
+      ...variant,
+      season: {
+        ...variant.season!,
+        period: '2026年の見頃：11/24～12/10',
+        checkedAt: '2026-12-05',
+        current: {
+          asOf: '2026-12-05',
+          status: 'active',
+          evidence: '2026年12月5日 庭園喫茶（重複統合）：紅葉見頃',
+        },
+      },
+    })
+    return result
+  }
+  const calls = await enter(page, '2026-12-05T03:00:00Z', true, reply, ['季節イベント', 'グルメ'])
+  const card = normal(page).locator('.web-spot-card')
+  await expect(card).toContainText('2026年の見頃：11/24～12/10')
+  await expect(card).not.toContainText('例年の見頃の目安')
+  await card.getByRole('button', { name: '庭園喫茶（重複統合）の詳細を見る', exact: true }).click()
+  const detail = page.getByRole('region', { name: 'シーズンの期間' })
+  await expect(detail).toContainText('2026年12月5日 庭園喫茶（重複統合）：紅葉見頃')
+  await page.getByRole('button', { name: '行きたいに保存', exact: true }).first().click()
+  const before = await stored(page)
+  expect(decodeStoredState(JSON.stringify(before)).problem).toBeNull()
+  await page.getByRole('button', { name: '戻る', exact: true }).click()
+  await page.clock.setSystemTime(new Date('2026-12-06T03:00:00Z'))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(card).toContainText('グルメ')
+  await expect(card).not.toContainText('紅葉')
+  expect(calls()).toBe(2)
+  expect((await stored(page)).savedWebSpots).toEqual(before.savedWebSpots)
+  await page.getByRole('navigation').getByRole('button', { name: '行きたい', exact: true }).click()
+  await page.getByRole('button').filter({ hasText: '庭園喫茶（重複統合）' }).click()
+  await expect(detail).toContainText('現在のシーズン状況は確認できません。')
+  await expect(detail).toContainText('2026年12月5日')
 })

@@ -1,5 +1,6 @@
 import { decodeSeason } from './seasonalSearch'
 import type { SeasonInfo } from './seasonalSearch'
+import type { SeasonalVariant } from './seasonalVariants'
 import { decodePlaceRating } from './placeRating'
 import { PLACE_LOOKUP_PURPOSE, PLACE_LOOKUP_REGION } from './placeLookup'
 import { PREFERENCE_PURPOSE, decodePreferenceTags } from './preferenceQuery'
@@ -20,6 +21,7 @@ import { providerCandidateLimits } from './searchLimits'
 
 export interface WebSpot {
   season?: SeasonInfo
+  seasonalVariants?: SeasonalVariant[]
   /** Supported AI hobby classifications and the single display slot assigned after filtering. */
   matchedHobbies?: string[]
   hobby?: string
@@ -104,6 +106,7 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
     const fields = [
       'event',
       'season',
+      'seasonalVariants',
       'id',
       'name',
       'area',
@@ -255,6 +258,8 @@ export async function parseWebSearchResult(
     if (Boolean(metadata?.event) !== Boolean(dates))
       throw new Error('イベントの開催情報がありません。')
     if (metadata?.matchedHobbies) decodeHobbyMatches(metadata.matchedHobbies, searchHobbies(drive))
+    for (const variant of metadata?.seasonalVariants ?? [])
+      if (variant.matchedHobbies) decodeHobbyMatches(variant.matchedHobbies, searchHobbies(drive))
     if (dates) decodeEventSchedule(s.event, dates)
     if ((data.kind === 'comparison') !== Boolean(metadata))
       throw new Error('検索方法と候補が一致しません。')
@@ -359,12 +364,20 @@ function comparisonMetadata(
 ):
   | Pick<
       WebSpot,
-      'recommendations' | 'tags' | 'likedFor' | 'event' | 'matchedHobbies' | 'hobby' | 'season'
+      | 'recommendations'
+      | 'tags'
+      | 'likedFor'
+      | 'event'
+      | 'matchedHobbies'
+      | 'hobby'
+      | 'season'
+      | 'seasonalVariants'
     >
   | undefined {
   if (s.recommendations === undefined) {
     if (
       s.season !== undefined ||
+      s.seasonalVariants !== undefined ||
       s.tags !== undefined ||
       s.likedFor !== undefined ||
       s.event !== undefined ||
@@ -403,12 +416,53 @@ function comparisonMetadata(
     throw new Error('表示する趣味と候補が一致しません。')
   return {
     ...(season ? { season } : {}),
+    ...(s.seasonalVariants === undefined
+      ? {}
+      : { seasonalVariants: decodeSeasonalVariants(s.seasonalVariants) }),
     ...(matchedHobbies ? { matchedHobbies, hobby: s.hobby as string } : {}),
     ...(s.event === undefined ? {} : { event: decodeEventSchedule(s.event) }),
     recommendations,
     tags,
     ...(likedFor === undefined ? {} : { likedFor }),
   }
+}
+
+function decodeSeasonalVariants(value: unknown): SeasonalVariant[] {
+  if (!Array.isArray(value) || !value.length)
+    throw new Error('季節の推薦根拠の件数を確認できません。')
+  return value.map((entry) => {
+    const v = record(entry)
+    if (
+      Object.keys(v).some(
+        (k) =>
+          ![
+            'summary',
+            'matchReason',
+            'sourceUrl',
+            'recommendations',
+            'tags',
+            'matchedHobbies',
+            'season',
+          ].includes(k),
+      )
+    )
+      throw new Error('季節の推薦根拠の形式を確認できません。')
+    const matchedHobbies =
+      v.matchedHobbies === undefined ? undefined : decodeHobbyMatches(v.matchedHobbies)
+    // Reuse the same source, provider and period validation as an unmerged candidate.
+    // The strict field list above excludes recursive variants and user annotations.
+    const metadata = comparisonMetadata({ ...v, hobby: matchedHobbies?.[0] })
+    if (!metadata?.recommendations) throw new Error('季節の推薦根拠に提案元がありません。')
+    return {
+      summary: shortText(v.summary),
+      matchReason: shortText(v.matchReason),
+      sourceUrl: outboundHttpsUrl(shortText(v.sourceUrl, 2048)).href,
+      recommendations: metadata.recommendations,
+      tags: metadata.tags,
+      ...(matchedHobbies ? { matchedHobbies } : {}),
+      ...(metadata.season ? { season: metadata.season } : {}),
+    }
+  })
 }
 function comparisonIdentity(mode: string, s: Record<string, unknown>) {
   const norm = (v: unknown) =>

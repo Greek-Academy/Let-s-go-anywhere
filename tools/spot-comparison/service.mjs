@@ -52,13 +52,13 @@ export function createComparison({
       if (searchProvider !== 'comparison') return null
       if (demo) return sampleResult ? filterSeasonalResult(sampleResult) : null
       try {
-        const result = filterSeasonalResult(JSON.parse(readFileSync(resultFile, 'utf8')))
+        const result = JSON.parse(readFileSync(resultFile, 'utf8'))
         const combined = combineCandidates([{ spots: result.spots }])
-        return {
+        return filterSeasonalResult({
           ...result,
           ...combined,
           duplicates: (result.duplicates ?? 0) + combined.duplicates,
-        }
+        })
       } catch (error) {
         if (error.code === 'ENOENT') return null
         throw new PilotError(

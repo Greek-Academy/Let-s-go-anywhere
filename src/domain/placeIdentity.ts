@@ -1,7 +1,10 @@
 import type { EventSchedule } from './eventSearch.ts'
+import { mergeSeasonalVariants } from './seasonalVariants.ts'
+import type { SeasonalVariant } from './seasonalVariants.ts'
 import reviews from '../data/placeIdentityReviews.json' with { type: 'json' }
 
-interface Candidate {
+interface Candidate extends Partial<SeasonalVariant> {
+  seasonalVariants?: SeasonalVariant[]
   matchedHobbies?: string[]
   hobby?: string
   event?: EventSchedule
@@ -89,6 +92,7 @@ export function mergePlace<T extends Candidate>(first: T, second: T): T {
         }
       : {}),
     ...(explicit ? { likedFor: selected.filter((tag) => tags.includes(tag)) } : {}),
+    ...mergeSeasonalVariants(first, second),
   }
 }
 /** A view only: original snapshots, IDs and individual selections stay in storage. */
