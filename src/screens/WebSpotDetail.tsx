@@ -1,3 +1,7 @@
+import { WebSpotSeason } from '../components/WebSpotSeason'
+import { filterSeasonalResult, preferCurrentSeasons } from '../domain/seasonalSearch'
+import { selectSeasonalVariants } from '../domain/seasonalVariants'
+import { japanDate } from '../domain/dates'
 import { GoogleSearchAttribution } from '../components/GoogleSearchAttribution'
 import { VisitButton } from '../components/VisitButton'
 import { webDestination } from '../domain/visitedPlaces'
@@ -59,13 +63,23 @@ export function WebSpotDetail() {
     (s) => s.id === id || (original && sameWebSpot(s, original)),
   )
   const stored = savedSpots.find((s) => s.id === id || (original && sameWebSpot(s, original)))
-  const current =
+  const merged =
     stored && found
       ? mergePlace(
           location.state?.tab === 'saved' ? stored : found,
           location.state?.tab === 'saved' ? found : stored,
         )
       : (stored ?? found ?? visitedSpot)
+  // Saved evidence must not reintroduce an expired search purpose into a current result.
+  const preferred = merged?.seasonalVariants
+    ? preferCurrentSeasons(merged.seasonalVariants, japanDate(new Date()))
+    : undefined
+  const current =
+    merged && found && sourceResult && !['saved', 'visited'].includes(location.state?.tab)
+      ? filterSeasonalResult({ ...sourceResult, spots: [merged] }).spots[0]
+      : merged && preferred
+        ? selectSeasonalVariants(merged, (variant) => preferred.includes(variant))
+        : merged
   const last = useRef<{ id: string | undefined; spot: WebSpot } | null>(null)
   if (current) last.current = { id, spot: current }
   const spot = current ?? (last.current && last.current.id === id ? last.current.spot : null)
@@ -108,6 +122,7 @@ export function WebSpotDetail() {
         <VisitButton destination={webDestination(spot)} />
         <WebEventSchedule spot={spot} />
         <WebSpotFacts spot={spot} />
+        <WebSpotSeason spot={spot} />
         <SectionHeading title={spot.event ? 'イベントを提案した理由' : '希望に合うと考えた理由'} />
         {spot.recommendations ? (
           spot.recommendations.map((r) => (

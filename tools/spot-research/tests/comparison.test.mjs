@@ -177,7 +177,7 @@ test('cached results with more than ten cards regroup without rewriting the cach
   const results = ['openai', 'anthropic'].map((p) =>
     parseComparisonResponse(p, comparisonSample(p, query)),
   )
-  const input = { kind: 'comparison', ...combineCandidates(results) }
+  const input = { kind: 'comparison', query, omitted: 0, ...combineCandidates(results) }
   input.spots.push(structuredClone(input.spots[0]))
   const file = join(opt.directory, 'result.json')
   writeFileSync(file, JSON.stringify(input))

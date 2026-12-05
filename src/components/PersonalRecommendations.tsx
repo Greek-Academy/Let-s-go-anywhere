@@ -1,3 +1,4 @@
+import { seasonalEmptyMessage } from '../domain/seasonalSearch'
 import { Sparkles } from 'lucide-react'
 import { useApp } from '../state/AppState'
 import { useWebSearch } from '../state/WebSearchState'
@@ -55,7 +56,8 @@ export function PersonalRecommendations() {
             <ComparisonResults result={{ ...personal.result, spots: candidates }} personal />
           ) : (
             <p className="personal-recommendation-note">
-              今回は、通常の検索結果や記録済みの場所とは別の候補が見つかりませんでした。
+              {seasonalEmptyMessage(personal.result.query, personal.result.seasonalOmitted) ??
+                '今回は、通常の検索結果や記録済みの場所とは別の候補が見つかりませんでした。'}
             </p>
           )}
         </>

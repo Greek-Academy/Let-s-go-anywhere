@@ -1,3 +1,4 @@
+import { seasonalEmptyMessage } from '../domain/seasonalSearch'
 import { ComparisonResults } from './ComparisonResults'
 import { useWebSearch } from '../state/WebSearchState'
 import { useApp } from '../state/AppState'
@@ -67,13 +68,16 @@ export function WebSearchResults() {
             </div>
           ) : (
             <EmptyState
-              title="出典のある候補が見つかりませんでした"
+              title={
+                seasonalEmptyMessage(result.query, result.seasonalOmitted) ??
+                '出典のある候補が見つかりませんでした'
+              }
               description="希望の言葉を変えて探せます。自動では再検索しません。"
             />
           )}
           {!!result.omitted && (
             <p className="small muted">
-              出典・形式・所要時間などの確認で{result.omitted}件を除外しました。
+              出典・形式・所要時間・シーズンなどの確認で{result.omitted}件を除外しました。
             </p>
           )}
           <PersonalRecommendations />

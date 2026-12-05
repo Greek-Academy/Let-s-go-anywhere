@@ -1,3 +1,5 @@
+import { filterSeasonalResult } from '../domain/seasonalSearch'
+import { useJapanDate } from '../hooks/useJapanDate'
 import { decodeDriveQuery, driveQuery, driveTheme, withoutDriveTravel } from '../domain/driveSearch'
 import type { DriveQuery } from '../domain/driveSearch'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -233,7 +235,22 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       ? state.discover.driveMode
       : 'places'
   const requestView = useRef<ViewKey>('places')
-  const { active, error, result, personal } = views[viewKey]
+  const { active, error, result: rawResult, personal: rawPersonal } = views[viewKey]
+  const today = useJapanDate()
+  const result = useMemo(
+    () => (rawResult ? filterSeasonalResult(rawResult, today) : null),
+    [rawResult, today],
+  )
+  const personal = useMemo(
+    () =>
+      rawPersonal
+        ? {
+            ...rawPersonal,
+            result: rawPersonal.result ? filterSeasonalResult(rawPersonal.result, today) : null,
+          }
+        : null,
+    [rawPersonal, today],
+  )
   const preferences = useMemo(
     () => inferPlacePreferences(state, outings, result?.mode ?? 'live', source === 'sample'),
     [state.savedWebSpots, state.savedEvents, state.visitedPlaces, outings, result?.mode, source],
