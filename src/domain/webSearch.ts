@@ -15,6 +15,8 @@ import { outboundHttpsUrl, researchSourceUrl } from './externalLinks'
 import { samePlace } from './placeIdentity'
 import { decodeHobbyMatches, searchHobbies } from './hobbyBalance'
 import { providerCandidateLimits } from './searchLimits'
+import { decodeManualCategories } from './placeCategories'
+import type { ManualCategories } from './placeCategories'
 
 export interface WebSpot {
   /** Supported AI hobby classifications and the single display slot assigned after filtering. */
@@ -37,6 +39,8 @@ export interface WebSpot {
   recommendations?: Recommendation[]
   tags?: string[]
   likedFor?: string[]
+  /** Local user annotation. Never supplied by search providers or used as source evidence. */
+  manualCategories?: ManualCategories
 }
 export interface WebSearchResult {
   searchBackend?: 'brave'
@@ -113,6 +117,7 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
       'likedFor',
       'matchedHobbies',
       'hobby',
+      'manualCategories',
     ]
     if (Object.keys(s).some((key) => !fields.includes(key)))
       throw new Error('不明な保存項目があります。')
@@ -144,6 +149,9 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
       verification: 'unconfirmed',
       mode,
       ...metadata,
+      ...(s.manualCategories === undefined
+        ? {}
+        : { manualCategories: decodeManualCategories(s.manualCategories) }),
     }
   })
 }

@@ -1,0 +1,51 @@
+.place-category-summary {
+  display: block;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.place-category-editor {
+  margin: 18px 0;
+}
+.place-category-edit-button {
+  margin-top: 10px;
+}
+.place-category-fields fieldset {
+  min-width: 0;
+  margin: 16px 0 10px;
+  padding: 0;
+  border: 0;
+}
+.place-category-fields legend {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.place-category-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.place-category-options label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #c8d5d0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.place-category-options label:has(:checked) {
+  background: #e7f2ed;
+  border-color: #357663;
+}
+.place-category-options label:focus-within {
+  outline: 2px solid #357663;
+  outline-offset: 2px;
+}
+.place-category-options input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #357663;
+}

@@ -1,4 +1,4 @@
-import { decodeDriveQuery, driveQuery, driveTheme, withoutDriveTravel } from '../domain/driveSearch'
+import { decodeDriveQuery, driveQuery, driveTheme } from '../domain/driveSearch'
 import type { DriveQuery } from '../domain/driveSearch'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -21,6 +21,11 @@ import { isNativeApp } from '../platform/runtime'
 import { placeLookupQuery } from '../domain/placeLookup'
 import { preferenceQuery } from '../domain/preferenceQuery'
 import { inferPlacePreferences } from '../domain/placePreferences'
+import {
+  removeSavedWebPlace,
+  saveWebPlace,
+  withStoredCategories,
+} from '../domain/placeCategoryState'
 import { useContent } from '../content/ContentProvider'
 
 export interface SearchDraft {
@@ -766,12 +771,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       toast('Web候補は500件までです。不要な候補を解除してから保存してください。')
       return
     }
-    update((s) => ({
-      ...s,
-      savedWebSpots: saved
-        ? s.savedWebSpots.filter((item) => !sameWebSpot(item, spot))
-        : [...s.savedWebSpots, withoutDriveTravel(spot)],
-    }))
+    update((s) => (saved ? removeSavedWebPlace(s, spot) : saveWebPlace(s, spot)))
     toast(saved ? '行きたいから外しました' : '未確認のWeb候補を行きたいに追加しました')
   }
   return (
@@ -783,7 +783,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
         homeSearchState: startup,
         searchPhase,
         cancelHomeSearch,
-        savedSpots: groupPlaces(state.savedWebSpots),
+        savedSpots: groupPlaces(state.savedWebSpots).map((s) => withStoredCategories(s, state)),
         active,
         loading,
         waiting,

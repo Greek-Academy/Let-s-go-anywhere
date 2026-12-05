@@ -4587,12 +4587,21 @@ small {
   padding: 2px;
   box-sizing: content-box;
 }
+.hobbies-onboarding {
+  flex: 1;
+  min-height: 0;
+}
 .hobbies-onboarding .onboarding-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding-top: 12px;
 }
 .hobbies-onboarding .onboarding-footer {
-  position: sticky;
-  bottom: 0;
+  /* Keep actions outside the scroller: WebKit misplaces sticky elements inside
+     the scaled desktop phone frame. */
+  flex-shrink: 0;
   background: #fff;
   box-shadow: 0 -8px 20px #ffffffed;
   padding-bottom: 10px;

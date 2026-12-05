@@ -1,5 +1,7 @@
 import type { EventSchedule } from './eventSearch.ts'
 import reviews from '../data/placeIdentityReviews.json' with { type: 'json' }
+import { latestManualCategories } from './placeCategories.ts'
+import type { ManualCategories } from './placeCategories.ts'
 
 interface Candidate {
   matchedHobbies?: string[]
@@ -11,6 +13,7 @@ interface Candidate {
   recommendations?: { provider: string; sourceUrl: string; reason: string }[]
   tags?: string[]
   likedFor?: string[]
+  manualCategories?: ManualCategories
   mode?: string
 }
 const normalize = (text: string) =>
@@ -52,6 +55,7 @@ export function samePlace(a: Candidate, b: Candidate) {
   return Boolean(identity && identity === reviewedIdentity(b))
 }
 export function mergePlace<T extends Candidate>(first: T, second: T): T {
+  const manualCategories = latestManualCategories(first.manualCategories, second.manualCategories)
   const recommendations = [...(first.recommendations ?? [])]
   for (const proposal of second.recommendations ?? [])
     if (!recommendations.some((r) => r.provider === proposal.provider))
@@ -68,6 +72,7 @@ export function mergePlace<T extends Candidate>(first: T, second: T): T {
   ].slice(0, 3)
   return {
     ...first,
+    ...(manualCategories ? { manualCategories } : {}),
     ...(first.event && second.event
       ? {
           event: {
