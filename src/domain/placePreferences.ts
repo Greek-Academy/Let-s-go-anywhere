@@ -4,12 +4,13 @@ import type { WebSpot } from './webSearch'
 import { sameWebSpot } from './webSearch'
 import { groupPlaces } from './placeIdentity'
 import { preferenceTopics, PREFERENCE_LIMIT } from './preferenceQuery'
+import { placePreferenceTags } from './placeCategories'
+import { withStoredCategories } from './placeCategoryState'
 
 type History = Pick<AppState, 'savedWebSpots' | 'savedEvents' | 'visitedPlaces'>
 type Signal = { tags: string[]; liked: boolean; visited: boolean; rating?: number }
 const known = (labels: string[]) => [...new Set(labels.filter((t) => preferenceTopics.includes(t)))]
-const spotTags = (spot: WebSpot) =>
-  known(spot.likedFor ?? (spot.tags?.length ? spot.tags : (spot.matchedHobbies ?? [])))
+const spotTags = (spot: WebSpot) => known(placePreferenceTags(spot))
 
 /** Only explicit place characteristics, never demographics or the current hobby selections. */
 export function inferPlacePreferences(
@@ -23,7 +24,12 @@ export function inferPlacePreferences(
   const visits = history.visitedPlaces.filter((p) => p.kind === 'web' && p.spot.mode === mode)
   for (const spot of saved) {
     const visit = visits.find((v) => v.kind === 'web' && sameWebSpot(v.spot, spot))
-    signals.push({ tags: spotTags(spot), liked: true, visited: !!visit, rating: visit?.rating })
+    signals.push({
+      tags: spotTags(withStoredCategories(spot, history)),
+      liked: true,
+      visited: !!visit,
+      rating: visit?.rating,
+    })
   }
   for (const visit of visits) {
     if (visit.kind !== 'web' || saved.some((s) => sameWebSpot(s, visit.spot))) continue

@@ -54,7 +54,21 @@ export default defineConfig(({ mode, command }) => {
           : 'firebase-dist'
         : 'dist',
     },
-    server: { fs: { deny: privateDevelopmentFiles } },
+    server: {
+      fs: { deny: privateDevelopmentFiles },
+      // Browser traces contain HTML. Parallel test runs must not reload an open app.
+      watch: {
+        ignored: [
+          '**/test-results/**',
+          '**/*-test-results/**',
+          '**/playwright-report/**',
+          '**/*-report/**',
+          '**/release-restores/**',
+          '**/release-backups/**',
+          '**/.local-research/**',
+        ],
+      },
+    },
     plugins: [
       react(),
       ...(photoPilot ? [placePhotos()] : []),
