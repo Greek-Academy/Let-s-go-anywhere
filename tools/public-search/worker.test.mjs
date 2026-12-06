@@ -1,4 +1,5 @@
 import { eventDates } from '../../src/domain/eventSearch.ts'
+import { japanDate } from '../../src/domain/dates.ts'
 import { placeLookupQuery } from '../../src/domain/placeLookup.ts'
 import { preferenceQuery } from '../../src/domain/preferenceQuery.ts'
 import { test } from 'node:test'
@@ -141,6 +142,30 @@ test('authenticated comparison, private free restore, no key leakage or extra AI
   }
   assert.equal(r.headers.get('Access-Control-Allow-Origin'), origin)
   assert.equal(r.headers.get('Cache-Control'), 'no-store')
+})
+
+test('restoring a seasonal result rechecks JST dates without changing stored history or charging a search', async () => {
+  const f = fixture()
+  const result = await (await f.send('owner')).json()
+  const date = japanDate(new Date(clock))
+  const [year, month, day] = date.split('-').map(Number)
+  const place = result.spots[0]
+  place.season = {
+    topic: '紅葉',
+    period: `${year}年${month}月${day}日〜${year}年${month}月${day}日`,
+    sourceUrl: place.sourceUrl,
+    checkedAt: date,
+  }
+  place.summary = '紅葉のある架空の公園'
+  const snapshot = JSON.stringify({ ...result, spots: [place] })
+  f.database.prepare('UPDATE attempts SET result = ?').run(snapshot)
+  assert.equal((await (await f.send('owner', 'comparison-result')).json()).spots.length, 1)
+  f.setTime(Date.parse(date + 'T00:00:00+09:00') + 86400000)
+  const restored = await (await f.send('owner', 'comparison-result')).json()
+  assert.equal(restored.spots.length, 0)
+  assert.equal(restored.seasonalOmitted, 1)
+  assert.equal(f.paid().length, 2)
+  assert.equal(f.database.prepare('SELECT result FROM attempts').get().result, snapshot)
 })
 
 test('authenticated name lookup counts usage and preserves the last discovery result', async () => {
