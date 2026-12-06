@@ -2144,10 +2144,36 @@ small {
   color: var(--teal);
   font-size: 13px;
 }
-.personal-recommendations {
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+.discover-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin: 8px 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #edf3ef;
+}
+.discover-tabs [role='tab'] {
+  min-height: 48px;
+  padding: 10px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.discover-tabs [aria-selected='true'] {
+  background: var(--teal);
+  color: white;
+}
+.personal-recommendation-group {
+  margin: 24px 0;
+}
+.personal-recommendation-group > h3 {
+  margin-bottom: 12px;
+  font-size: 17px;
 }
 .personal-recommendation-eyebrow {
   display: flex;

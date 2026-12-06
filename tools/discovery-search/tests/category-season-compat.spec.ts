@@ -192,7 +192,10 @@ test('category edits preserve seasonal snapshots while midnight filters both sea
   })
   await page.goto('/#/discover')
   const normal = page.locator('.web-search-results > .comparison-results')
-  const personal = page.getByRole('region', { name: 'あなたの好みからのおすすめ' })
+  const personal = page.getByRole('region', {
+    name: 'あなたの好みからのおすすめ',
+    includeHidden: true,
+  })
   await expect(normal.locator('.web-spot-card')).toHaveCount(2)
   await expect(personal.locator('.web-spot-card')).toHaveCount(2)
   for (const name of [seasonalName, mixedName]) {
