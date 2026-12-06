@@ -104,7 +104,7 @@ env -u CI PLAYWRIGHT_PORT=5258 npm run test:preview -- tests/onboarding-layout.s
 
 修正後の結果：型チェック・ビルド・変更ファイルの整形チェックが成功。上記ブラウザテスト57件（新規9件・既存48件）が成功しました。5158番でもWebKitのPC表示で最下段まで選択でき、ボタンの下にカードがはみ出さないことを確認しています。
 
-PR #159も `src/styles.css` を変更しますが、末尾への季節表示用ルール追加なので今回の修正箇所とは離れています。上記先端を使った3方向の差分比較でCSSに競合がないことを確認しました。
+PR #159も `src/styles.css` を変更しますが、末尾への季節表示用ルール追加なので今回の修正箇所とは離れています。事前の3方向の差分比較と実際のマージの両方で、CSSに競合がないことを確認しました。
 
 ## カテゴリー編集ボタンの最終調整
 
@@ -118,28 +118,61 @@ CI=true PLAYWRIGHT_DISCOVERY_PORT=5358 PLAYWRIGHT_DISCOVERY_BACKEND_PORT=4258 np
 
 ユーザーによるローカル動作確認でも問題がないことを確認済みです。
 
-## PR #159との整合性
+## PR #159を含むmainとの統合（2026-12-06）
 
-比較した先端：`6cdb66b708d3eca3ade99e20da32b118a8d397e4`。共通の基準はmain `c7113a57bee19b38e8d35e66dffbe7a5b78ec663` です。
+GitHubから取得した `origin/main` は `0d81e9beb8129fa2db18c4380c4fa9f769fb0034`（PR #159のマージコミット）です。`94f25bc` を親に持つマージコミット `fdfd08b` でこの専用ブランチへ統合し、元の実装コミットを履歴に保持しています。ローカルmain・他のworktreeは変更していません。
 
-- 3方向の差分比較では `webSearch.ts` と `WebSpotDetail.tsx` は自動統合できます。`WebSearchState.tsx` の先頭importに1か所の競合があります。#159の季節用importを保持し、今回不要になった `withoutDriveTravel` を除く調整で解消できます。
-- このworktree内のGit対象外の検証用コピーへ#159を適用し、importを調整しました。main・#159のworktree・この作業ブランチへ季節機能を取り込む操作はしていません。
-- 統合コピーの型チェック、季節のロジック9件、季節／カテゴリー／両者の組み合わせ36件を確認しました。本人が「自然」を選んでも季節外の候補はおすすめへ復帰せず、保存・訪問・評価・季節の出典は残ります。
-- 5158番は#158単独の確認環境です。#159の季節機能は含みません。実際のマージ時には、その時点の先端で再確認します。
+- 競合は `WebSearchState.tsx` の先頭importの1か所です。`filterSeasonalResult`・`useJapanDate` とカテゴリー保存用ヘルパーを保持し、不要になった `withoutDriveTravel` のimportを除いて解消しました。
+- `WebSpotDetail.tsx` は検索時の季節表示と保存記録の表示を維持し、その上で本人の最新カテゴリーを解決します。`placeIdentity.ts` は季節ごとの出典・推薦理由と、本人の分類の更新日時を独立して統合します。`webSearch.ts` は旧形式、季節情報付き、本人のカテゴリー付き、それらの併存を読み込めます。
+- #159の最終修正 `04d9c00` も含みます。今年の状況・期間の優先、季節と通年の重複候補、地名と花見の判別を維持しています。
+- `category-season-compat.spec.ts` を追加しました。カテゴリー編集と保存互換性、低評価の優先、季節終了後の除外、通年の推薦理由の維持、日付切り替え時の通常検索・好み検索、保存解除後の訪問記録への引き継ぎを検証します。日付変更やカテゴリー編集で検索リクエストが増えないことも確認します。
+- 5158番の画面と4158番のサンプルバックエンドへ統合後のコードを反映済みです。名前検索・分類変更・再読み込み後の保持を確認し、保存1件・訪問0件、ページエラー0件・外部通信0件でした。
+
+統合後の結果：型チェック・アプリ／確認ツールのビルド・整形・配信物検証が成功しました。今回はコミット済みのクリーンなビルドで、復旧訓練を含めスキップなしです。
+
+| 検証                                 | 結果      |
+| ------------------------------------ | --------- |
+| アプリ全体のブラウザ回帰             | 624件成功 |
+| 検索連携（季節×カテゴリー9件を含む） | 252件成功 |
+| 確認ツール                           | 54件成功  |
+| 検索バックエンド                     | 105件成功 |
+| 公開検索（模擬API・ローカルD1）      | 16件成功  |
+| バックアップ・復旧                   | 9件成功   |
+| 写真処理（外部通信なし）             | 6件成功   |
+| 駅データ取り込みの検証               | 2件成功   |
+
+以下は本番API・本番Firebaseを使わない再実行手順です。
+
+```bash
+npm run format:check
+npm run build
+npm run build:review
+npm run verify:preview -- --for-upload
+CI=true PLAYWRIGHT_PORT=5258 npm run test:preview -- --workers=2
+CI=true PLAYWRIGHT_DISCOVERY_PORT=5358 PLAYWRIGHT_DISCOVERY_BACKEND_PORT=4258 npm run test:discovery-search
+CI=true PLAYWRIGHT_REVIEW_PORT=4458 npm run test:review
+npm run test:research
+npm run test:public-search
+npm run test:release-backup
+npm run test:photos
+node --test scripts/import-stations.test.mjs
+```
+
+`--for-upload` は生成物の検査だけを行い、アップロードしません。公開検索のビルドも `--dry-run` で、デプロイは行いません。
 
 ## 変更ファイル
 
-| 役割                           | ファイル                                                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 分類の選択肢・検証・優先順位   | `src/domain/placeCategories.ts`（新規）、`src/domain/preferenceQuery.ts`                                                                         |
-| 保存・解除・同じ場所の分類同期 | `src/domain/placeCategoryState.ts`（新規）、`src/domain/placeIdentity.ts`、`src/domain/visitedPlaces.ts`、`src/state/WebSearchState.tsx`         |
-| 保存データ互換性・好み集計     | `src/domain/webSearch.ts`、`src/domain/placePreferences.ts`                                                                                      |
-| 名前検索の共通化               | `src/components/PlaceSearch.tsx`（新規）、`src/components/VisitedPlaceSearch.tsx`                                                                |
-| 分類表示・編集                 | `src/components/PlaceCategoryEditor.tsx`、`src/components/placeCategories.css`（新規）、`src/screens/Saved.tsx`、`src/screens/WebSpotDetail.tsx` |
-| 訪問記録への引き継ぎ           | `src/components/VisitButton.tsx`                                                                                                                 |
-| 自動テスト                     | `tests/place-categories.spec.ts`、`tools/discovery-search/tests/categories.spec.ts`（新規）                                                      |
-| ローカル環境の分離             | `playwright.discovery-search.config.ts`、`vite.config.ts`                                                                                        |
-| 趣味設定の表示修正・回帰検査   | `src/styles.css`、`tests/onboarding-layout.spec.ts`（新規）                                                                                      |
-| 操作・検証記録                 | この文書と画面画像4点                                                                                                                            |
+| 役割                           | ファイル                                                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 分類の選択肢・検証・優先順位   | `src/domain/placeCategories.ts`（新規）、`src/domain/preferenceQuery.ts`                                                                                   |
+| 保存・解除・同じ場所の分類同期 | `src/domain/placeCategoryState.ts`（新規）、`src/domain/placeIdentity.ts`、`src/domain/visitedPlaces.ts`、`src/state/WebSearchState.tsx`                   |
+| 保存データ互換性・好み集計     | `src/domain/webSearch.ts`、`src/domain/placePreferences.ts`                                                                                                |
+| 名前検索の共通化               | `src/components/PlaceSearch.tsx`（新規）、`src/components/VisitedPlaceSearch.tsx`                                                                          |
+| 分類表示・編集                 | `src/components/PlaceCategoryEditor.tsx`、`src/components/placeCategories.css`（新規）、`src/screens/Saved.tsx`、`src/screens/WebSpotDetail.tsx`           |
+| 訪問記録への引き継ぎ           | `src/components/VisitButton.tsx`                                                                                                                           |
+| 自動テスト                     | `tests/place-categories.spec.ts`、`tools/discovery-search/tests/categories.spec.ts`、`tools/discovery-search/tests/category-season-compat.spec.ts`（新規） |
+| ローカル環境の分離             | `playwright.discovery-search.config.ts`、`vite.config.ts`                                                                                                  |
+| 趣味設定の表示修正・回帰検査   | `src/styles.css`、`tests/onboarding-layout.spec.ts`（新規）                                                                                                |
+| 操作・検証記録                 | この文書と画面画像4点                                                                                                                                      |
 
-依存パッケージとロックファイルの変更はありません。今回の保存範囲は、このworktreeの専用ブランチへのローカルコミットまでです。push・PR作成・mainの取り込み・マージ・デプロイは行わず、PR #159の先行マージを待ちます。
+依存パッケージとロックファイルの変更はありません。PR #159統合後のコードをこのworktreeの専用ブランチからレビューに提出します。force push・PRのマージ・本番デプロイは行いません。
