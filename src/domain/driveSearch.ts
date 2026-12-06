@@ -54,6 +54,10 @@ export const emptyDriveChoices = (): DriveChoices => ({
   timing: 'こだわらない',
   pace: 'こだわらない',
 })
+/** A chosen mood takes precedence over hobbies; clearing it restores hobby search. */
+export const homeDriveMode = (choices: DriveChoices): 'default' | 'conditions' =>
+  choices.activities.length ? 'conditions' : 'default'
+
 export function driveQuery(
   mode: DriveMode,
   choices = emptyDriveChoices(),

@@ -1,4 +1,4 @@
-import { HobbyChoices } from '../components/DriveSearchControls'
+import { HobbyChoices, MoodChoices } from '../components/DriveSearchControls'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../state/AppState'
@@ -58,7 +58,7 @@ export function Onboarding() {
               : navigate('/welcome')
           }
         />
-        <span className="onboarding-label">趣味の設定</span>
+        <span className="onboarding-label">趣味と気分の設定</span>
       </div>
       <div className="onboarding-content">
         <span className="eyebrow teal">DRIVE TO SOMETHING YOU LOVE</span>
@@ -68,7 +68,7 @@ export function Onboarding() {
           ドライブのきっかけに。
         </h1>
         <p className="body-copy">
-          選んだ趣味と現在地から、ドライブ先を探します。複数選べます。あとから変更もできます。
+          趣味と、今日の気分からドライブ先を探します。気分は選ばなくても大丈夫。あとから変更もできます。
         </p>
         <HobbyChoices
           value={state.profile.interests}
@@ -79,10 +79,17 @@ export function Onboarding() {
         <p className="small muted" aria-live="polite">
           {state.profile.interests.length}個の趣味を選択中
         </p>
+        <MoodChoices
+          hobbyFallback
+          value={state.driveChoices.activities}
+          onChange={(activities) =>
+            update((s) => ({ ...s, driveChoices: { ...s.driveChoices, activities } }))
+          }
+        />
       </div>
       <div className="onboarding-footer">
         <p className="small muted">
-          次の画面で現在地を取得しておすすめを探します。約100m単位の位置と趣味をAI検索に、位置を経路計算に使用します。許可しない場合は駅からも探せます。
+          次の画面で現在地を取得しておすすめを探します。約100m単位の位置と趣味・気分の検索条件をAI検索に、位置を経路計算に使用します。許可しない場合は駅からも探せます。
         </p>
         <PrimaryButton onClick={finish} icon={ArrowRight}>
           ドライブ先を見つける

@@ -1,8 +1,8 @@
 import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
 import { LOCATION_REGION } from '../domain/discoveryLocation'
-import { driveQuery, driveTheme } from '../domain/driveSearch'
+import { driveQuery, driveTheme, homeDriveMode } from '../domain/driveSearch'
 import type { DriveMode } from '../domain/driveSearch'
-import { DriveConditions, HobbyChoices } from '../components/DriveSearchControls'
+import { DriveConditions, HobbyChoices, MoodChoices } from '../components/DriveSearchControls'
 import type { SearchDraft } from '../state/WebSearchState'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
 import { ShareCandidateButton } from '../sharing/components'
@@ -175,6 +175,7 @@ export function Discover() {
   const [sns, setSns] = useState(false)
   const [regionOpen, setRegionOpen] = useState(false)
   const [hobbiesOpen, setHobbiesOpen] = useState(false)
+  const [moodsOpen, setMoodsOpen] = useState(false)
   const [searchMethod, setSearchMethod] = useState<'free' | 'conditions'>(
     state.discover.driveMode === 'conditions' ? 'conditions' : 'free',
   )
@@ -211,7 +212,8 @@ export function Discover() {
   const patch = (value: Partial<typeof state.discover>) =>
     update((s) => ({ ...s, discover: { ...s.discover, ...value } }))
   const requestSearch = (nextMode: DriveMode) => {
-    const drive = driveQuery(nextMode, state.driveChoices, state.profile.interests)
+    const searchMode = nextMode === 'default' ? homeDriveMode(state.driveChoices) : nextMode
+    const drive = driveQuery(searchMode, state.driveChoices, state.profile.interests)
     const draft: SearchDraft = {
       drive,
       region,
@@ -231,7 +233,7 @@ export function Discover() {
       setLocationOpen(true)
       return
     }
-    patch({ category: 'おすすめ', driveMode: nextMode })
+    patch({ category: 'おすすめ', driveMode: searchMode })
     setSamples(false)
     setPending(draft)
   }
@@ -252,10 +254,12 @@ export function Discover() {
   useEffect(() => {
     if (!acquired || !gps.fix) return
     setAcquired(false)
-    const drive = driveQuery(locationIntent, state.driveChoices, state.profile.interests)
+    const searchMode =
+      locationIntent === 'default' ? homeDriveMode(state.driveChoices) : locationIntent
+    const drive = driveQuery(searchMode, state.driveChoices, state.profile.interests)
     patch({
       category: 'おすすめ',
-      driveMode: locationIntent,
+      driveMode: searchMode,
     })
     setSamples(false)
     setPending({
@@ -305,7 +309,7 @@ export function Discover() {
           >
             <h2 className="drive-search-heading" id="drive-hobby-heading">
               <span aria-hidden="true">1</span>
-              出発地と趣味から探す
+              出発地と趣味・気分から探す
             </h2>
             <div className="drive-origin-row">
               <MapPin size={22} aria-hidden="true" />
@@ -340,13 +344,38 @@ export function Discover() {
                 趣味を変更する
               </button>
             </section>
+            <section aria-label="おすすめに使う気分">
+              <div className="drive-home-hobbies">
+                <Sparkles size={20} aria-hidden="true" />
+                <p aria-live="polite">
+                  {state.driveChoices.activities.length
+                    ? `今日の気分を優先：${state.driveChoices.activities.join('・')}`
+                    : '気分は未選択・趣味から検索'}
+                </p>
+                <button className="text-button" onClick={() => setMoodsOpen(true)}>
+                  気分を変更する
+                </button>
+              </div>
+              {state.driveChoices.activities.length > 0 && (
+                <button
+                  className="text-button"
+                  onClick={() =>
+                    update((s) => ({ ...s, driveChoices: { ...s.driveChoices, activities: [] } }))
+                  }
+                >
+                  気分を解除
+                </button>
+              )}
+            </section>
             <p className="small muted">
-              選んだ趣味と出発地から、片道1〜5時間のドライブ先を10件を目安に探します。
+              {state.driveChoices.activities.length
+                ? `選んだ気分と出発地から、片道${state.driveChoices.duration}のドライブ先を10件を目安に探します。趣味は残したまま、気分を優先します。`
+                : '選んだ趣味と出発地から、片道1〜5時間のドライブ先を10件を目安に探します。'}
             </p>
             <details className="small muted">
               <summary>現在地の使い方</summary>
               <p>
-                起動時に一度取得し、約100m単位の位置と趣味を接続先のAI（OpenAI・Anthropic、またはGoogleのGemini）に、経路計算のためGoogle
+                起動時に一度取得し、約100m単位の位置と趣味・気分の検索条件を接続先のAI（OpenAI・Anthropic、またはGoogleのGemini）に、経路計算のためGoogle
                 Mapsに送ります。Brave検索では、近くの駅・地域名と検索条件をBraveへ送ります。移動は追跡せず、位置は保存・共有しません。取得から10分間だけメモリ内で利用します。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。
               </p>
             </details>
@@ -376,7 +405,7 @@ export function Discover() {
                     : '現在地からドライブ先を探す'}
             </PrimaryButton>
             <p className="small muted web-search-hint">
-              起動時に現在地と趣味から一度検索します。新しい実検索にはAPI料金がかかります。
+              起動時に現在地と趣味・気分から一度検索します。新しい実検索にはAPI料金がかかります。
             </p>
           </section>
           {publicSearchOrigin && (
@@ -540,6 +569,19 @@ export function Discover() {
           <PrimaryButton onClick={() => setHobbiesOpen(false)}>この趣味にする</PrimaryButton>
         </BottomSheet>
       )}
+      {moodsOpen && (
+        <BottomSheet title="気分を変更する" onClose={() => setMoodsOpen(false)}>
+          <MoodChoices
+            hobbyFallback
+            value={state.driveChoices.activities}
+            onChange={(activities) =>
+              update((s) => ({ ...s, driveChoices: { ...s.driveChoices, activities } }))
+            }
+          />
+          <p className="small muted">変更後に出発地の検索ボタンを押すと、結果を更新します。</p>
+          <PrimaryButton onClick={() => setMoodsOpen(false)}>この気分にする</PrimaryButton>
+        </BottomSheet>
+      )}
       {regionOpen && (
         <DiscoveryRegionSheet
           value={state.discover.region}
@@ -563,9 +605,11 @@ export function Discover() {
           </p>
           {locationIntent === 'default' && (
             <p className="body-copy">
-              {state.profile.interests.length
-                ? `検索に使う趣味：${state.profile.interests.join('・')}`
-                : '趣味は未選択のため、ジャンルを限定せずに探します。'}
+              {state.driveChoices.activities.length
+                ? `優先する気分：${state.driveChoices.activities.join('・')}`
+                : state.profile.interests.length
+                  ? `検索に使う趣味：${state.profile.interests.join('・')}`
+                  : '趣味は未選択のため、ジャンルを限定せずに探します。'}
             </p>
           )}
           <p className="small muted">

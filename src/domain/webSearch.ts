@@ -17,6 +17,7 @@ import type { Recommendation, ProviderReport } from './recommendations'
 import { outboundHttpsUrl, researchSourceUrl } from './externalLinks'
 import { samePlace } from './placeIdentity'
 import { decodeHobbyMatches, searchHobbies } from './hobbyBalance'
+import { decodeActivityMatches, searchActivities } from './activityMatches'
 import { providerCandidateLimits } from './searchLimits'
 import { decodeManualCategories } from './placeCategories'
 import type { ManualCategories } from './placeCategories'
@@ -27,6 +28,8 @@ export interface WebSpot {
   /** Supported AI hobby classifications and the single display slot assigned after filtering. */
   matchedHobbies?: string[]
   hobby?: string
+  /** Selected moods supported by the evidence for this candidate. */
+  matchedActivities?: string[]
   /** Transient routing result. Stripped before persistence and sharing. */
   travel?: DriveTravel
   /** Live Google Places rating; excluded from persistence and sharing. */
@@ -124,6 +127,7 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
       'tags',
       'likedFor',
       'matchedHobbies',
+      'matchedActivities',
       'hobby',
       'manualCategories',
     ]
@@ -266,8 +270,13 @@ export async function parseWebSearchResult(
     if (Boolean(metadata?.event) !== Boolean(dates))
       throw new Error('イベントの開催情報がありません。')
     if (metadata?.matchedHobbies) decodeHobbyMatches(metadata.matchedHobbies, searchHobbies(drive))
-    for (const variant of metadata?.seasonalVariants ?? [])
+    if (metadata?.matchedActivities)
+      decodeActivityMatches(metadata.matchedActivities, searchActivities(drive))
+    for (const variant of metadata?.seasonalVariants ?? []) {
       if (variant.matchedHobbies) decodeHobbyMatches(variant.matchedHobbies, searchHobbies(drive))
+      if (variant.matchedActivities)
+        decodeActivityMatches(variant.matchedActivities, searchActivities(drive))
+    }
     if (dates) decodeEventSchedule(s.event, dates)
     if ((data.kind === 'comparison') !== Boolean(metadata))
       throw new Error('検索方法と候補が一致しません。')
@@ -377,6 +386,7 @@ function comparisonMetadata(
       | 'likedFor'
       | 'event'
       | 'matchedHobbies'
+      | 'matchedActivities'
       | 'hobby'
       | 'season'
       | 'seasonalVariants'
@@ -390,6 +400,7 @@ function comparisonMetadata(
       s.likedFor !== undefined ||
       s.event !== undefined ||
       s.matchedHobbies !== undefined ||
+      s.matchedActivities !== undefined ||
       s.hobby !== undefined
     )
       throw new Error('提案元がありません。')
@@ -428,6 +439,9 @@ function comparisonMetadata(
       ? {}
       : { seasonalVariants: decodeSeasonalVariants(s.seasonalVariants) }),
     ...(matchedHobbies ? { matchedHobbies, hobby: s.hobby as string } : {}),
+    ...(s.matchedActivities === undefined
+      ? {}
+      : { matchedActivities: decodeActivityMatches(s.matchedActivities) }),
     ...(s.event === undefined ? {} : { event: decodeEventSchedule(s.event) }),
     recommendations,
     tags,
@@ -450,6 +464,7 @@ function decodeSeasonalVariants(value: unknown): SeasonalVariant[] {
             'recommendations',
             'tags',
             'matchedHobbies',
+            'matchedActivities',
             'season',
           ].includes(k),
       )
@@ -468,6 +483,7 @@ function decodeSeasonalVariants(value: unknown): SeasonalVariant[] {
       recommendations: metadata.recommendations,
       tags: metadata.tags,
       ...(matchedHobbies ? { matchedHobbies } : {}),
+      ...(metadata.matchedActivities ? { matchedActivities: metadata.matchedActivities } : {}),
       ...(metadata.season ? { season: metadata.season } : {}),
     }
   })

@@ -1,10 +1,12 @@
 import { searchHobbies } from '../../src/domain/hobbyBalance.ts'
+import { searchActivities } from '../../src/domain/activityMatches.ts'
 import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 
 // Synthetic provider envelopes exercise the same parsing and deduplication path; no network.
 export function comparisonSample(provider, query) {
   const hobbies = searchHobbies(query.drive)
+  const activities = searchActivities(query.drive)
   const spots =
     query.purpose === PLACE_LOOKUP_PURPOSE
       ? [
@@ -20,6 +22,7 @@ export function comparisonSample(provider, query) {
         ]
       : Array.from({ length: 10 }, (_, i) => {
           const hobby = hobbies[i % hobbies.length]
+          const activity = activities[i % activities.length]
           const index =
             (provider === 'anthropic' && i >= 2 ? i + 10 : i) +
             (query.purpose === PREFERENCE_PURPOSE ? 30 : 0)
@@ -41,6 +44,7 @@ export function comparisonSample(provider, query) {
           ]
           return {
             ...(hobby ? { matchedHobbies: [hobby] } : {}),
+            ...(activity ? { matchedActivities: [activity] } : {}),
             ...(query.purpose === 'events'
               ? {
                   event: {
