@@ -6,6 +6,7 @@ import { groupPlaces } from './placeIdentity'
 import { preferenceTopics, PREFERENCE_LIMIT } from './preferenceQuery'
 import { placePreferenceTags } from './placeCategories'
 import { withStoredCategories } from './placeCategoryState'
+import { balancePreferenceCandidates } from './preferenceBalance'
 
 type History = Pick<AppState, 'savedWebSpots' | 'savedEvents' | 'visitedPlaces'>
 type Signal = { tags: string[]; liked: boolean; visited: boolean; rating?: number }
@@ -73,7 +74,7 @@ export function inferPlacePreferences(
   return { topics, evidenceCount }
 }
 
-/** Keep the ordinary results intact; the second panel offers different, new places. */
+/** Keep ordinary results intact and balance new places after removing known destinations. */
 export function newPreferenceCandidates(
   candidates: WebSpot[],
   normal: WebSpot[],
@@ -84,7 +85,9 @@ export function newPreferenceCandidates(
     ...history.savedWebSpots,
     ...history.visitedPlaces.flatMap((v) => (v.kind === 'web' ? [v.spot] : [])),
   ]
-  return groupPlaces(candidates)
-    .filter((spot) => !knownPlaces.some((known) => sameWebSpot(spot, known)))
-    .slice(0, 6)
+  return balancePreferenceCandidates(
+    groupPlaces(candidates).filter(
+      (spot) => !knownPlaces.some((known) => sameWebSpot(spot, known)),
+    ),
+  )
 }

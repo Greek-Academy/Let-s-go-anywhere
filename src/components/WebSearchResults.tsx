@@ -4,7 +4,6 @@ import { useWebSearch } from '../state/WebSearchState'
 import { useApp } from '../state/AppState'
 import { WebSpotCard } from './WebSpotCard'
 import { EmptyState } from './ui'
-import { PersonalRecommendations } from './PersonalRecommendations'
 
 export function WebSearchResults() {
   const { result, loading, waiting, cancelSearch, error, status } = useWebSearch()
@@ -80,7 +79,6 @@ export function WebSearchResults() {
               出典・形式・所要時間・シーズンなどの確認で{result.omitted}件を除外しました。
             </p>
           )}
-          <PersonalRecommendations />
         </>
       )}
       {status?.demo && (

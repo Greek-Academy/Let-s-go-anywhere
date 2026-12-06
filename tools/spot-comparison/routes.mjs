@@ -1,6 +1,8 @@
 import { durationRange } from '../../src/domain/driveSearch.ts'
 import { balanceHobbyCandidates, searchHobbies } from '../../src/domain/hobbyBalance.ts'
 import { railStation } from '../../src/domain/railStations.ts'
+import { balancePreferenceCandidates } from '../../src/domain/preferenceBalance.ts'
+import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 
 const ENDPOINT = 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix'
 /** One bounded request per explicit search. No route geometry, logs, retries or stored response. */
@@ -12,7 +14,10 @@ export async function addDrivingTimes(
   if (!query.drive) return { spots, excluded: 0 }
   if (!Number.isSafeInteger(candidateLimit) || candidateLimit < 1 || candidateLimit > 50)
     throw new Error('Invalid routing candidate limit')
-  const candidates = spots.slice(0, candidateLimit)
+  const candidates =
+    query.purpose === PREFERENCE_PURPOSE
+      ? balancePreferenceCandidates(spots, Math.ceil(candidateLimit / 2)).slice(0, candidateLimit)
+      : spots.slice(0, candidateLimit)
   const [min, max] = durationRange(query.drive.duration)
   const checkedAt = new Date(now()).toISOString()
   const expiresAt = new Date(Date.parse(checkedAt) + 600000).toISOString()
@@ -115,5 +120,11 @@ export async function addDrivingTimes(
     }
     return [{ ...spot, travel: time }]
   })
-  return { spots: balanceHobbyCandidates(withTimes, searchHobbies(query.drive)), excluded }
+  return {
+    spots:
+      query.purpose === PREFERENCE_PURPOSE
+        ? balancePreferenceCandidates(withTimes, 5)
+        : balanceHobbyCandidates(withTimes, searchHobbies(query.drive)),
+    excluded,
+  }
 }
