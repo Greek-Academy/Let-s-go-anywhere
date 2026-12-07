@@ -37,12 +37,15 @@ test('GPS starts one search, ten time-labelled cards; modes are independent and 
 }) => {
   const bodies: Record<string, any>[] = []
   page.on('request', (r) => {
-    if (r.url().endsWith('/api/spot-search/compare')) bodies.push(r.postDataJSON())
+    if (r.url().endsWith('/api/spot-search/compare') && r.postDataJSON().purpose !== 'preferences')
+      bodies.push(r.postDataJSON())
   })
   await enter(page)
   await expect(page.getByRole('button', { name: 'お出かけの絞り込み' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '前回の比較結果を開く（無料）' })).toHaveCount(0)
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   // Cards can arrive before the final status refresh removes the loading notice.
   // Measure the completed layout, not the brief in-flight layout on a slower runner.
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
@@ -82,12 +85,16 @@ test('GPS starts one search, ten time-labelled cards; modes are independent and 
     location: { lat: 35.691, lng: 139.7 },
     drive: driveQuery('default', undefined, ['音楽', '自然']),
   })
-  await expect(page.locator('.web-spot-card .drive-travel-info').first()).toContainText(
-    '車で片道 約',
-  )
-  await expect(page.locator('.web-spot-card .drive-travel-info').first()).toContainText(
-    '架空の時間',
-  )
+  await expect(
+    page
+      .locator('.web-search-results > .comparison-results .web-spot-card .drive-travel-info')
+      .first(),
+  ).toContainText('車で片道 約')
+  await expect(
+    page
+      .locator('.web-search-results > .comparison-results .web-spot-card .drive-travel-info')
+      .first(),
+  ).toContainText('架空の時間')
   await expect(page.getByRole('button', { name: '好みに寄せたおすすめ', exact: true })).toHaveCount(
     0,
   )
@@ -103,11 +110,18 @@ test('GPS starts one search, ten time-labelled cards; modes are independent and 
   await expect(free).toHaveValue('海鮮を食べたい')
   expect(bodies).toHaveLength(1)
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(bodies[1].drive).toEqual(driveQuery('free'))
   expect(bodies[1].drive.duration).toBe('1〜5時間')
-  await expect(page.locator('.web-spot-card .web-spot-hobby')).toHaveCount(0)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card .web-spot-hobby'),
+  ).toHaveCount(0)
   await page.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
   await expect(page.getByRole('button', { name: '1〜5時間', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -119,7 +133,9 @@ test('GPS starts one search, ten time-labelled cards; modes are independent and 
   expect(bodies).toHaveLength(2)
   await page.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(bodies[2].theme).not.toContain('海鮮')
   expect(bodies[2].drive).toEqual(
     driveQuery('conditions', {
@@ -130,16 +146,22 @@ test('GPS starts one search, ten time-labelled cards; modes are independent and 
     }),
   )
   await page.getByRole('button', { name: '自由入力の結果', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   await page.getByRole('button', { name: '趣味のおすすめ', exact: true }).click()
-  await expect(page.locator('.web-spot-card').first()).toContainText(first)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card').first(),
+  ).toContainText(first)
   expect(bodies).toHaveLength(3)
   const raw = await page.evaluate(() => localStorage.getItem('driveplus.mock.v1')!)
   for (const secret of ['35.691', '139.7', 'durationSeconds', 'distanceMeters', 'travel'])
     expect(raw).not.toContain(secret)
   expect(JSON.parse(raw).savedWebSpots).toHaveLength(1)
   await page.reload()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(bodies).toHaveLength(4)
   await page.getByRole('navigation').getByRole('button', { name: '行きたい', exact: true }).click()
   await page.reload()
@@ -152,7 +174,8 @@ test('onboarding hobbies feed the home search; editing hobbies does not change r
 }) => {
   const bodies: Record<string, any>[] = []
   page.on('request', (r) => {
-    if (r.url().endsWith('/api/spot-search/compare')) bodies.push(r.postDataJSON())
+    if (r.url().endsWith('/api/spot-search/compare') && r.postDataJSON().purpose !== 'preferences')
+      bodies.push(r.postDataJSON())
   })
   await enter(page, '/#/onboarding/1')
   await page.getByRole('button', { name: '音楽', exact: true }).click()
@@ -162,10 +185,14 @@ test('onboarding hobbies feed the home search; editing hobbies does not change r
   await expect(page.getByRole('region', { name: 'おすすめに使う趣味' })).toContainText(
     '自然・グルメ・温泉',
   )
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(bodies).toHaveLength(1)
   expect(bodies[0].drive.hobbies).toEqual(['自然', 'グルメ', '温泉'])
-  const labels = page.locator('.web-spot-card .web-spot-hobby')
+  const labels = page.locator(
+    '.web-search-results > .comparison-results .web-spot-card .web-spot-hobby',
+  )
   await expect(labels).toHaveText([
     '自然',
     'グルメ',
@@ -198,7 +225,9 @@ test('onboarding hobbies feed the home search; editing hobbies does not change r
   await page.getByRole('dialog').getByRole('button', { name: '温泉', exact: true }).click()
   await page.getByRole('button', { name: 'この趣味にする', exact: true }).click()
   await expect(page.getByText(/入力条件が変わっています/)).toHaveCount(0)
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(bodies).toHaveLength(1)
   await page.getByRole('button', { name: 'この出発地からドライブ先を探す', exact: true }).click()
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
@@ -235,10 +264,14 @@ test('unlimited status with historical attempts allows an automatic search and a
     if (r.url().endsWith('/api/spot-search/compare')) calls++
   })
   await enter(page)
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(calls).toBe(1)
   await page.getByRole('button', { name: 'この出発地からドライブ先を探す', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(calls).toBe(2)
 })
 test('failed route calculations retain candidates with unconfirmed labels and no invented duration', async ({
@@ -251,10 +284,14 @@ test('failed route calculations retain candidates with unconfirmed labels and no
     await r.fulfill({ json })
   })
   await enter(page)
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
-  await expect(page.locator('.web-spot-card .drive-travel-info').first()).toContainText(
-    '所要時間は未確認',
-  )
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
+  await expect(
+    page
+      .locator('.web-search-results > .comparison-results .web-spot-card .drive-travel-info')
+      .first(),
+  ).toContainText('所要時間は未確認')
   await expect(page.getByText(/車で片道 約/)).toHaveCount(0)
 })
 
@@ -291,10 +328,13 @@ test('location denial ends startup without AI calls, permits station search, and
   await page.getByRole('button', { name: 'この駅から探す', exact: true }).click()
   await expect(page.locator('.drive-origin-card')).toContainText('新宿駅（東京都）')
   await expect(page.locator('.drive-shared-origin')).toContainText('新宿駅（東京都）')
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(bodies[0].drive).toEqual(driveQuery('default', undefined, ['音楽', '自然']))
   await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('海を眺めながら走りたい')
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
+  await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
   await page.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
   await page.getByRole('button', { name: '夜景を見たい', exact: true }).click()
@@ -317,7 +357,9 @@ test('location denial ends startup without AI calls, permits station search, and
     .getByRole('button', { name: 'マイページ', exact: true })
     .click()
   await page.getByRole('navigation').getByRole('button', { name: '見つける', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(calls).toBe(3)
 })
 
@@ -354,7 +396,9 @@ test('startup waits for an existing search, then sends only its own query once a
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'true')
   expect(posts).toBe(0)
   busy = false
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
   await expect(page.getByRole('alert')).toHaveCount(0)
   expect(posts).toBe(1)
@@ -363,7 +407,9 @@ test('startup waits for an existing search, then sends only its own query once a
     .getByRole('button', { name: 'マイページ', exact: true })
     .click()
   await page.getByRole('navigation').getByRole('button', { name: '見つける', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(posts).toBe(1)
 })
 test('a busy rejection after the status check waits and retries; an upstream failure never retries', async ({
@@ -382,7 +428,9 @@ test('a busy rejection after the status check waits and retries; an upstream fai
   })
   await enter(page)
   await expect(page.getByText(waitingMessage)).toBeVisible()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   expect(requests).toBe(2)
   expect(accepted).toBe(1)
   fail = true
@@ -434,6 +482,8 @@ for (const cancel of ['button', 'location'] as const) {
     await page.clock.install()
     await page.clock.fastForward(5000)
     expect(posts).toBe(0)
-    await expect(page.locator('.web-spot-card')).toHaveCount(0)
+    await expect(
+      page.locator('.web-search-results > .comparison-results .web-spot-card'),
+    ).toHaveCount(0)
   })
 }

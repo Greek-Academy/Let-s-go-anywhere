@@ -1,4 +1,8 @@
+import { filterSeasonalResult } from '../../src/domain/seasonalSearch.ts'
+import { japanDate } from '../../src/domain/dates.ts'
 import { withoutSearchCoordinates } from '../../src/domain/discoveryLocation.ts'
+import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
+import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 import { PilotError } from '../spot-research/core.mjs'
 import { validateComparisonQuery } from '../spot-comparison/core.mjs'
 import { runComparison } from '../spot-comparison/providers.mjs'
@@ -181,7 +185,11 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           })
         }
         if (url.pathname.endsWith('/comparison-result'))
-          return json(attempt?.result ? JSON.parse(attempt.result) : null)
+          return json(
+            attempt?.result
+              ? filterSeasonalResult(JSON.parse(attempt.result), japanDate(new Date(time)))
+              : null,
+          )
         if (env.SEARCH_ENABLED !== 'true' || !env.OPENAI_API_KEY || !env.ANTHROPIC_API_KEY)
           throw new PilotError(
             'disabled',
@@ -211,6 +219,7 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
         try {
           result = await runComparison({
             query,
+            now: new Date(time),
             apiKey: env.OPENAI_API_KEY,
             anthropicApiKey: env.ANTHROPIC_API_KEY,
             routesApiKey: env.GOOGLE_ROUTES_API_KEY,
@@ -236,6 +245,10 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           )
         }
         const state = result.reports.every((r) => r.state === 'completed') ? 'completed' : 'failed'
+        // A personal lookup must not replace the last restorable discovery search.
+        const rememberResult =
+          result.spots.length > 0 &&
+          ![PLACE_LOOKUP_PURPOSE, PREFERENCE_PURPOSE].includes(query.purpose)
         await env.DB.prepare(
           `UPDATE attempts SET state = ?,
            result = CASE WHEN ? THEN ? ELSE result END,
@@ -244,9 +257,9 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
         )
           .bind(
             state,
-            result.spots.length > 0 ? 1 : 0,
+            rememberResult ? 1 : 0,
             JSON.stringify(withoutSearchCoordinates(result)),
-            result.spots.length > 0 ? 1 : 0,
+            rememberResult ? 1 : 0,
             time,
             owner,
             reserved.request_id,

@@ -15,6 +15,7 @@ import {
   emptyDriveChoices,
   decodeDriveQuery,
   decodeDriveTravel,
+  homeDriveMode,
 } from '../../../src/domain/driveSearch.ts'
 import { withoutSearchCoordinates } from '../../../src/domain/discoveryLocation.ts'
 
@@ -77,6 +78,28 @@ test('both providers receive the chosen hobbies for the home, while free and con
     assert.throws(() => decodeDriveQuery({ ...driveQuery(mode), hobbies: ['自然'] }))
   }
   assert.throws(() => decodeDriveQuery({ ...driveQuery('default'), hobbies: ['not-a-hobby'] }))
+})
+test('home searches prioritize moods in provider conditions without hobby balancing, and clearing moods restores hobbies', () => {
+  for (const activities of [[], ['自然に包まれたい']]) {
+    const choices = { ...emptyDriveChoices(), activities }
+    const drive = driveQuery(homeDriveMode(choices), choices, ['グルメ'])
+    const q = { ...query(), drive, theme: driveTheme(drive) }
+    assert.deepEqual(validateComparisonQuery(q), q)
+    assert.equal(drive.mode, activities.length ? 'conditions' : 'default')
+    assert.deepEqual(drive.hobbies, activities.length ? [] : ['グルメ'])
+    for (const provider of ['openai', 'anthropic']) {
+      const request = buildComparisonRequest(provider, q)
+      const input = JSON.parse(provider === 'openai' ? request.input : request.messages[0].content)
+      assert.deepEqual(input.drive.activities, activities)
+      assert.deepEqual(input.drive.hobbies, drive.hobbies)
+      if (activities.length) assert.equal(input.hobbyTargets, undefined)
+      else
+        assert.deepEqual(
+          input.hobbyTargets.map((t) => t.hobby),
+          ['グルメ'],
+        )
+    }
+  }
 })
 test('one bounded matrix call uses only rounded origin, candidate addresses and requested road modifier', async () => {
   const q = query('conditions', { road: '一般道でゆっくり' })

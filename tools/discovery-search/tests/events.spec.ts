@@ -21,21 +21,27 @@ for (const category of ['イベント', '今週末']) {
     }
     const posts: Record<string, any>[] = []
     page.on('request', (r) => {
-      if (r.url().endsWith('/api/spot-search/compare')) posts.push(r.postDataJSON())
+      if (
+        r.url().endsWith('/api/spot-search/compare') &&
+        r.postDataJSON().purpose !== 'preferences'
+      )
+        posts.push(r.postDataJSON())
     })
     await page.addInitScript((s) => {
       if (!localStorage.getItem('driveplus.mock.v1'))
         localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
     }, state)
     await page.goto('/#/discover')
-    await expect(page.getByRole('heading', { name: '出発地と趣味から探す' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '出発地と趣味・気分から探す' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'イベント', exact: true })).toHaveCount(0)
     await expect(page.locator('.discovery-chips, .event-date-picker')).toHaveCount(0)
     await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toHaveValue('カフェ')
     expect(posts).toHaveLength(0)
     await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
     await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
-    await expect(page.locator('.web-spot-card')).toHaveCount(10)
+    await expect(
+      page.locator('.web-search-results > .comparison-results .web-spot-card'),
+    ).toHaveCount(10)
     expect(posts).toHaveLength(1)
     expect(posts[0]).toMatchObject({ theme: 'カフェ', drive: driveQuery('free') })
     expect(posts[0]).not.toHaveProperty('purpose')

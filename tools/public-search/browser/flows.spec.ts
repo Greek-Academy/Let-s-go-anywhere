@@ -1,6 +1,7 @@
 import { openHomeForTest } from '../../../tests/helpers/onboarding'
 import { test, expect } from '@playwright/test'
 import type { Page, APIRequestContext, BrowserContext } from '@playwright/test'
+import type { WebSearchResult } from '../../../src/domain/webSearch'
 // Same provider envelopes as the offline comparison tests. No paid services.
 // @ts-expect-error Existing JavaScript comparison fixtures are not a public TypeScript API.
 import { runComparison } from '../../spot-comparison/providers.mjs'
@@ -8,6 +9,8 @@ import { runComparison } from '../../spot-comparison/providers.mjs'
 const code = 'T'.repeat(43)
 const password = 'Example-only-password-123!'
 const authEndpoint = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/'
+const normalCards = '.web-search-results > .comparison-results .web-spot-card'
+const personalCards = '.personal-recommendations .web-spot-card'
 async function account(request: APIRequestContext) {
   const email = `dogfood-${crypto.randomUUID()}@example.test`
   const created = await (
@@ -53,7 +56,7 @@ test.afterEach(async ({ page }, info) => {
 async function mockPublicSearch(context: BrowserContext, isBusy = () => false) {
   const results = new Map<string, unknown>()
   const calls: string[] = []
-  const queries: { region: string; theme: string }[] = []
+  const queries: WebSearchResult['query'][] = []
   await context.route('http://127.0.0.1:8787/api/spot-search/**', async (route) => {
     const headers = route.request().headers()
     const token = headers.authorization?.slice(7)
@@ -92,7 +95,7 @@ async function mockPublicSearch(context: BrowserContext, isBusy = () => false) {
         ...s,
         travel: { status: 'unconfirmed' },
       }))
-      results.set(uid, result)
+      if (!['preferences', 'place-lookup'].includes(result.query.purpose)) results.set(uid, result)
       return route.fulfill({ json: result })
     }
     throw new Error('Unexpected API path')
@@ -118,7 +121,7 @@ test('invited tester searches and saves; logout/reload isolate private results a
   context,
   request,
 }) => {
-  const { calls } = await mockPublicSearch(context)
+  const { calls, queries } = await mockPublicSearch(context)
   const email = await account(request)
   await start(page, request, email)
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
@@ -146,11 +149,14 @@ test('invited tester searches and saves; logout/reload isolate private results a
   await expect(page.getByRole('alert')).toContainText('参加コードを確認')
   await participate(page)
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator(normalCards)).toHaveCount(10)
+  await expect(page.locator(personalCards)).toHaveCount(6)
   await expect(
     page.getByRole('button', { name: 'サンプル01・小さな喫茶店を保存解除', exact: true }),
   ).toBeVisible()
-  expect(calls).toHaveLength(2)
+  expect(calls).toHaveLength(3)
+  expect(queries.filter((query) => query.purpose === 'preferences')).toHaveLength(1)
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))
   expect(storage).not.toContain(code)
   expect(storage).not.toContain('Bearer')
@@ -192,7 +198,7 @@ test('more than five searches across modes and reload retain saved candidates', 
   context,
   request,
 }) => {
-  const { calls } = await mockPublicSearch(context)
+  const { calls, queries } = await mockPublicSearch(context)
   const email = await account(request)
   await start(page, request, email)
   for (let i = 1; i <= 6; i++) {
@@ -203,8 +209,11 @@ test('more than five searches across modes and reload retain saved candidates', 
       })
       .click()
     await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
-    await expect(page.locator('.web-spot-card')).toHaveCount(10)
-    expect(calls).toHaveLength(i)
+    await expect(page.locator(normalCards)).toHaveCount(10)
+    await expect(page.locator(personalCards)).toHaveCount(i === 1 ? 0 : 6)
+    expect(queries.filter((query) => query.purpose !== 'preferences')).toHaveLength(i)
+    expect(queries.filter((query) => query.purpose === 'preferences')).toHaveLength(i - 1)
+    expect(calls).toHaveLength(2 * i - 1)
     if (i === 1)
       await page
         .getByRole('button', { name: 'サンプル01・小さな喫茶店を保存', exact: true })
@@ -216,8 +225,12 @@ test('more than five searches across modes and reload retain saved candidates', 
   await login(page, email)
   await participate(page)
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
-  expect(calls).toHaveLength(7)
+  await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator(normalCards)).toHaveCount(10)
+  await expect(page.locator(personalCards)).toHaveCount(6)
+  expect(queries.filter((query) => query.purpose !== 'preferences')).toHaveLength(7)
+  expect(queries.filter((query) => query.purpose === 'preferences')).toHaveLength(6)
+  expect(calls).toHaveLength(13)
   await page.getByRole('navigation').getByRole('button', { name: '行きたい', exact: true }).click()
   await expect(page.locator('.saved-web-spot')).toHaveCount(1)
 })

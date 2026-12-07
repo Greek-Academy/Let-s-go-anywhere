@@ -1,3 +1,6 @@
+import { filterSeasonalResult, preferCurrentSeasons } from '../../src/domain/seasonalSearch.ts'
+import { samePlace } from '../../src/domain/placeIdentity.ts'
+import { japanDate } from '../../src/domain/dates.ts'
 import { addPlaceRatings } from './ratings.mjs'
 import { PilotError } from '../spot-research/core.mjs'
 import {
@@ -14,6 +17,7 @@ import { searchBrave, braveEvidence } from './brave.mjs'
 import { comparisonSample } from './sample.mjs'
 import { addDrivingTimes } from './routes.mjs'
 import { providerCandidateLimits } from '../../src/domain/searchLimits.ts'
+import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 
 // Keep diagnostics useful without copying upstream messages, URLs, keys or coordinates.
 function failureDetails(error, source) {
@@ -68,6 +72,7 @@ export async function runComparison({
   searchProvider = 'comparison',
   fetcher = fetch,
   timeoutMs = 110_000,
+  now = new Date(),
 }) {
   const started = Date.now()
   const results = await Promise.all(
@@ -147,6 +152,7 @@ export async function runComparison({
             source = 'Brave検索サービス'
             evidence = await searchBrave(query, {
               apiKey: braveApiKey,
+              now,
               fetcher,
               signal,
               onAttempt: () => {
@@ -154,14 +160,14 @@ export async function runComparison({
               },
             })
             source = providerName
-            response = await request(buildGeminiEvidenceRequest(query, evidence))
-          } else response = await request(buildComparisonRequest(provider, query))
+            response = await request(buildGeminiEvidenceRequest(query, evidence, now))
+          } else response = await request(buildComparisonRequest(provider, query, now))
           usage = comparisonUsage(provider, response)
           if (provider === 'gemini' && searchProvider !== 'brave') {
             research = response
             // Fails before the second call unless the first response has actual
             // Google Search evidence. Formatting never enables search tools.
-            response = await request(buildGeminiExtractionRequest(query, research))
+            response = await request(buildGeminiExtractionRequest(query, research, now))
             const extractionUsage = comparisonUsage(provider, response)
             usage =
               usage && extractionUsage
@@ -174,7 +180,7 @@ export async function runComparison({
                 : null
           }
         }
-        const parsed = parseComparisonResponse(provider, response, query, research, evidence)
+        const parsed = parseComparisonResponse(provider, response, query, research, evidence, now)
         return {
           ...parsed,
           report: {
@@ -209,7 +215,34 @@ export async function runComparison({
     }),
   )
   const reports = results.map((r) => r.report)
-  const combined = combineCandidates(results)
+  // Compare evidence before dropping unavailable cards: a current ended season
+  // must veto another source's typical estimate for the same place and topic.
+  const date = japanDate(now)
+  const pool = results.flatMap((result) => result.spots)
+  const historical = ['place-lookup', 'events'].includes(query.purpose)
+  const filtered = results.map((result) => {
+    const spots = historical
+      ? result.spots
+      : result.spots.filter((spot) =>
+          preferCurrentSeasons(
+            pool.filter((other) => samePlace(spot, other)),
+            date,
+          ).includes(spot),
+        )
+    const superseded = result.spots.length - spots.length
+    return filterSeasonalResult(
+      {
+        ...result,
+        spots,
+        query,
+        omitted: result.omitted + superseded,
+        seasonalOmitted: superseded,
+      },
+      date,
+    )
+  })
+  const seasonalOmitted = filtered.reduce((sum, result) => sum + (result.seasonalOmitted ?? 0), 0)
+  const combined = combineCandidates(filtered)
   const driving = await addDrivingTimes(combined.spots, query, {
     candidateLimit: searchProvider !== 'comparison' ? providerCandidateLimits.gemini : 20,
     apiKey: routesApiKey,
@@ -217,13 +250,19 @@ export async function runComparison({
     fetcher,
   })
 
-  const rated = await addPlaceRatings(driving.spots, { apiKey: placesApiKey, demo, fetcher })
+  // The visitor supplies their own stars; named lookups need no Google rating request.
+  const rated = await addPlaceRatings(driving.spots, {
+    apiKey: query.purpose === PLACE_LOOKUP_PURPOSE ? undefined : placesApiKey,
+    demo,
+    fetcher,
+  })
   return {
     ...combined,
     ...(searchProvider === 'brave' ? { searchBackend: 'brave' } : {}),
     spots: rated.spots,
+    ...(seasonalOmitted ? { seasonalOmitted } : {}),
     placeRatings: rated.usage,
-    omitted: results.reduce((sum, r) => sum + r.omitted, 0) + driving.excluded,
+    omitted: filtered.reduce((sum, r) => sum + r.omitted, 0) + driving.excluded,
     reports,
     ...(results.find((r) => r.searchAttribution)?.searchAttribution
       ? { searchAttribution: results.find((r) => r.searchAttribution).searchAttribution }
@@ -231,7 +270,7 @@ export async function runComparison({
     query,
     mode: demo ? 'sample' : 'live',
     kind: 'comparison',
-    retrievedAt: new Date().toISOString(),
+    retrievedAt: now.toISOString(),
     elapsedMs: Date.now() - started,
   }
 }

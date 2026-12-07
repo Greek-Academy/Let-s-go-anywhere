@@ -1,4 +1,9 @@
+import { decodeSeason } from './seasonalSearch'
+import type { SeasonInfo } from './seasonalSearch'
+import type { SeasonalVariant } from './seasonalVariants'
 import { decodePlaceRating } from './placeRating'
+import { PLACE_LOOKUP_PURPOSE, PLACE_LOOKUP_REGION } from './placeLookup'
+import { PREFERENCE_PURPOSE, decodePreferenceTags } from './preferenceQuery'
 import type { PlaceRating } from './placeRating'
 import { decodeEventDates, decodeEventSchedule, sameEventDates } from './eventSearch'
 import type { EventDates, EventSchedule } from './eventSearch'
@@ -12,12 +17,19 @@ import type { Recommendation, ProviderReport } from './recommendations'
 import { outboundHttpsUrl, researchSourceUrl } from './externalLinks'
 import { samePlace } from './placeIdentity'
 import { decodeHobbyMatches, searchHobbies } from './hobbyBalance'
+import { decodeActivityMatches, searchActivities } from './activityMatches'
 import { providerCandidateLimits } from './searchLimits'
+import { decodeManualCategories } from './placeCategories'
+import type { ManualCategories } from './placeCategories'
 
 export interface WebSpot {
+  season?: SeasonInfo
+  seasonalVariants?: SeasonalVariant[]
   /** Supported AI hobby classifications and the single display slot assigned after filtering. */
   matchedHobbies?: string[]
   hobby?: string
+  /** Selected moods supported by the evidence for this candidate. */
+  matchedActivities?: string[]
   /** Transient routing result. Stripped before persistence and sharing. */
   travel?: DriveTravel
   /** Live Google Places rating; excluded from persistence and sharing. */
@@ -35,14 +47,18 @@ export interface WebSpot {
   recommendations?: Recommendation[]
   tags?: string[]
   likedFor?: string[]
+  /** Local user annotation. Never supplied by search providers or used as source evidence. */
+  manualCategories?: ManualCategories
 }
 export interface WebSearchResult {
+  seasonalOmitted?: number
   searchBackend?: 'brave'
   searchAttribution?: { html: string }
   spots: WebSpot[]
   query: {
     drive?: DriveQuery
-    purpose?: 'events'
+    purpose?: 'events' | typeof PLACE_LOOKUP_PURPOSE | typeof PREFERENCE_PURPOSE
+    preferenceTags?: string[]
     eventDates?: EventDates
     region: string
     theme: string
@@ -96,6 +112,8 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
     const s = record(entry)
     const fields = [
       'event',
+      'season',
+      'seasonalVariants',
       'id',
       'name',
       'area',
@@ -109,7 +127,9 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
       'tags',
       'likedFor',
       'matchedHobbies',
+      'matchedActivities',
       'hobby',
+      'manualCategories',
     ]
     if (Object.keys(s).some((key) => !fields.includes(key)))
       throw new Error('不明な保存項目があります。')
@@ -141,6 +161,9 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
       verification: 'unconfirmed',
       mode,
       ...metadata,
+      ...(s.manualCategories === undefined
+        ? {}
+        : { manualCategories: decodeManualCategories(s.manualCategories) }),
     }
   })
 }
@@ -161,7 +184,10 @@ export async function parseWebSearchResult(
     throw new Error('ドライブの検索条件と結果が一致しません。')
   const dates = query.purpose === 'events' ? decodeEventDates(query.eventDates) : undefined
   if (
-    (query.purpose !== undefined && query.purpose !== 'events') ||
+    (query.purpose !== undefined &&
+      query.purpose !== 'events' &&
+      query.purpose !== PREFERENCE_PURPOSE &&
+      query.purpose !== PLACE_LOOKUP_PURPOSE) ||
     (dates
       ? query.theme !== 'イベント' || data.kind !== 'comparison'
       : query.eventDates !== undefined) ||
@@ -169,6 +195,27 @@ export async function parseWebSearchResult(
     !sameEventDates(expected.eventDates, dates)
   )
     throw new Error('イベントの検索条件と結果が一致しません。')
+  const preferenceTags =
+    query.purpose === PREFERENCE_PURPOSE ? decodePreferenceTags(query.preferenceTags) : undefined
+  if (
+    JSON.stringify(preferenceTags) !== JSON.stringify(expected.preferenceTags) ||
+    (query.purpose !== PREFERENCE_PURPOSE && query.preferenceTags !== undefined) ||
+    (query.purpose === PREFERENCE_PURPOSE &&
+      (data.kind !== 'comparison' ||
+        (drive &&
+          (drive.mode !== 'conditions' || drive.hobbies.length || drive.activities.length))))
+  )
+    throw new Error('好みの検索条件と結果が一致しません。')
+  if (
+    query.purpose === PLACE_LOOKUP_PURPOSE &&
+    (data.kind !== 'comparison' ||
+      query.region !== PLACE_LOOKUP_REGION ||
+      query.drive !== undefined ||
+      query.location !== undefined ||
+      query.stationId !== undefined ||
+      query.locationSearch !== undefined)
+  )
+    throw new Error('場所名の検索条件と結果が一致しません。')
   if (
     (expected.location !== undefined &&
       (!validDiscoveryCenter(query.location) || !sameCenter(query.location, expected.location))) ||
@@ -204,6 +251,14 @@ export async function parseWebSearchResult(
     Number(data.omitted) > (data.kind === 'comparison' ? poolLimit : 3)
   )
     throw new Error('検索結果の件数を確認できません。')
+  const seasonalOmitted = data.seasonalOmitted
+  if (
+    seasonalOmitted !== undefined &&
+    (!Number.isInteger(seasonalOmitted) ||
+      Number(seasonalOmitted) < 0 ||
+      Number(seasonalOmitted) > Number(data.omitted))
+  )
+    throw new Error('季節による除外件数を確認できません。')
   const mode = data.mode as WebSpot['mode']
   const retrievedAt = stamp(data.retrievedAt)
   const spots: WebSpot[] = []
@@ -215,6 +270,13 @@ export async function parseWebSearchResult(
     if (Boolean(metadata?.event) !== Boolean(dates))
       throw new Error('イベントの開催情報がありません。')
     if (metadata?.matchedHobbies) decodeHobbyMatches(metadata.matchedHobbies, searchHobbies(drive))
+    if (metadata?.matchedActivities)
+      decodeActivityMatches(metadata.matchedActivities, searchActivities(drive))
+    for (const variant of metadata?.seasonalVariants ?? []) {
+      if (variant.matchedHobbies) decodeHobbyMatches(variant.matchedHobbies, searchHobbies(drive))
+      if (variant.matchedActivities)
+        decodeActivityMatches(variant.matchedActivities, searchActivities(drive))
+    }
     if (dates) decodeEventSchedule(s.event, dates)
     if ((data.kind === 'comparison') !== Boolean(metadata))
       throw new Error('検索方法と候補が一致しません。')
@@ -284,6 +346,7 @@ export async function parseWebSearchResult(
       throw new Error('Google検索の出典情報を確認できません。')
   }
   return {
+    ...(seasonalOmitted !== undefined ? { seasonalOmitted: Number(seasonalOmitted) } : {}),
     ...(brave ? { searchBackend: 'brave' as const } : {}),
     ...(searchAttribution
       ? { searchAttribution: { html: (searchAttribution as { html: string }).html } }
@@ -292,6 +355,8 @@ export async function parseWebSearchResult(
     query: {
       ...(drive ? { drive } : {}),
       ...(dates ? { purpose: 'events' as const, eventDates: dates } : {}),
+      ...(query.purpose === PLACE_LOOKUP_PURPOSE ? { purpose: PLACE_LOOKUP_PURPOSE } : {}),
+      ...(preferenceTags ? { purpose: PREFERENCE_PURPOSE, preferenceTags } : {}),
       region: shortText(query.region, 120),
       theme: shortText(query.theme, 80),
       ...(typeof query.stationId === 'string' ? { stationId: query.stationId } : {}),
@@ -314,14 +379,28 @@ export async function parseWebSearchResult(
 function comparisonMetadata(
   s: Record<string, unknown>,
 ):
-  | Pick<WebSpot, 'recommendations' | 'tags' | 'likedFor' | 'event' | 'matchedHobbies' | 'hobby'>
+  | Pick<
+      WebSpot,
+      | 'recommendations'
+      | 'tags'
+      | 'likedFor'
+      | 'event'
+      | 'matchedHobbies'
+      | 'matchedActivities'
+      | 'hobby'
+      | 'season'
+      | 'seasonalVariants'
+    >
   | undefined {
   if (s.recommendations === undefined) {
     if (
+      s.season !== undefined ||
+      s.seasonalVariants !== undefined ||
       s.tags !== undefined ||
       s.likedFor !== undefined ||
       s.event !== undefined ||
       s.matchedHobbies !== undefined ||
+      s.matchedActivities !== undefined ||
       s.hobby !== undefined
     )
       throw new Error('提案元がありません。')
@@ -329,6 +408,14 @@ function comparisonMetadata(
   }
   const recommendations = decodeRecommendations(s.recommendations)
   const tags = decodeTags(s.tags)
+  const season = s.season === undefined ? undefined : decodeSeason(s.season)
+  if (
+    season &&
+    !recommendations.some(
+      (r) => sourceIdentity(r.sourceUrl, true) === sourceIdentity(season.sourceUrl, true),
+    )
+  )
+    throw new Error('シーズンの出典が候補と一致しません。')
   if (
     !recommendations.some(
       (r) =>
@@ -347,12 +434,59 @@ function comparisonMetadata(
   )
     throw new Error('表示する趣味と候補が一致しません。')
   return {
+    ...(season ? { season } : {}),
+    ...(s.seasonalVariants === undefined
+      ? {}
+      : { seasonalVariants: decodeSeasonalVariants(s.seasonalVariants) }),
     ...(matchedHobbies ? { matchedHobbies, hobby: s.hobby as string } : {}),
+    ...(s.matchedActivities === undefined
+      ? {}
+      : { matchedActivities: decodeActivityMatches(s.matchedActivities) }),
     ...(s.event === undefined ? {} : { event: decodeEventSchedule(s.event) }),
     recommendations,
     tags,
     ...(likedFor === undefined ? {} : { likedFor }),
   }
+}
+
+function decodeSeasonalVariants(value: unknown): SeasonalVariant[] {
+  if (!Array.isArray(value) || !value.length)
+    throw new Error('季節の推薦根拠の件数を確認できません。')
+  return value.map((entry) => {
+    const v = record(entry)
+    if (
+      Object.keys(v).some(
+        (k) =>
+          ![
+            'summary',
+            'matchReason',
+            'sourceUrl',
+            'recommendations',
+            'tags',
+            'matchedHobbies',
+            'matchedActivities',
+            'season',
+          ].includes(k),
+      )
+    )
+      throw new Error('季節の推薦根拠の形式を確認できません。')
+    const matchedHobbies =
+      v.matchedHobbies === undefined ? undefined : decodeHobbyMatches(v.matchedHobbies)
+    // Reuse the same source, provider and period validation as an unmerged candidate.
+    // The strict field list above excludes recursive variants and user annotations.
+    const metadata = comparisonMetadata({ ...v, hobby: matchedHobbies?.[0] })
+    if (!metadata?.recommendations) throw new Error('季節の推薦根拠に提案元がありません。')
+    return {
+      summary: shortText(v.summary),
+      matchReason: shortText(v.matchReason),
+      sourceUrl: outboundHttpsUrl(shortText(v.sourceUrl, 2048)).href,
+      recommendations: metadata.recommendations,
+      tags: metadata.tags,
+      ...(matchedHobbies ? { matchedHobbies } : {}),
+      ...(metadata.matchedActivities ? { matchedActivities: metadata.matchedActivities } : {}),
+      ...(metadata.season ? { season: metadata.season } : {}),
+    }
+  })
 }
 function comparisonIdentity(mode: string, s: Record<string, unknown>) {
   const norm = (v: unknown) =>
