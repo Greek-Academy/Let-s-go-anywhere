@@ -65,10 +65,8 @@ export function comparisonSample(provider, query) {
                 : 'お店選びの操作を確かめる架空の候補です。実在するお店の情報ではありません。',
             matchReason: `${provider === 'gemini' ? 'Gemini' : provider === 'openai' ? 'OpenAI' : 'Claude'}の提案例です。${kinds[index % 6]}を楽しむ休日を想定しています。${hobby ? `趣味「${hobby}」との対応も架空のテスト設定です。` : ''}`,
             sourceUrl: `https://example.com/shops/${index + 1}`,
-            tags:
-              query.purpose === PREFERENCE_PURPOSE
-                ? query.preferenceTags.filter((t) => tagSets.flat().includes(t)).slice(0, 3)
-                : tagSets[index % 6],
+            // Keep genre evidence distinct from the requested preferences, as live providers do.
+            tags: tagSets[index % 6],
           }
         })
   if (provider === 'gemini')

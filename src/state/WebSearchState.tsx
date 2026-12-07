@@ -57,6 +57,8 @@ export type SearchPhase =
   'idle' | 'connecting' | 'waiting' | 'searching' | 'preparing' | 'complete' | 'error'
 type HomeSearchOptions = { retry?: boolean; stationId?: string; interactive?: boolean }
 interface SearchContext {
+  discoverTab: 'search' | 'personal'
+  setDiscoverTab: (tab: 'search' | 'personal') => void
   personal: PersonalSearch | null
   preferences: ReturnType<typeof inferPlacePreferences>
   startHomeSearch: (options?: HomeSearchOptions) => void
@@ -223,6 +225,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   const requestCenter = useRef<DiscoveryCenter | undefined>(undefined)
   const [loading, setLoading] = useState(false)
   const [waiting, setWaiting] = useState(false)
+  const [discoverTab, setDiscoverTab] = useState<'search' | 'personal'>('search')
   type ViewKey = 'places' | 'default' | 'conditions'
   type View = {
     active: boolean
@@ -315,6 +318,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   }, [gps.fix])
   useEffect(() => {
     const clear = () => {
+      setDiscoverTab('search')
       launchStarted.current = false
       launchSequence.current++
       launchStation.current = undefined
@@ -797,6 +801,8 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        discoverTab,
+        setDiscoverTab,
         personal,
         preferences,
         startHomeSearch,

@@ -102,6 +102,50 @@ test('second panel removes normal, liked and visited duplicates without reorderi
   expect(normal).toEqual([spot(1), spot(2)])
 })
 
+test('new recommendations reserve three slots per genre after duplicates and history exclusions', () => {
+  const state = createInitialState()
+  const food = Array.from({ length: 8 }, (_, i) => spot(i + 1, ['カフェ', '景色']))
+  const places = Array.from({ length: 8 }, (_, i) => spot(i + 20, ['自然']))
+  state.savedWebSpots = [food[1]]
+  state.visitedPlaces = [{ ...webDestination(places[0]), recordedAt: stamp, rating: 1 }]
+  const candidates = [...food, ...places, { ...places[1], id: spot(99).id }]
+  const before = structuredClone(candidates)
+  expect(newPreferenceCandidates(candidates, [food[0]], state)).toEqual([
+    food[2],
+    places[1],
+    food[3],
+    places[2],
+    food[4],
+    places[3],
+  ])
+  expect(candidates).toEqual(before)
+  expect(newPreferenceCandidates([...food, places[0]], [], state)).toEqual([
+    food[0],
+    food[2],
+    food[3],
+  ])
+  expect(newPreferenceCandidates([...food, places[1]], [], state)).toEqual([
+    food[0],
+    places[1],
+    food[2],
+    food[3],
+  ])
+  expect(newPreferenceCandidates([], [], state)).toEqual([])
+  // A private annotation or ambience alone cannot turn an unknown venue into a genre.
+  expect(
+    newPreferenceCandidates(
+      [
+        { ...spot(70, []), manualCategories: { values: ['自然'], updatedAt: stamp } },
+        spot(71, ['落ち着いた雰囲気']),
+        food[0],
+        places[1],
+      ],
+      [],
+      state,
+    ),
+  ).toEqual([food[0], places[1]])
+})
+
 test('preference search shares geography and driving constraints but not selected hobbies, activities or free text', async () => {
   const drive = driveQuery('conditions')
   drive.duration = '1〜2時間'

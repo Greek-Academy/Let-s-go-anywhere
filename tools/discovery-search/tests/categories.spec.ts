@@ -207,16 +207,11 @@ test('classification affects only the next personal search; usual results and ho
     /高尾山|manualCategories|updatedAt|rating|savedWebSpots/,
   )
   const panel = page.getByRole('region', { name: 'あなたの好みからのおすすめ' })
-  expect(
-    await panel.evaluate(
-      (el) =>
-        !!(
-          document
-            .querySelector('.web-search-results > .comparison-results')!
-            .compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
-        ),
-    ),
-  ).toBe(true)
+  await expect(panel).toBeHidden()
+  await page.getByRole('tab', { name: 'あなたへのおすすめ', exact: true }).click()
+  await expect(panel).toBeVisible()
+  await expect(page.getByRole('tabpanel', { name: '通常検索', exact: true })).toBeHidden()
+  await page.getByRole('tab', { name: '通常検索', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name: '行きたい', exact: true }).click()
   await detail(page)
   await edit(page, ['アウトドア'])

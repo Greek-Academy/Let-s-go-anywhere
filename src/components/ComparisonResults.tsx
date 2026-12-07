@@ -4,6 +4,7 @@ import { providerNames } from '../domain/recommendations'
 import { WebSpotCard } from './WebSpotCard'
 import { EmptyState } from './ui'
 import { GoogleSearchAttribution } from './GoogleSearchAttribution'
+import { preferenceGroup, preferenceGroups } from '../domain/preferenceBalance'
 
 export function ComparisonResults({
   result,
@@ -16,7 +17,29 @@ export function ComparisonResults({
   const searchFailed = result.reports?.some((report) => report.state === 'failed')
   return (
     <div className="comparison-results">
-      {result.spots.length ? (
+      {personal ? (
+        <>
+          {preferenceGroups.map(({ key, label }) => {
+            const spots = result.spots.filter((spot) => preferenceGroup(spot) === key)
+            return (
+              <section className="personal-recommendation-group" key={key} aria-label={label}>
+                <h3>{label}</h3>
+                {spots.length ? (
+                  <div className="event-list">
+                    {spots.map((spot) => (
+                      <WebSpotCard key={spot.id} spot={spot} personal />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="personal-recommendation-note">
+                    今回は、好みや条件に合う新しい{label}の候補が見つかりませんでした。
+                  </p>
+                )}
+              </section>
+            )
+          })}
+        </>
+      ) : result.spots.length ? (
         <div className="event-list">
           {result.spots.map((spot) => (
             <WebSpotCard key={spot.id} spot={spot} personal={personal} />
