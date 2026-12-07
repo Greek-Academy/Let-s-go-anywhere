@@ -1,6 +1,11 @@
 import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
 import { usePromotedSpots } from '../state/PromotedSpotsState'
-import { matchingPromotedSpots, promotedHiddenId } from '../domain/promotedSpots'
+import {
+  matchingPromotedSpots,
+  promotedHiddenId,
+  promotedSpotCandidate,
+} from '../domain/promotedSpots'
+import { hiddenSpotRecord, sameHiddenSpot } from '../domain/hiddenSpots'
 import { firebasePilot } from '../firebase/config'
 import { useJapanDate } from '../hooks/useJapanDate'
 import { LOCATION_REGION } from '../domain/discoveryLocation'
@@ -228,12 +233,18 @@ export function Discover() {
     promotedDrive?.mode === 'conditions' &&
     promotedDrive.activities.length > 0,
   )
-  const promotedMatches = matchingPromotedSpots(
+  const matchingPromoted = matchingPromotedSpots(
     promoted.spots,
     promotedCenter,
     promotedDrive,
     today,
     state.hiddenEvents,
+  )
+  const promotedMatches = matchingPromoted.filter(
+    ({ spot }) =>
+      !state.hiddenWebSpots.some((hidden) =>
+        sameHiddenSpot(hidden, hiddenSpotRecord(promotedSpotCandidate(spot))),
+      ),
   )
   // Registered cards own matching listings; a hidden listing must not reappear as an AI card.
   const excludedPromoted = [
@@ -310,6 +321,7 @@ export function Discover() {
       excludedPromoted={excludedPromoted}
       promotedMatches={promotedSearch ? promotedMatches : []}
       promotedSearch={promotedSearch}
+      promotedHidden={promotedSearch && promotedMatches.length < matchingPromoted.length}
     />
   ) : (
     <section className="drive-empty" aria-label="おすすめの候補">

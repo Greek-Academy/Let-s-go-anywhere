@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { promotedHiddenId } from '../domain/promotedSpots'
+import { promotedSpotCandidate } from '../domain/promotedSpots'
 import type { matchingPromotedSpots, PromotedSpot } from '../domain/promotedSpots'
-import { useApp } from '../state/AppState'
+import { useHiddenSpots } from '../hooks/useHiddenSpots'
 import { usePromotedSpots } from '../state/PromotedSpotsState'
 import { SpotIllustration } from './SpotIllustration'
 import { Tag } from './ui'
@@ -56,7 +56,7 @@ export function PromotedSpotResults({
 }: {
   matches: ReturnType<typeof matchingPromotedSpots>
 }) {
-  const { update, storageProtected } = useApp()
+  const { hide, disabled } = useHiddenSpots()
   const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
   return (
@@ -88,14 +88,11 @@ export function PromotedSpotResults({
             <p className="small muted">車での所要時間は未確認</p>
             <button
               className="text-button small"
-              disabled={storageProtected}
+              disabled={disabled}
               aria-label={`${spot.name}を今後表示しない`}
-              onClick={() =>
-                update((s) => ({
-                  ...s,
-                  hiddenEvents: [...new Set([...s.hiddenEvents, promotedHiddenId(spot.id)])],
-                }))
-              }
+              onClick={() => {
+                void hide(promotedSpotCandidate(spot))
+              }}
             >
               今後表示しない
             </button>

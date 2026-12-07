@@ -8,6 +8,7 @@ import type { TripConditions } from '../domain/tripConditions'
 import { validTimestamp } from '../domain/dates'
 import { prefectures } from '../data/regions'
 import { decodeSavedWebSpots } from '../domain/webSearch'
+import { decodeHiddenWebSpots } from '../domain/hiddenSpots'
 import { MAX_VISITED_PLACES, sameDestination } from '../domain/visitedPlaces'
 import type { VisitedPlace } from '../domain/visitedPlaces'
 import { carProviders } from '../data/carProviders'
@@ -209,6 +210,7 @@ const schema: Record<keyof AppState, Rule> = {
   },
   savedStations: list(id),
   hiddenEvents: list(id),
+  hiddenWebSpots: decodeHiddenWebSpots,
   learned: list(id),
   links: list(
     shape({ id, url: text, originalUrl: text, title: text, source: text, addedAt: date }, {}, [

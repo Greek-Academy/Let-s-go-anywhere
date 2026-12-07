@@ -1,3 +1,5 @@
+import { visibleWebSpots } from '../domain/hiddenSpots'
+import { HiddenSpotsEmpty } from './HiddenSpotsEmpty'
 import { seasonalEmptyMessage } from '../domain/seasonalSearch'
 import { ComparisonResults } from './ComparisonResults'
 import { useWebSearch } from '../state/WebSearchState'
@@ -13,10 +15,12 @@ export function WebSearchResults({
   excludedPromoted = [],
   promotedMatches = [],
   promotedSearch = false,
+  promotedHidden = false,
 }: {
   excludedPromoted?: PromotedSpot[]
   promotedMatches?: ReturnType<typeof matchingPromotedSpots>
   promotedSearch?: boolean
+  promotedHidden?: boolean
 }) {
   const {
     result: rawResult,
@@ -27,10 +31,14 @@ export function WebSearchResults({
     error,
     status,
   } = useWebSearch()
-  const result = rawResult
-    ? { ...rawResult, spots: excludePromotedDuplicates(rawResult.spots, excludedPromoted) }
-    : null
   const { state } = useApp()
+  const ordinaryCandidates = rawResult
+    ? excludePromotedDuplicates(rawResult.spots, excludedPromoted)
+    : []
+  // Preserve the response for details and immediate restoration without another search.
+  const result = rawResult
+    ? { ...rawResult, spots: visibleWebSpots(ordinaryCandidates, state.hiddenWebSpots) }
+    : null
   // Describe the displayed result, even when the user has since edited the next search.
   const query = result?.query ?? submittedQuery
   const drive = query?.drive
@@ -41,6 +49,7 @@ export function WebSearchResults({
       <PromotedSpotResults key={JSON.stringify(submittedQuery)} matches={promotedMatches} />
     ) : undefined
   const hasCards = Boolean(result?.spots.length || leadingCards)
+  const allHidden = Boolean(result && !hasCards && (ordinaryCandidates.length || promotedHidden))
   const fromHobbies = drive?.mode === 'default' && drive.hobbies.length > 0
   const basis = fromHobbies
     ? '選んだ趣味から'
@@ -78,7 +87,7 @@ export function WebSearchResults({
       )}
       {result && promotedSearch && <PromotedSpotStatus />}
       {result?.kind === 'comparison' ? (
-        <ComparisonResults result={result} leadingCards={leadingCards} />
+        <ComparisonResults result={result} leadingCards={leadingCards} allHidden={allHidden} />
       ) : hasCards ? (
         <div className="event-list">
           {leadingCards}
@@ -86,6 +95,8 @@ export function WebSearchResults({
             <WebSpotCard key={spot.id} spot={spot} />
           ))}
         </div>
+      ) : allHidden ? (
+        <HiddenSpotsEmpty />
       ) : result ? (
         <EmptyState
           title={

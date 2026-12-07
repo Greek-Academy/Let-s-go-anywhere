@@ -312,6 +312,18 @@ test('introductions wait for ordinary results, including retries, without waitin
     await pendingStatus.shift()!.continue()
     await expect(results).toHaveAttribute('aria-busy', 'false')
     await expect(cards).toHaveCount(11)
+    // Hiding every ordinary candidate must leave the matching registered card visible.
+    for (let remaining = 10; remaining > 0; remaining--) {
+      await results.locator('.web-spot-card .hide-spot-button').first().click()
+      await expect(results.locator('.web-spot-card')).toHaveCount(remaining - 1)
+    }
+    await expect(cards).toHaveCount(1)
+    await expect(results.locator('.promoted-spot-card')).toBeVisible()
+    await expect(results.getByText('この検索結果の候補はすべて非表示になっています')).toHaveCount(0)
+    await results.getByRole('button', { name: `${name}を今後表示しない` }).click()
+    await expect(results.getByText('この検索結果の候補はすべて非表示になっています')).toBeVisible()
+    await visitor.getByRole('button', { name: '元に戻す', exact: true }).click()
+    await expect(results.locator('.promoted-spot-card')).toBeVisible()
   } finally {
     await context.close()
   }
@@ -367,7 +379,13 @@ test('nearby introductions remain visible when ordinary search has no results', 
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
     await visitor.getByRole('button', { name: `${name}を今後表示しない`, exact: true }).click()
     await expect(visitor.locator('.promoted-spot-card')).toHaveCount(0)
-    await expect(visitor.getByRole('heading', { name: 'この条件の候補はありません' })).toBeVisible()
+    await expect(
+      visitor.getByRole('heading', { name: 'この検索結果の候補はすべて非表示になっています' }),
+    ).toBeVisible()
+    await visitor.getByRole('button', { name: '非表示にしたスポットを見る', exact: true }).click()
+    await visitor.getByRole('button', { name: `${name}を再び候補に表示する`, exact: true }).click()
+    await visitor.goto('/#/discover')
+    await expect(visitor.locator('.promoted-spot-card')).toBeVisible()
   } finally {
     await context.close()
   }
@@ -446,8 +464,8 @@ test('ordinary account cannot open editor; hidden listings persist and stale edi
     await other.reload()
     await searchCafe(other)
     await expect(other.getByRole('heading', { name, exact: true })).toHaveCount(0)
-    await other.goto('/#/settings')
-    await other.getByRole('button', { name: /非表示/ }).click()
+    await other.goto('/#/profile/hidden-spots')
+    await other.getByRole('button', { name: `${name}を再び候補に表示する`, exact: true }).click()
     await other.goto('/#/discover')
     await expect(other.getByRole('heading', { name, exact: true })).toBeVisible()
     await otherContext.setOffline(true)

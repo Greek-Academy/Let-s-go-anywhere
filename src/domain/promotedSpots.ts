@@ -5,6 +5,7 @@ import { distanceMetres } from './nearbyStations'
 import { outboundHttpsUrl } from './externalLinks'
 import { samePlace } from './placeIdentity'
 import type { WebSpot } from './webSearch'
+import type { HiddenSpotCandidate } from './hiddenSpots'
 
 export interface PromotedSpotInput {
   name: string
@@ -28,6 +29,12 @@ export interface PromotedSpot extends PromotedSpotInput {
   updatedAt: string
 }
 export const promotedHiddenId = (id: string) => `promoted_${id}`
+export const promotedSpotCandidate = (spot: PromotedSpot): HiddenSpotCandidate => ({
+  name: spot.name,
+  area: spot.area,
+  sourceUrl: spot.officialUrl,
+  mode: 'live',
+})
 export const emptyPromotedSpot = (): PromotedSpotInput => ({
   name: '',
   area: '',

@@ -7,7 +7,9 @@ import {
   promotedDistanceBand,
   promotedHiddenId,
   promotedIsActive,
+  promotedSpotCandidate,
 } from '../src/domain/promotedSpots'
+import { hiddenSpotRecord, sameHiddenSpot } from '../src/domain/hiddenSpots'
 import type { PromotedSpot } from '../src/domain/promotedSpots'
 import type { WebSpot } from '../src/domain/webSearch'
 import { driveActivities, driveQuery, emptyDriveChoices } from '../src/domain/driveSearch'
@@ -40,6 +42,23 @@ const match = (
   duration: DriveChoices['duration'] = '1〜2時間',
   hidden: string[] = [],
 ) => matchingPromotedSpots(spots, center, query(duration), today, hidden)
+
+test('registered and ordinary live listings share reversible hidden identity without hiding other branches or samples', () => {
+  const registered = hiddenSpotRecord(promotedSpotCandidate(spot))
+  expect(
+    sameHiddenSpot(
+      registered,
+      hiddenSpotRecord({
+        name: spot.name,
+        area: spot.area,
+        sourceUrl: 'https://example.com/another-source',
+        mode: 'live',
+      }),
+    ),
+  ).toBe(true)
+  expect(sameHiddenSpot(registered, { ...registered, area: '京都府 京都市' })).toBe(false)
+  expect(sameHiddenSpot(registered, { ...registered, mode: 'sample' })).toBe(false)
+})
 
 test('only submitted mood searches match at least one explicitly targeted activity', () => {
   for (const drive of [

@@ -1,9 +1,10 @@
+import { useHiddenSpots } from '../hooks/useHiddenSpots'
 import { WebSpotSeason } from './WebSpotSeason'
 import { WebSpotFacts } from './WebSpotFacts'
 import { providerNames } from '../domain/recommendations'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Heart, ExternalLink, Sparkles } from 'lucide-react'
+import { Heart, ExternalLink, Sparkles, EyeOff } from 'lucide-react'
 import { PREFERENCE_CARD_LABEL } from '../domain/preferenceQuery'
 import { SpotIllustration } from './SpotIllustration'
 import { spotIllustrationKind } from '../data/spotIllustrations'
@@ -121,6 +122,7 @@ export function WebSpotCard({ spot, personal = false }: { spot: WebSpot; persona
   const navigate = useNavigate()
   const { state, storageProtected } = useApp()
   const { toggleSaved } = useWebSearch()
+  const { hide, disabled } = useHiddenSpots()
   const saved = state.savedWebSpots.some((s) => sameWebSpot(s, spot))
   return (
     <article className="event-card web-spot-card">
@@ -151,6 +153,19 @@ export function WebSpotCard({ spot, personal = false }: { spot: WebSpot; persona
         </button>
         <WebSpotFacts spot={spot} compact />
         <WebSpotSeason spot={spot} compact />
+        <div className="web-spot-actions">
+          <button
+            className="text-button hide-spot-button"
+            disabled={disabled}
+            aria-label={`${spot.name}を今後表示しない`}
+            onClick={() => {
+              void hide(spot)
+            }}
+          >
+            <EyeOff size={14} />
+            今後表示しない
+          </button>
+        </div>
       </div>
     </article>
   )

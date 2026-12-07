@@ -1,3 +1,4 @@
+import { visibleWebSpots } from '../domain/hiddenSpots'
 import { seasonalEmptyMessage } from '../domain/seasonalSearch'
 import { Sparkles } from 'lucide-react'
 import { useApp } from '../state/AppState'
@@ -17,12 +18,14 @@ export function PersonalRecommendations({
 }) {
   const { state } = useApp()
   const { result, personal, preferences, loading, error } = useWebSearch()
-  const candidates = personal?.result
+  const originalCandidates = personal?.result
     ? excludePromotedDuplicates(
         newPreferenceCandidates(personal.result.spots, result?.spots ?? [], state),
         excludedPromoted,
       )
     : []
+  const candidates = visibleWebSpots(originalCandidates, state.hiddenWebSpots)
+  const allHidden = originalCandidates.length > 0 && candidates.length === 0
   const changed =
     personal?.result &&
     JSON.stringify(preferences.topics) !== JSON.stringify(personal.result.query.preferenceTags)
@@ -62,13 +65,18 @@ export function PersonalRecommendations({
             <p className="small muted">記録や評価の変更は、次の検索でおすすめに反映します。</p>
           )}
           {!candidates.length &&
+            !allHidden &&
             !personal.result.reports?.some((report) => report.state === 'failed') && (
               <p className="personal-recommendation-note">
                 {seasonalEmptyMessage(personal.result.query, personal.result.seasonalOmitted) ??
                   '今回は、通常の検索結果や記録済みの場所とは別の候補が見つかりませんでした。'}
               </p>
             )}
-          <ComparisonResults result={{ ...personal.result, spots: candidates }} personal />
+          <ComparisonResults
+            result={{ ...personal.result, spots: candidates }}
+            personal
+            allHidden={allHidden}
+          />
         </>
       ) : (
         <p className="personal-recommendation-note">
