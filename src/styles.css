@@ -4803,26 +4803,31 @@ small {
   grid-column: 2;
   justify-self: start;
 }
-.drive-conditions fieldset {
+.drive-conditions fieldset,
+.drive-mood-choices {
   border: 0;
   padding: 0;
   margin: 22px 0;
   min-width: 0;
 }
-.drive-conditions legend {
+.drive-conditions legend,
+.drive-mood-choices legend {
   font-weight: 700;
   font-size: 13px;
   margin-bottom: 11px;
 }
-.drive-conditions legend small {
+.drive-conditions legend small,
+.drive-mood-choices legend small {
   font-weight: 400;
   color: var(--muted);
 }
-.drive-conditions .chip {
+.drive-conditions .chip,
+.drive-mood-choices .chip {
   white-space: normal;
   text-align: left;
 }
-.drive-conditions .chips {
+.drive-conditions .chips,
+.drive-mood-choices .chips {
   gap: 8px;
 }
 .drive-results-switch {
@@ -4868,11 +4873,17 @@ small {
 }
 
 /* Compact discovery cards keep supporting facts in the detail screen. */
-.web-spot-hobby {
+.web-spot-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.web-spot-hobby,
+.web-spot-mood {
   display: inline-block;
   width: fit-content;
   padding: 4px 10px;
-  margin-bottom: 10px;
   border-radius: 999px;
   color: var(--teal-dark);
   background: var(--mint);

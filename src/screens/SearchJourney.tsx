@@ -17,7 +17,7 @@ type Phase = SearchPhase | 'locating' | 'done'
 const stages: Record<Phase, { title: string; detail: string; from: number; to: number }> = {
   idle: {
     title: '出発の準備をしています',
-    detail: '選んだ趣味を、ドライブのきっかけに。',
+    detail: '選んだ趣味や気分を、ドライブのきっかけに。',
     from: 0,
     to: 4,
   },
@@ -40,7 +40,7 @@ const stages: Record<Phase, { title: string; detail: string; from: number; to: n
     to: 28,
   },
   searching: {
-    title: 'あなたの好きに合う行き先を探しています',
+    title: 'あなたの趣味や気分に合う行き先を探しています',
     detail: 'スポットの情報と、ドライブの道のりを調べています。',
     from: 28,
     to: 92,
@@ -336,7 +336,7 @@ export function SearchJourney() {
       </div>
       {stationOpen && (
         <BottomSheet title="駅を出発地にする" onClose={() => setStationOpen(false)}>
-          <p className="body-copy">選んだ駅と趣味から、ドライブ先を探します。</p>
+          <p className="body-copy">選んだ駅と趣味・気分から、ドライブ先を探します。</p>
           <StationPicker label="探したい駅" value={stationId} onChange={setStationId} />
           <PrimaryButton
             disabled={!railStation(stationId)}

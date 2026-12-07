@@ -97,6 +97,13 @@ export function mergePlace<T extends Candidate>(first: T, second: T): T {
         }
       : {}),
     ...(explicit ? { likedFor: selected.filter((tag) => tags.includes(tag)) } : {}),
+    ...(first.matchedActivities || second.matchedActivities
+      ? {
+          matchedActivities: [
+            ...new Set([...(first.matchedActivities ?? []), ...(second.matchedActivities ?? [])]),
+          ],
+        }
+      : {}),
     ...mergeSeasonalVariants(first, second),
   }
 }
