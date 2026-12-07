@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mkdir } from 'node:fs/promises'
 import { createInitialState } from '../../../src/state/model'
 import type { WebSpot } from '../../../src/domain/webSearch'
 import { PREFERENCE_CARD_LABEL } from '../../../src/domain/preferenceQuery'
@@ -54,6 +55,8 @@ async function enter(page: Page, history = true, path = '/#/discover') {
 const normalCards = (page: Page) =>
   page.locator('.web-search-results > .comparison-results .web-spot-card')
 const panel = (page: Page) => page.getByRole('region', { name: PREFERENCE_CARD_LABEL })
+const switchTab = (page: Page, name = 'あなたへのおすすめ') =>
+  page.getByRole('tab', { name, exact: true }).click()
 const completed = (page: Page) =>
   expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
 test.afterEach(async ({ page }, info) => {
@@ -64,9 +67,9 @@ test.afterEach(async ({ page }, info) => {
     })
 })
 
-test('ordinary cards remain first; history drives an independent second search and personal cards open, save and record', async ({
+test('tabs separate ordinary search from balanced personal results and retain details, saves and visits', async ({
   page,
-}) => {
+}, info) => {
   const queries: any[] = []
   page.on('request', (r) => {
     if (r.url().endsWith('/api/spot-search/compare')) queries.push(r.postDataJSON())
@@ -74,7 +77,47 @@ test('ordinary cards remain first; history drives an independent second search a
   await enter(page)
   await completed(page)
   await expect(normalCards(page)).toHaveCount(10)
+  await expect(page.getByRole('tab', { name: '通常検索', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(panel(page)).toBeHidden()
+  await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('海を眺めたい')
+  const titles = await normalCards(page).locator('h3').allTextContents()
+  if (process.env.DRIVEPLUS_CAPTURE_TABS && info.project.name === 'mobile') {
+    await mkdir('docs/reviews/discovery-tabs', { recursive: true })
+    await page.locator('#app-scroll').evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await page.screenshot({ path: 'docs/reviews/discovery-tabs/normal.png' })
+  }
+  await switchTab(page)
+  await expect(page.getByRole('tabpanel', { name: '通常検索', exact: true })).toBeHidden()
+  await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toBeHidden()
   await expect(panel(page).locator('.web-spot-card')).toHaveCount(6)
+  for (const group of ['ご飯・カフェ', 'お出かけスポット'])
+    await expect(
+      panel(page).getByRole('region', { name: group, exact: true }).locator('.web-spot-card'),
+    ).toHaveCount(3)
+  if (process.env.DRIVEPLUS_CAPTURE_TABS && info.project.name === 'mobile') {
+    await page.screenshot({ path: 'docs/reviews/discovery-tabs/personal.png' })
+    await panel(page)
+      .getByRole('heading', { name: 'お出かけスポット', exact: true })
+      .evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await page.screenshot({ path: 'docs/reviews/discovery-tabs/places.png' })
+  }
+  await switchTab(page, '通常検索')
+  await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toHaveValue('海を眺めたい')
+  expect(await normalCards(page).locator('h3').allTextContents()).toEqual(titles)
+  await page.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
+  await page.getByRole('button', { name: '海を見たい', exact: true }).click()
+  await switchTab(page)
+  await switchTab(page, '通常検索')
+  await expect(page.getByRole('button', { name: '海を見たい', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await switchTab(page)
   expect(queries).toHaveLength(2)
   expect(queries[0].drive.hobbies).toEqual(['音楽'])
   expect(queries[1]).toMatchObject({
@@ -86,19 +129,14 @@ test('ordinary cards remain first; history drives an independent second search a
   expect(JSON.stringify(queries[1])).not.toMatch(
     /履歴用|音楽|recordedAt|rating|sourceUrl|savedWebSpots/,
   )
-  expect(
-    await panel(page).evaluate(
-      (el) =>
-        !!(
-          document
-            .querySelector('.web-search-results > .comparison-results')!
-            .compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
-        ),
-    ),
-  ).toBe(true)
   await expect(panel(page).locator('.personal-recommendation-label')).toHaveCount(6)
   await page.setViewportSize({ width: 320, height: 568 })
   expect(await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  for (const tab of await page.getByRole('tab').all()) {
+    const box = await tab.boundingBox()
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+  }
   await expect(panel(page).locator('[aria-label^="この候補に反映した趣味"]')).toHaveCount(0)
   const first = panel(page).locator('.web-spot-card').first()
   const title = await first.locator('h3').innerText()
@@ -116,6 +154,10 @@ test('ordinary cards remain first; history drives an independent second search a
     .click()
   await expect(page.getByRole('group', { name: title + 'の自分の評価' })).toContainText('4 / 5')
   await page.getByRole('navigation').getByRole('button', { name: '見つける', exact: true }).click()
+  await expect(page.getByRole('tab', { name: 'あなたへのおすすめ', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
   expect(queries).toHaveLength(2)
   const raw = await page.evaluate(() => localStorage.getItem('driveplus.mock.v1')!)
   expect(raw).not.toMatch(/preferenceTags|35\.691|139\.7|durationSeconds/)
@@ -130,18 +172,24 @@ test('no history sends only ordinary search; liking or editing hobbies waits unt
   })
   await enter(page, false)
   await completed(page)
+  await switchTab(page)
   await expect(panel(page)).toContainText('おすすめが育ちます')
   expect(queries).toHaveLength(1)
+  await switchTab(page, '通常検索')
   await normalCards(page)
     .first()
     .getByRole('button', { name: 'サンプル01・小さな喫茶店を保存', exact: true })
     .click()
-  await expect(panel(page)).toContainText('次の検索で')
+  await switchTab(page)
+  await expect(panel(page)).toContainText('出発地を選んで検索すると')
+  await switchTab(page, '通常検索')
   expect(queries).toHaveLength(1)
   await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('音楽を楽しみたい')
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
   await completed(page)
+  await switchTab(page)
   await expect(panel(page).locator('.web-spot-card')).toHaveCount(6)
+  await switchTab(page, '通常検索')
   expect(queries).toHaveLength(3)
   expect(queries[1].theme).toBe('音楽を楽しみたい')
   expect(queries[2].preferenceTags).toEqual(['カフェ', 'コーヒー', '落ち着いた雰囲気'])
@@ -171,7 +219,11 @@ test('delayed or failed personal search leaves normal cards usable and never ret
   })
   await enter(page)
   await expect(normalCards(page)).toHaveCount(10)
-  await expect(panel(page)).toContainText('上の検索結果から先に')
+  await switchTab(page)
+  await expect(panel(page)).toContainText('先に届いた結果')
+  await switchTab(page, '通常検索')
+  await expect(normalCards(page).first()).toBeVisible()
+  await switchTab(page)
   await expect.poll(() => typeof release).toBe('function')
   release!()
   await completed(page)
@@ -203,6 +255,7 @@ test('zero or duplicate-only personal results show no fabricated recommendations
   })
   await enter(page)
   await completed(page)
+  await switchTab(page)
   await expect(panel(page)).toContainText('別の候補が見つかりませんでした')
   await expect(panel(page).locator('.web-spot-card')).toHaveCount(0)
   await expect(normalCards(page)).toHaveCount(10)
@@ -228,7 +281,8 @@ test('journey opens ordinary results while recommendations load; resetting disca
   await expect.poll(() => posts).toBe(2)
   await expect(page).toHaveURL(/#\/discover$/)
   await expect(normalCards(page)).toHaveCount(10)
-  await expect(panel(page)).toContainText('上の検索結果から先に')
+  await switchTab(page)
+  await expect(panel(page)).toContainText('先に届いた結果')
   await page.evaluate(() => {
     location.hash = '#/settings'
   })
@@ -270,6 +324,89 @@ test('switching from sample to live mode never sends sample preferences to the l
   await enter(page)
   await completed(page)
   await expect(normalCards(page)).toHaveCount(10)
+  await switchTab(page)
   await expect(panel(page).getByRole('alert')).toContainText('検索の接続先が変わりました')
+  expect(posts).toBe(1)
+})
+
+test('tabs support arrow keys and return focus; reload starts with ordinary search', async ({
+  page,
+}) => {
+  await enter(page, false)
+  await completed(page)
+  const normal = page.getByRole('tab', { name: '通常検索', exact: true })
+  const personal = page.getByRole('tab', { name: 'あなたへのおすすめ', exact: true })
+  await normal.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(personal).toBeFocused()
+  await expect(personal).toHaveAttribute('aria-selected', 'true')
+  await expect(normal).toHaveAttribute('tabindex', '-1')
+  await expect(panel(page)).toContainText('おすすめが育ちます')
+  await page.keyboard.press('Home')
+  await expect(normal).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(personal).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(normal).toBeFocused()
+  await switchTab(page)
+  await page.getByRole('button', { name: '通常検索で条件を確認する', exact: true }).click()
+  await expect(normal).toBeFocused()
+  await switchTab(page)
+  await page.reload()
+  await expect(normal).toHaveAttribute('aria-selected', 'true')
+})
+
+test('one-sided and partial-failure results explain the missing group without filling it', async ({
+  page,
+}) => {
+  let posts = 0
+  await page.route('**/api/spot-search/compare', async (route) => {
+    posts++
+    const query = route.request().postDataJSON()
+    const response = await runComparison({ query, demo: true })
+    if (query.purpose === 'preferences') {
+      response.spots = response.spots.filter((s: WebSpot) =>
+        s.tags?.some((tag) => ['カフェ', '和食', '洋食'].includes(tag)),
+      )
+      response.reports[1] = {
+        ...response.reports[1],
+        state: 'failed',
+        count: 0,
+        error: '接続のテストエラー',
+      }
+    }
+    await route.fulfill({ json: response })
+  })
+  await enter(page)
+  await completed(page)
+  await switchTab(page)
+  await expect(
+    panel(page)
+      .getByRole('region', { name: 'ご飯・カフェ', exact: true })
+      .locator('.web-spot-card'),
+  ).toHaveCount(3)
+  const places = panel(page).getByRole('region', { name: 'お出かけスポット', exact: true })
+  await expect(places.locator('.web-spot-card')).toHaveCount(0)
+  await expect(places).toContainText('候補が見つかりませんでした')
+  await expect(panel(page).getByRole('alert')).toContainText('接続のテストエラー')
+  await switchTab(page, '通常検索')
+  await switchTab(page)
+  expect(posts).toBe(2)
+})
+
+test('a failed ordinary request is explained on the recommendations tab without a second request', async ({
+  page,
+}) => {
+  let posts = 0
+  await page.route('**/api/spot-search/compare', async (route) => {
+    posts++
+    await route.fulfill({ status: 503, json: { error: '接続のテストエラー' } })
+  })
+  await enter(page)
+  await completed(page)
+  await switchTab(page)
+  await expect(panel(page).getByRole('alert')).toContainText('通常検索を完了できなかったため')
+  await switchTab(page, '通常検索')
+  await switchTab(page)
   expect(posts).toBe(1)
 })

@@ -293,6 +293,8 @@ test('Brave service requires both keys and never persists context or generated s
   assert.equal(sample.searchAttribution, undefined)
 })
 test('rating success and failure keep the final cards; ledger stores counts but no Google content or secrets', async (t) => {
+  // A timestamp containing "4.3" must not be mistaken for the Google rating below.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-06T07:54:04.329Z') })
   const { context, extraction } = fixture()
   for (const fail of [false, true]) {
     const directory = mkdtempSync(join(tmpdir(), 'driveplus-ratings-ledger-'))
@@ -339,7 +341,7 @@ test('rating success and failure keep the final cards; ledger stores counts but 
     assert.equal(JSON.parse(ledger).attempts[0].usage.placeRatings.attempted, 10)
     assert.doesNotMatch(
       ledger,
-      /secret|googleRating|userRatingCount|maps.google|テスト提供元|新宿|4\.3/,
+      /secret|googleRating|"rating"\s*:|userRatingCount|maps\.google|テスト提供元|新宿/,
     )
     assert.equal(service.status().ratingsConfigured, true)
   }

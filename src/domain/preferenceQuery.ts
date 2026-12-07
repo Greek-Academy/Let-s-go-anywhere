@@ -1,10 +1,9 @@
-import tags from '../data/recommendationTags.json' with { type: 'json' }
-import { interests } from '../data/options.ts'
+import { placeCategoryOptions } from './placeCategories.ts'
 import { driveTheme, emptyDriveChoices } from './driveSearch.ts'
 import type { WebSearchResult } from './webSearch.ts'
 
 export const PREFERENCE_PURPOSE = 'preferences' as const
-export const preferenceTopics = [...new Set([...tags, ...interests.map((i) => i.name)])]
+export const preferenceTopics = placeCategoryOptions
 export const PREFERENCE_LIMIT = 3
 export const PREFERENCE_CARD_LABEL = 'あなたの好みからのおすすめ'
 

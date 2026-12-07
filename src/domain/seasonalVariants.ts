@@ -8,6 +8,7 @@ export interface SeasonalVariant {
   recommendations: { provider: string; sourceUrl: string; reason: string }[]
   tags?: string[]
   matchedHobbies?: string[]
+  matchedActivities?: string[]
   season?: SeasonInfo
 }
 interface Candidate extends Partial<SeasonalVariant> {
@@ -27,6 +28,7 @@ function variants(spot: Candidate): SeasonalVariant[] {
       recommendations: spot.recommendations,
       ...(spot.tags ? { tags: spot.tags } : {}),
       ...(spot.matchedHobbies ? { matchedHobbies: spot.matchedHobbies } : {}),
+      ...(spot.matchedActivities ? { matchedActivities: spot.matchedActivities } : {}),
       ...(spot.season ? { season: spot.season } : {}),
     },
   ]
@@ -68,6 +70,7 @@ export function selectSeasonalVariants<T extends Candidate>(
   const active = spot.seasonalVariants.filter(available)
   if (!active.length) return undefined
   const matchedHobbies = [...new Set(active.flatMap((v) => v.matchedHobbies ?? []))]
+  const matchedActivities = [...new Set(active.flatMap((v) => v.matchedActivities ?? []))]
   return {
     ...spot,
     ...presentation(active),
@@ -76,6 +79,7 @@ export function selectSeasonalVariants<T extends Candidate>(
       3,
     ),
     matchedHobbies: matchedHobbies.length ? matchedHobbies : undefined,
+    matchedActivities: matchedActivities.length ? matchedActivities : undefined,
     hobby: spot.hobby && matchedHobbies.includes(spot.hobby) ? spot.hobby : matchedHobbies[0],
   }
 }

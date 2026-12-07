@@ -70,3 +70,44 @@ test('personal recommendations retain the previous normal result and use distinc
     rmSync(directory, { force: true, recursive: true })
   }
 })
+
+test('personal routing balances the pool and final results without replacing out-of-range destinations', async () => {
+  const { addDrivingTimes } = await import('../../spot-comparison/routes.mjs')
+  const { preferenceGroup } = await import('../../../src/domain/preferenceBalance.ts')
+  const food = Array.from({ length: 24 }, (_, i) => ({
+    name: `食事${i}`,
+    area: '架空',
+    tags: ['和食'],
+  }))
+  const places = Array.from({ length: 12 }, (_, i) => ({
+    name: `自然${i}`,
+    area: '架空',
+    tags: ['自然'],
+  }))
+  let calls = 0
+  const result = await addDrivingTimes([...food, ...places], query, {
+    apiKey: 'fixture',
+    fetcher: async (_url, options) => {
+      calls++
+      const { destinations } = JSON.parse(options.body)
+      assert.equal(destinations.length, 20)
+      assert.equal(destinations.filter((d) => d.waypoint.address.includes('自然')).length, 10)
+      return new Response(
+        JSON.stringify(
+          destinations.map((_, i) => ({
+            originIndex: 0,
+            destinationIndex: i,
+            status: {},
+            condition: 'ROUTE_EXISTS',
+            duration: i % 2 === 1 && i > 3 ? '18001s' : '7200s',
+            distanceMeters: 100000,
+          })),
+        ),
+      )
+    },
+  })
+  assert.equal(calls, 1)
+  assert.equal(result.spots.filter((s) => preferenceGroup(s) === 'food').length, 5)
+  assert.equal(result.spots.filter((s) => preferenceGroup(s) === 'places').length, 2)
+  assert.equal(result.excluded, 8)
+})
