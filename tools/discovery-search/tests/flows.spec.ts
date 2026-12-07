@@ -83,14 +83,18 @@ test('実サーバーの無料モードを経由し、出典・保存・詳細�
   page.on('request', (r) => {
     if (r.url().endsWith('/api/spot-search/compare')) {
       posts++
-      expect(r.postDataJSON()).toEqual(query)
+      if (r.postDataJSON().purpose === 'preferences') {
+        expect(r.postDataJSON()).toMatchObject({ preferenceTags: ['自然', 'アウトドア'] })
+      } else expect(r.postDataJSON()).toEqual(query)
       expect(r.postData()).not.toContain('相談メモ')
     }
   })
   await enter(page)
   expect(posts).toBe(0)
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   await expect(
     page.getByText('架空サンプルで接続を確認中です。実検索・API費用は発生しません。', {
       exact: true,
@@ -111,7 +115,9 @@ test('実サーバーの無料モードを経由し、出典・保存・詳細�
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(page.getByText('情報の確認日ではありません', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: '戻る', exact: true }).click()
-  await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(10)
   await expect(page.getByLabel('検索方法', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toHaveValue(query.theme)
   await page.getByRole('navigation').getByRole('button', { name: '行きたい', exact: true }).click()
@@ -134,7 +140,7 @@ test('実サーバーの無料モードを経由し、出典・保存・詳細�
   expect(saved.savedEvents).toEqual(['fuji'])
   expect(saved.profile.area).toBe('東京都 渋谷')
   expect(saved.memo.questions).toBe('送信しない相談メモ')
-  expect(posts).toBe(1)
+  expect(posts).toBe(2)
 })
 
 test('駅未指定・空欄を拒否し、終了したイベント検索を表示しない', async ({ page }) => {
@@ -257,7 +263,9 @@ test('入力を変えても取得済みの候補を維持し、連打で追加�
   release()
   await expect(page.locator('.web-query-label')).toHaveCount(0)
   await expect(page.getByText('下は前回の検索結果です', { exact: false })).toHaveCount(0)
-  await expect(page.locator('.web-spot-card')).toHaveCount(1)
+  await expect(
+    page.locator('.web-search-results > .comparison-results .web-spot-card'),
+  ).toHaveCount(1)
   expect(posts).toBe(1)
 })
 

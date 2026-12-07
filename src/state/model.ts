@@ -6,6 +6,7 @@ import type { RealMapState } from '../domain/realStations'
 import { userProfile } from '../data/options'
 import type { HiddenWebSpot } from '../domain/hiddenSpots'
 import type { WebSpot } from '../domain/webSearch'
+import type { VisitedPlace } from '../domain/visitedPlaces'
 import type { DiscoveryRegion } from '../data/regions'
 import type { CarSearchConditions } from '../domain/carSearch'
 import type {
@@ -31,6 +32,7 @@ export interface AppState {
   profile: UserProfile
   savedEvents: string[]
   savedWebSpots: WebSpot[]
+  visitedPlaces: VisitedPlace[]
   savedStations: string[]
   hiddenEvents: string[]
   hiddenWebSpots: HiddenWebSpot[]
@@ -84,6 +86,7 @@ export const createInitialState = (): AppState => ({
   profile: { ...userProfile, area: '', stationId: null, interests: [] },
   savedEvents: [],
   savedWebSpots: [],
+  visitedPlaces: [],
   savedStations: [],
   hiddenEvents: [],
   hiddenWebSpots: [],

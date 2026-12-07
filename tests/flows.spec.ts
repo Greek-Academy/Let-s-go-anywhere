@@ -45,7 +45,7 @@ test('hobby onboarding supports back, completion, tabs and reload', async ({ pag
   await page.getByRole('button', { name: 'ホームへ', exact: true }).click()
   await expect(page).toHaveURL(/#\/discover$/)
   await expect(page.getByRole('button', { name: /ラーメンタイプ診断/ })).toHaveCount(0)
-  for (const name of ['行きたい', '車を探す', 'マイページ', '見つける']) {
+  for (const name of ['行きたい', '行ったところ', '車を探す', 'マイページ', '見つける']) {
     await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
     await expect(
       page.getByRole('navigation').getByRole('button', { name, exact: true }),
@@ -60,7 +60,7 @@ test('hobby onboarding supports back, completion, tabs and reload', async ({ pag
     interests: ['自然'],
   })
   expect(state.onboarded).toBe(true)
-  await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(4)
+  await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(5)
 })
 
 test('retired setup URLs return to the hobby setup and a single skip completes it', async ({

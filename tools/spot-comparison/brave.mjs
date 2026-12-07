@@ -1,12 +1,18 @@
+import { japanDate } from '../../src/domain/dates.ts'
+import { seasonalIntent } from '../../src/domain/seasonalSearch.ts'
 import { comparisonDefinition, sourceUrl } from './core.mjs'
 import { PilotError } from '../spot-research/core.mjs'
+import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
+import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 
 export const BRAVE_SEARCH_LIMIT = 4
 
 // Use the catalog's geographic reference instead of transmitting GPS to Brave.
 // The precise (rounded) origin and all conditions still go to Gemini and Routes.
-export function braveQueries(query) {
-  const input = JSON.parse(comparisonDefinition(query).input)
+export function braveQueries(query, now = new Date()) {
+  const input = JSON.parse(comparisonDefinition(query, 10, undefined, now).input)
+  if (query.purpose === PLACE_LOOKUP_PURPOSE)
+    return [`${input.name} 公式 所在地`, `${input.name} 観光協会 施設名`]
   const origin = input.station ?? input.nearbyReference
   const place = `${origin.prefecture} ${origin.name}発`
   const hobbies = query.drive?.hobbies ?? []
@@ -16,19 +22,28 @@ export function braveQueries(query) {
   )
   hobbies.forEach((hobby, index) => groups[index % groups.length].push(hobby))
   const theme =
-    query.drive?.mode === 'conditions'
-      ? [...query.drive.activities, query.drive.timing, query.drive.road, query.drive.pace]
-          .filter((v) => v !== 'こだわらない')
-          .join(' ')
-      : query.drive?.mode === 'default'
-        ? ''
-        : query.theme
-  const variants = [
-    '日帰り おすすめ 観光スポット',
-    '周辺県 おでかけ 行き先 一覧',
-    '観光協会 おすすめ ドライブコース',
-    'デート 立ち寄りスポット',
-  ]
+    query.purpose === PREFERENCE_PURPOSE
+      ? query.preferenceTags.join(' ')
+      : query.drive?.mode === 'conditions'
+        ? [...query.drive.activities, query.drive.timing, query.drive.road, query.drive.pace]
+            .filter((v) => v !== 'こだわらない')
+            .join(' ')
+        : query.drive?.mode === 'default'
+          ? ''
+          : query.theme
+  const variants =
+    query.purpose === PREFERENCE_PURPOSE
+      ? [
+          '日帰り レストラン カフェ ご飯',
+          '周辺県 自然 観光 お出かけスポット',
+          '観光協会 おすすめ ドライブコース',
+        ]
+      : [
+          '日帰り おすすめ 観光スポット',
+          '周辺県 おでかけ 行き先 一覧',
+          '観光協会 おすすめ ドライブコース',
+          'デート 立ち寄りスポット',
+        ]
   return [
     ...new Set(
       groups.map((group, index) =>
@@ -38,6 +53,7 @@ export function braveQueries(query) {
           (group.length ? group : hobbies).join(' '),
           theme,
           variants[index],
+          seasonalIntent(query).required ? `${japanDate(now)} 見頃 時期 公式` : '',
         ]
           .filter(Boolean)
           .join(' ')
@@ -88,13 +104,13 @@ export function braveEvidence(responses) {
 
 export async function searchBrave(
   query,
-  { apiKey, fetcher = fetch, signal, onAttempt = () => {} },
+  { apiKey, fetcher = fetch, signal, onAttempt = () => {}, now = new Date() },
 ) {
   if (!apiKey) throw new PilotError('key', 'Brave SearchのAPIキーを設定してください。', 503)
   // A fixed batch, no retries or fallback. All requests finish before returning,
   // including failures, so another app search cannot overlap unfinished requests.
   const responses = await Promise.allSettled(
-    braveQueries(query).map(async (q) => {
+    braveQueries(query, now).map(async (q) => {
       const url = new URL('https://api.search.brave.com/res/v1/llm/context')
       url.search = new URLSearchParams({
         q,
