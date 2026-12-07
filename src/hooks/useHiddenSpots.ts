@@ -1,7 +1,6 @@
 import { useApp } from '../state/AppState'
 import { hiddenSpotRecord, sameHiddenSpot, MAX_HIDDEN_SPOTS } from '../domain/hiddenSpots'
-import type { HiddenWebSpot } from '../domain/hiddenSpots'
-import type { WebSpot } from '../domain/webSearch'
+import type { HiddenSpotCandidate, HiddenWebSpot } from '../domain/hiddenSpots'
 
 export function useHiddenSpots() {
   const {
@@ -27,7 +26,7 @@ export function useHiddenSpots() {
       document.getElementById('app-scroll')?.focus({ preventScroll: true }),
     )
   }
-  const hide = async (spot: WebSpot) => {
+  const hide = async (spot: HiddenSpotCandidate) => {
     if (storageProtected || storageError || storagePending) return
     if (state.hiddenWebSpots.length >= MAX_HIDDEN_SPOTS) {
       toast('非表示の一覧がいっぱいです。マイページから不要な設定を戻してください。')

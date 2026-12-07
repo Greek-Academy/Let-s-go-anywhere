@@ -6,7 +6,9 @@ import type { WebSpot } from './webSearch'
 export type HiddenWebSpot = Pick<WebSpot, 'name' | 'area' | 'mode'> & { reviewedId?: string }
 export const MAX_HIDDEN_SPOTS = 1000
 
-export function hiddenSpotRecord(spot: WebSpot): HiddenWebSpot {
+export type HiddenSpotCandidate = Pick<WebSpot, 'name' | 'area' | 'mode' | 'sourceUrl'>
+
+export function hiddenSpotRecord(spot: HiddenSpotCandidate): HiddenWebSpot {
   const reviewedId = reviewedPlaceIdentity(spot)
   return {
     name: spot.name,

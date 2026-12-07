@@ -6,12 +6,23 @@ import { useWebSearch } from '../state/WebSearchState'
 import { newPreferenceCandidates } from '../domain/placePreferences'
 import { PREFERENCE_CARD_LABEL } from '../domain/preferenceQuery'
 import { ComparisonResults } from './ComparisonResults'
+import { excludePromotedDuplicates } from '../domain/promotedSpots'
+import type { PromotedSpot } from '../domain/promotedSpots'
 
-export function PersonalRecommendations({ onSearch }: { onSearch: () => void }) {
+export function PersonalRecommendations({
+  excludedPromoted = [],
+  onSearch,
+}: {
+  excludedPromoted?: PromotedSpot[]
+  onSearch: () => void
+}) {
   const { state } = useApp()
   const { result, personal, preferences, loading, error } = useWebSearch()
   const originalCandidates = personal?.result
-    ? newPreferenceCandidates(personal.result.spots, result?.spots ?? [], state)
+    ? excludePromotedDuplicates(
+        newPreferenceCandidates(personal.result.spots, result?.spots ?? [], state),
+        excludedPromoted,
+      )
     : []
   const candidates = visibleWebSpots(originalCandidates, state.hiddenWebSpots)
   const allHidden = originalCandidates.length > 0 && candidates.length === 0

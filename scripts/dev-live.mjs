@@ -1,0 +1,157 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { parseArgs, parseEnv } from 'node:util'
+
+function readSettings(path) {
+  try {
+    return parseEnv(readFileSync(path, 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw new Error(`設定ファイルを読み取れません: ${path}`)
+  }
+}
+
+async function main() {
+  const { values } = parseArgs({
+    options: {
+      project: { type: 'string', default: process.cwd() },
+      port: { type: 'string' },
+      mode: { type: 'string' },
+      check: { type: 'boolean', default: false },
+    },
+  })
+  const project = resolve(values.project)
+  // Git's first worktree is the original checkout. Never search unrelated projects for keys.
+  const worktrees = execFileSync('git', ['worktree', 'list', '--porcelain', '-z'], {
+    cwd: project,
+    encoding: 'utf8',
+  })
+  const original = worktrees.split('\0')[0].replace(/^worktree /, '')
+  const local = readSettings(resolve(project, '.env.live.local')) ?? {}
+  const mode = values.mode ?? local.DRIVEPLUS_LIVE_MODE ?? 'development'
+  const port = Number(values.port ?? local.DRIVEPLUS_LIVE_PORT ?? '5173')
+  if (!['development', 'emulator'].includes(mode))
+    throw new Error('実検索の確認モードは development または emulator を指定してください。')
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error('確認画面のポートは1〜65535で指定してください。')
+
+  const keys = [
+    ['.env.brave.local', 'BRAVE_SEARCH_API_KEY', 'braveApiKey'],
+    ['.env.gemini.local', 'GEMINI_API_KEY', 'geminiApiKey'],
+    ['.env.routes.local', 'GOOGLE_ROUTES_API_KEY', 'routesApiKey'],
+    ['.env.photos.local', 'GOOGLE_PLACES_API_KEY', 'placesApiKey'],
+  ]
+  const credentials = {}
+  for (const [file, key, option] of keys) {
+    const settings =
+      readSettings(resolve(project, file)) ?? readSettings(resolve(original, file)) ?? {}
+    const value = (process.env[key] ?? settings[key] ?? '').trim()
+    if (!value)
+      throw new Error(`${file} の ${key} が未設定です。サンプル検索への切り替えは行いません。`)
+    credentials[option] = value
+  }
+
+  if (mode === 'emulator') {
+    // Read the hub registry; do not create users, seed data, or restart the existing database.
+    let emulators
+    try {
+      const response = await fetch('http://127.0.0.1:4400/emulators', {
+        signal: AbortSignal.timeout(3000),
+        redirect: 'error',
+      })
+      if (!response.ok) throw new Error('Emulator hub unavailable')
+      emulators = await response.json()
+    } catch {
+      throw new Error(
+        '先に Auth / Firestore Emulator を起動してください。既存データは保持してください。',
+      )
+    }
+    if (emulators.auth?.port !== 9099 || emulators.firestore?.port !== 8086)
+      throw new Error('Auth:9099 / Firestore:8086 のエミュレーターが必要です。')
+  }
+
+  console.log(`実検索の確認: ${project}`)
+  console.log(
+    `Brave / Gemini / Routes / Places: 設定あり。保存先: ${mode === 'emulator' ? 'ローカルエミュレーター' : 'ブラウザ内'}`,
+  )
+  if (values.check) {
+    console.log('設定の読み込みを確認しました。API検索は実行していません。')
+    return
+  }
+
+  // Import the backend AND Vite from this branch, even when this launcher lives in the original.
+  process.chdir(project)
+  const { createPilot } = await import(
+    pathToFileURL(resolve(project, 'tools/spot-research/server.mjs'))
+  )
+  const backend = createPilot({
+    ...credentials,
+    demo: false,
+    searchProvider: 'brave',
+    directory: resolve(project, '.local-research/live'),
+  })
+  let app
+  const close = async () => {
+    await app?.close()
+    backend.closeAllConnections()
+    await new Promise((done) => backend.close(done))
+  }
+  try {
+    await new Promise((done, reject) => {
+      backend.once('error', reject)
+      backend.listen(0, '127.0.0.1', () => {
+        backend.off('error', reject)
+        done()
+      })
+    })
+    process.env.DRIVEPLUS_SEARCH_BACKEND_PORT = String(backend.address().port)
+    process.env.DRIVEPLUS_SPOTS_SEARCH = 'live'
+    // Keep this local preview on its branch's backend, even if a shell has cloud settings.
+    process.env.DRIVEPLUS_SEARCH_ORIGIN = ''
+    const require = createRequire(resolve(project, 'package.json'))
+    const { createServer } = await import(pathToFileURL(require.resolve('vite')))
+    app = await createServer({
+      root: project,
+      configFile: resolve(project, 'vite.config.ts'),
+      mode,
+      server: { host: '127.0.0.1', port, strictPort: true, open: false },
+    })
+    await app.listen()
+    const statusResponse = await fetch(
+      `http://127.0.0.1:${port}/api/spot-search/comparison-status`,
+      {
+        signal: AbortSignal.timeout(5000),
+        redirect: 'error',
+      },
+    )
+    const status = await statusResponse.json()
+    if (
+      !statusResponse.ok ||
+      status.demo !== false ||
+      !status.configured ||
+      status.searchProvider !== 'brave'
+    )
+      throw new Error('実検索への接続を確認できません。確認画面を停止します。')
+    console.log(`確認URL: http://127.0.0.1:${port}/#/discover`)
+    console.log('実検索接続を確認済み。画面の自動検索・検索操作には通常のAPI利用料金がかかります。')
+  } catch (error) {
+    await close()
+    throw error
+  }
+  let stopping = false
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => {
+      if (stopping) return
+      stopping = true
+      void close().then(() => process.exit(0))
+    })
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message)
+  process.exitCode = 1
+})

@@ -31,6 +31,43 @@ service cloud.firestore {
     }
 
     function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    // Provision spotAdmin only through the trusted Firebase Admin SDK, never from the app.
+    function spotAdmin() { return verified() && request.auth.token.spotAdmin == true; }
+    function spotDate(v) { return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+    function validSpotTargets(d) {
+      return d.targetActivities is list && d.targetActivities.size() <= 18
+        && d.targetActivities.toSet().size() == d.targetActivities.size()
+        && d.targetActivities.hasOnly([
+          '自然に包まれたい','海を見たい','山・高原へ行きたい','湖を眺めたい',
+          '夜景を見たい','夕日を見たい','星空を見たい','花・紅葉を楽しみたい',
+          'おいしいものを食べたい','カフェでゆっくりしたい','ご当地グルメを味わいたい',
+          '温泉でくつろぎたい','写真を撮りたい','街並みを歩きたい','アートに触れたい',
+          '動物に会いたい','道の駅に寄りたい','景色のいい道を走りたい'
+        ]) && (!d.published || d.targetActivities.size() > 0);
+    }
+    function validPromotedSpot(d) {
+      return d.keys().hasAll(['name','area','address','lat','lng','summary','officialUrl','image','imageCredit','published','sponsored','targetActivities','startsOn','endsOn','revision','createdAt','updatedAt'])
+        && d.keys().hasOnly(['name','area','address','lat','lng','summary','officialUrl','image','imageCredit','published','sponsored','targetActivities','startsOn','endsOn','revision','createdAt','updatedAt'])
+        && validSpotTargets(d)
+        && named(d.name,100) && named(d.area,100) && named(d.address,200) && named(d.summary,300)
+        && d.lat is number && d.lat >= 20 && d.lat <= 46 && d.lng is number && d.lng >= 122 && d.lng <= 154
+        && d.officialUrl is string && d.officialUrl.size() <= 2048 && d.officialUrl.matches('^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}([/?#][^\\s]*)?$')
+        && d.image is string && d.image.size() <= 280000
+        && (d.image == '' || d.image.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$'))
+        && d.imageCredit is string && d.imageCredit.size() <= 200 && (d.image == '' || named(d.imageCredit,200))
+        && d.published is bool && d.sponsored is bool && spotDate(d.startsOn) && spotDate(d.endsOn)
+        && (d.startsOn == '' || d.endsOn == '' || d.startsOn <= d.endsOn)
+        && d.revision is int && d.revision >= 1 && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    match /promotedSpots/{id} {
+      allow read: if resource.data.published == true || spotAdmin();
+      allow create: if spotAdmin() && id.matches('^[a-zA-Z0-9]{20}$') && validPromotedSpot(request.resource.data)
+        && request.resource.data.revision == 1 && request.resource.data.createdAt == request.time;
+      allow update: if spotAdmin() && validPromotedSpot(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
     function named(v, max) { return v is string && v.size() >= 1 && v.size() <= max && v.matches('.*[^\\s].*'); }
     function token(v) { return v is string && v.matches('^[a-f0-9]{64}$'); }
     function lid(v) { return v is string && v.matches('^[a-f0-9]{32}$'); }

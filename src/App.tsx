@@ -17,6 +17,7 @@ import type { ContentCatalog } from './content/catalog'
 import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AppStateProvider, useApp } from './state/AppState'
 import { WebSearchProvider } from './state/WebSearchState'
+import { PromotedSpotsProvider } from './state/PromotedSpotsState'
 import { DiscoveryLocationProvider } from './state/DiscoveryLocationState'
 import { LocationSearchProvider } from './state/LocationSearchState'
 import { WebSpotDetail } from './screens/WebSpotDetail'
@@ -43,6 +44,8 @@ const PlacePhotoPilot = __PLACE_PHOTO_PILOT__
 const SearchAccess = lazy(() => import('./screens/SearchAccess'))
 const CloudSharing = lazy(() => import('./screens/CloudSharing'))
 const FirebasePreparation = lazy(() => import('./screens/FirebasePreparation'))
+const PromotedSpotAdmin = lazy(() => import('./screens/PromotedSpotAdmin'))
+const PromotedSpotDetail = lazy(() => import('./screens/PromotedSpotDetail'))
 
 function Start() {
   const { state } = useApp()
@@ -73,6 +76,30 @@ function AppRoutes() {
         <Route path="/onboarding/:step" element={<Onboarding />} />
         <Route path="/guide" element={<DriveGuide />} />
         <Route path="/discover" element={<Discover />} />
+        <Route
+          path="/admin/spots"
+          element={
+            firebasePilot && !memoryOnly ? (
+              <Suspense fallback={<p role="status">読み込み中…</p>}>
+                <PromotedSpotAdmin />
+              </Suspense>
+            ) : (
+              <Navigate to="/discover" replace />
+            )
+          }
+        />
+        <Route
+          path="/promoted-spots/:id"
+          element={
+            firebasePilot && !memoryOnly ? (
+              <Suspense fallback={<p role="status">読み込み中…</p>}>
+                <PromotedSpotDetail />
+              </Suspense>
+            ) : (
+              <Navigate to="/discover" replace />
+            )
+          }
+        />
         <Route path="/search/journey" element={<SearchJourney />} />
         {/* The unmerged diagnosis pilot was withdrawn; old preview links return home. */}
         <Route path="/ramen/*" element={<Navigate to="/discover" replace />} />
@@ -196,7 +223,9 @@ export default function App({
             <LocationSearchProvider>
               <SharingProvider>
                 <HashRouter>
-                  <AppRoutes />
+                  <PromotedSpotsProvider>
+                    <AppRoutes />
+                  </PromotedSpotsProvider>
                 </HashRouter>
               </SharingProvider>
             </LocationSearchProvider>
