@@ -1,10 +1,12 @@
 import { searchHobbies } from '../../src/domain/hobbyBalance.ts'
+import { searchActivities } from '../../src/domain/activityMatches.ts'
 import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 
 // Synthetic provider envelopes exercise the same parsing and deduplication path; no network.
 export function comparisonSample(provider, query) {
   const hobbies = searchHobbies(query.drive)
+  const activities = searchActivities(query.drive)
   const spots =
     query.purpose === PLACE_LOOKUP_PURPOSE
       ? [
@@ -20,6 +22,7 @@ export function comparisonSample(provider, query) {
         ]
       : Array.from({ length: 10 }, (_, i) => {
           const hobby = hobbies[i % hobbies.length]
+          const activity = activities[i % activities.length]
           const index =
             (provider === 'anthropic' && i >= 2 ? i + 10 : i) +
             (query.purpose === PREFERENCE_PURPOSE ? 30 : 0)
@@ -41,6 +44,7 @@ export function comparisonSample(provider, query) {
           ]
           return {
             ...(hobby ? { matchedHobbies: [hobby] } : {}),
+            ...(activity ? { matchedActivities: [activity] } : {}),
             ...(query.purpose === 'events'
               ? {
                   event: {
@@ -61,10 +65,8 @@ export function comparisonSample(provider, query) {
                 : 'お店選びの操作を確かめる架空の候補です。実在するお店の情報ではありません。',
             matchReason: `${provider === 'gemini' ? 'Gemini' : provider === 'openai' ? 'OpenAI' : 'Claude'}の提案例です。${kinds[index % 6]}を楽しむ休日を想定しています。${hobby ? `趣味「${hobby}」との対応も架空のテスト設定です。` : ''}`,
             sourceUrl: `https://example.com/shops/${index + 1}`,
-            tags:
-              query.purpose === PREFERENCE_PURPOSE
-                ? query.preferenceTags.filter((t) => tagSets.flat().includes(t)).slice(0, 3)
-                : tagSets[index % 6],
+            // Keep genre evidence distinct from the requested preferences, as live providers do.
+            tags: tagSets[index % 6],
           }
         })
   if (provider === 'gemini')

@@ -1,6 +1,6 @@
 import { filterSeasonalResult } from '../domain/seasonalSearch'
 import { useJapanDate } from '../hooks/useJapanDate'
-import { decodeDriveQuery, driveQuery, driveTheme } from '../domain/driveSearch'
+import { decodeDriveQuery, driveQuery, driveTheme, homeDriveMode } from '../domain/driveSearch'
 import type { DriveQuery } from '../domain/driveSearch'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -58,6 +58,8 @@ export type SearchPhase =
   'idle' | 'connecting' | 'waiting' | 'searching' | 'preparing' | 'complete' | 'error'
 type HomeSearchOptions = { retry?: boolean; stationId?: string; interactive?: boolean }
 interface SearchContext {
+  discoverTab: 'search' | 'personal'
+  setDiscoverTab: (tab: 'search' | 'personal') => void
   personal: PersonalSearch | null
   preferences: ReturnType<typeof inferPlacePreferences>
   startHomeSearch: (options?: HomeSearchOptions) => void
@@ -222,12 +224,14 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   const launchStarted = useRef(false)
   const launchSequence = useRef(0)
   const launchStation = useRef<string | undefined>(undefined)
+  const launchDrive = useRef<DriveQuery | null>(null)
   const [searchPhase, setSearchPhase] = useState<SearchPhase>('idle')
   const [startup, setStartup] = useState<'idle' | 'locating' | 'ready' | 'done'>('idle')
   const locationRequest = useRef(false)
   const requestCenter = useRef<DiscoveryCenter | undefined>(undefined)
   const [loading, setLoading] = useState(false)
   const [waiting, setWaiting] = useState(false)
+  const [discoverTab, setDiscoverTab] = useState<'search' | 'personal'>('search')
   type ViewKey = 'places' | 'default' | 'conditions'
   type View = {
     active: boolean
@@ -332,6 +336,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   }, [gps.fix])
   useEffect(() => {
     const clear = () => {
+      setDiscoverTab('search')
       launchStarted.current = false
       launchSequence.current++
       launchStation.current = undefined
@@ -646,14 +651,16 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
     launchStarted.current = true
     const attempt = ++launchSequence.current
     launchStation.current = options.stationId
-    setViews((views) => ({ ...views, default: emptyView() }))
+    const mode = homeDriveMode(state.driveChoices)
+    launchDrive.current = driveQuery(mode, state.driveChoices, state.profile.interests)
+    setViews((views) => ({ ...views, [mode]: emptyView() }))
     setSearchPhase('idle')
     update((s) => ({
       ...s,
       discover: {
         ...s.discover,
         category: 'おすすめ',
-        driveMode: 'default',
+        driveMode: mode,
         usageSamples: false,
         ...(options.stationId ? { region: 'station', stationId: options.stationId } : {}),
       },
@@ -663,7 +670,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       setSearchPhase('error')
       setViews((views) => ({
         ...views,
-        default: { ...emptyView(), active: true, error: unavailable },
+        [mode]: { ...emptyView(), active: true, error: unavailable },
       }))
       return
     }
@@ -692,10 +699,10 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
     if (startup !== 'ready') return
     setStartup('done')
     // A different search/selection made while GPS was pending takes precedence.
-    if (viewKey !== 'default' || running.current) return
+    const drive = launchDrive.current
+    if (!drive || viewKey !== drive.mode || running.current) return
     const station = railStation(launchStation.current)
     if (!station && !gps.fix) return
-    const drive = driveQuery('default', state.driveChoices, state.profile.interests)
     void search({
       drive,
       region: station ? stationRegion(station) : LOCATION_REGION,
@@ -816,6 +823,8 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        discoverTab,
+        setDiscoverTab,
         personal,
         preferences,
         startHomeSearch,

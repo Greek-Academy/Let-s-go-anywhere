@@ -32,7 +32,7 @@ for (const category of ['イベント', '今週末']) {
         localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
     }, state)
     await page.goto('/#/discover')
-    await expect(page.getByRole('heading', { name: '出発地と趣味から探す' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '出発地と趣味・気分から探す' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'イベント', exact: true })).toHaveCount(0)
     await expect(page.locator('.discovery-chips, .event-date-picker')).toHaveCount(0)
     await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toHaveValue('カフェ')

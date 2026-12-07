@@ -31,7 +31,7 @@ import {
   useBack,
 } from '../components/ui'
 import {
-  WebSpotHobby,
+  WebSpotLabels,
   WebSpotImage,
   WebSpotSource,
   WebSpotStatus,
@@ -118,7 +118,7 @@ export function WebSpotDetail() {
       <div className="detail-body page-pad">
         <WebSpotStatus spot={spot} />
         <RecommendationBadges spot={spot} />
-        <WebSpotHobby spot={spot} personal={sourceResult?.query.purpose === 'preferences'} />
+        <WebSpotLabels spot={spot} personal={sourceResult?.query.purpose === 'preferences'} />
         <h1>{spot.name}</h1>
         <p className="detail-subtitle">{spot.area}</p>
         <p className="body-copy">{spot.summary}</p>

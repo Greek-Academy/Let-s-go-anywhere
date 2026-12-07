@@ -41,18 +41,30 @@ export function WebSpotStatus({ spot }: { spot: WebSpot }) {
     </Tag>
   )
 }
-export function WebSpotHobby({ spot, personal = false }: { spot: WebSpot; personal?: boolean }) {
-  if (personal)
-    return (
-      <span className="web-spot-hobby personal-recommendation-label">
-        <Sparkles size={13} aria-hidden="true" /> {PREFERENCE_CARD_LABEL}
-      </span>
-    )
-  return spot.hobby ? (
-    <span className="web-spot-hobby" aria-label={`この候補に反映した趣味：${spot.hobby}`}>
-      {spot.hobby}
+export function WebSpotLabels({ spot, personal = false }: { spot: WebSpot; personal?: boolean }) {
+  if (!personal && !spot.hobby && !spot.matchedActivities?.length) return null
+  return (
+    <span className="web-spot-labels">
+      {personal ? (
+        <span className="web-spot-hobby personal-recommendation-label">
+          <Sparkles size={13} aria-hidden="true" /> {PREFERENCE_CARD_LABEL}
+        </span>
+      ) : spot.hobby ? (
+        <span className="web-spot-hobby" aria-label={`この候補に反映した趣味：${spot.hobby}`}>
+          {spot.hobby}
+        </span>
+      ) : null}
+      {spot.matchedActivities?.map((activity) => (
+        <span
+          key={activity}
+          className="web-spot-mood"
+          aria-label={`この候補に反映した気分：${activity}`}
+        >
+          {activity}
+        </span>
+      ))}
     </span>
-  ) : null
+  )
 }
 export function WebSpotSource({ spot }: { spot: WebSpot }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -134,7 +146,7 @@ export function WebSpotCard({ spot, personal = false }: { spot: WebSpot; persona
           className="card-title-button"
           onClick={() => navigate(`/web-spots/${spot.id}`, { state: { personal } })}
         >
-          <WebSpotHobby spot={spot} personal={personal} />
+          <WebSpotLabels spot={spot} personal={personal} />
           <h3>{spot.name}</h3>
         </button>
         <WebSpotFacts spot={spot} compact />

@@ -140,8 +140,8 @@ test('registration survives reload; independent visitor sees only published in-r
     const results = visitor.getByRole('region', { name: 'Web検索の結果', exact: true })
     const intro = results.locator(':scope > .drive-results-intro')
     await expect(intro).toHaveCount(1)
-    await expect(intro).toContainText('次のドライブ、どこへ行こう？')
-    await expect(intro).toContainText('出発地から片道1〜5時間を目安に')
+    await expect(intro).toContainText('次のドライブ、ここから。')
+    await expect(intro).toContainText(/片道\s*1〜5時間\s*を目安に/)
     const cards = results.locator('.comparison-results > .event-list > article')
     await expect(cards).toHaveCount(11)
     await expect(cards.first()).toHaveClass(/promoted-spot-card/)
@@ -347,7 +347,7 @@ test('nearby introductions remain visible when ordinary search has no results', 
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(visitor.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
     const intro = visitor.locator('.web-search-results > .drive-results-intro')
-    await expect(intro).toContainText('次のドライブ、どこへ行こう？')
+    await expect(intro).toContainText('次のドライブ、ここから。')
     await expect(visitor.locator('.comparison-results > .event-list > article')).toHaveCount(1)
     expect((await intro.boundingBox())!.y).toBeLessThan(
       (await visitor.locator('.promoted-spot-card').boundingBox())!.y,

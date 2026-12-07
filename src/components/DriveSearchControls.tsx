@@ -44,6 +44,56 @@ export function HobbyChoices({
     </div>
   )
 }
+export function MoodChoices({
+  value,
+  onChange,
+  hobbyFallback = false,
+}: {
+  value: DriveChoices['activities']
+  onChange: (value: DriveChoices['activities']) => void
+  hobbyFallback?: boolean
+}) {
+  return (
+    <fieldset className="drive-mood-choices">
+      <legend>
+        今日の気分 <small>任意・6つまで</small>
+      </legend>
+      <p className="small muted">
+        {hobbyFallback
+          ? '気分を選ぶと、趣味より優先して探します。選ばなければ趣味から探せます。'
+          : '気分は任意です。選択中の気分をもう一度押すと解除できます。'}
+      </p>
+      <div className="chips wrap">
+        {driveActivities.map((activity) => (
+          <Chip
+            key={activity}
+            selected={value.includes(activity)}
+            disabled={!value.includes(activity) && value.length >= 6}
+            onClick={() =>
+              onChange(
+                value.includes(activity)
+                  ? value.filter((v) => v !== activity)
+                  : [...value, activity],
+              )
+            }
+          >
+            {activity}
+          </Chip>
+        ))}
+      </div>
+      <p className="small muted" aria-live="polite">
+        {value.length
+          ? `${value.length}個の気分を選択中${hobbyFallback ? '・気分を優先' : ''}`
+          : `気分は未選択${hobbyFallback ? '・趣味から検索' : ''}`}
+      </p>
+      {value.length > 0 && (
+        <button type="button" className="text-button" onClick={() => onChange([])}>
+          気分をすべて解除
+        </button>
+      )}
+    </fieldset>
+  )
+}
 export function DriveConditions({
   value,
   onChange,
@@ -57,29 +107,7 @@ export function DriveConditions({
       <p className="body-copy">
         まだ行き先が浮かばなくても大丈夫。気になる過ごし方から、今日のドライブを想像してみましょう。
       </p>
-      <fieldset>
-        <legend>
-          どんなことを楽しみたい？ <small>6つまで</small>
-        </legend>
-        <div className="chips wrap">
-          {driveActivities.map((a) => (
-            <Chip
-              key={a}
-              selected={value.activities.includes(a)}
-              disabled={!value.activities.includes(a) && value.activities.length >= 6}
-              onClick={() =>
-                patch({
-                  activities: value.activities.includes(a)
-                    ? value.activities.filter((v) => v !== a)
-                    : [...value.activities, a],
-                })
-              }
-            >
-              {a}
-            </Chip>
-          ))}
-        </div>
-      </fieldset>
+      <MoodChoices value={value.activities} onChange={(activities) => patch({ activities })} />
       <fieldset>
         <legend>片道どのくらい走りたい？</legend>
         <div className="chips wrap">

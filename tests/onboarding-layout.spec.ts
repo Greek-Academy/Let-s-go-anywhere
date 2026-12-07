@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { interests } from '../src/data/options'
+import { driveActivities } from '../src/domain/driveSearch'
 
 for (const [name, viewport] of [
   ['project viewport', undefined],
   ['short mobile', { width: 375, height: 667 }],
+  ['narrow mobile', { width: 320, height: 568 }],
   ['scaled desktop frame', { width: 1000, height: 720 }],
 ] as const) {
   test(`hobby cards scroll above the actions without overlap: ${name}`, async ({ page }) => {
@@ -45,6 +47,25 @@ for (const [name, viewport] of [
     await expect(
       page.getByText(`${interests.length}個の趣味を選択中`, { exact: true }),
     ).toBeVisible()
+    const moods = page.getByRole('group', { name: '今日の気分 任意・6つまで' })
+    for (const activity of driveActivities.slice(0, 6)) {
+      const chip = moods.getByRole('button', { name: activity, exact: true })
+      await chip.click()
+      await expect(chip).toHaveAttribute('aria-pressed', 'true')
+      const chipBox = (await chip.boundingBox())!
+      expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(initialFooter.y + 2)
+    }
+    await expect(
+      moods.getByRole('button', { name: driveActivities[6], exact: true }),
+    ).toBeDisabled()
+    await moods.getByRole('button', { name: driveActivities[0], exact: true }).click()
+    await expect(
+      moods.getByRole('button', { name: driveActivities[0], exact: true }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    await expect(moods.getByRole('button', { name: driveActivities[6], exact: true })).toBeEnabled()
+    await moods.getByRole('button', { name: '気分をすべて解除', exact: true }).click()
+    await expect(moods.locator('[aria-pressed="true"]')).toHaveCount(0)
+    expect(await content.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     await page.reload()
     await expect(choices.locator('[aria-pressed="true"]')).toHaveCount(interests.length)
     await expect(next).toBeInViewport({ ratio: 0.99 })
