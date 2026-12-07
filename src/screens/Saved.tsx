@@ -6,7 +6,18 @@ import { OutingImage, OutingStatus, OutingPhotoCredit } from '../components/Outi
 import { useContent } from '../content/ContentProvider'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, CarFront, ChevronRight, Heart, Link2, Plus, Trash2 } from 'lucide-react'
+import {
+  ArrowRight,
+  CarFront,
+  ChevronRight,
+  Heart,
+  Link2,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react'
+import { PlaceSearch } from '../components/PlaceSearch'
+import { PlaceCategorySummary } from '../components/PlaceCategoryEditor'
 
 import { useApp } from '../state/AppState'
 import { StationCard } from '../components/Cards'
@@ -23,6 +34,7 @@ export function Saved() {
   const [params, setParams] = useSearchParams()
   const current = params.get('type') === 'cars' ? 'cars' : 'events'
   const [sns, setSns] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const [external, setExternal] = useState<string | null>(null)
   const externalLink = state.links.find((link) => link.id === external)
   const eventList = outings.filter((o) => state.savedEvents.includes(o.id))
@@ -63,6 +75,9 @@ export function Saved() {
         </div>
         {current === 'events' ? (
           <>
+            <PrimaryButton icon={Search} onClick={() => setSearchOpen(true)}>
+              場所を検索して行きたいに追加
+            </PrimaryButton>
             <div className="saved-list">
               {eventList.map((o) => (
                 <article className="saved-outing" key={o.id}>
@@ -108,6 +123,7 @@ export function Saved() {
                             <WebSpotStatus spot={spot} />
                             <strong>{spot.name}</strong>
                             <small>{spot.area}</small>
+                            <PlaceCategorySummary spot={spot} />
                             {spot.event && (
                               <small>
                                 開催予定：{spot.event.startDate}〜{spot.event.endDate}（未確認）
@@ -251,6 +267,7 @@ export function Saved() {
         </button>
       </div>
       {sns && <SnsSheet onClose={() => setSns(false)} />}
+      {searchOpen && <PlaceSearch purpose="saved" onClose={() => setSearchOpen(false)} />}
       {externalLink && (
         <ExternalModal
           title={externalLink.title}

@@ -16,6 +16,8 @@ import { useRef } from 'react'
 import type { WebSpot } from '../domain/webSearch'
 import { sameWebSpot } from '../domain/webSearch'
 import { mergePlace } from '../domain/placeIdentity'
+import { withStoredCategories } from '../domain/placeCategoryState'
+import { PlaceCategoryEditor } from '../components/PlaceCategoryEditor'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../state/AppState'
 import { useWebSearch } from '../state/WebSearchState'
@@ -29,7 +31,7 @@ import {
   useBack,
 } from '../components/ui'
 import {
-  WebSpotHobby,
+  WebSpotLabels,
   WebSpotImage,
   WebSpotSource,
   WebSpotStatus,
@@ -82,7 +84,8 @@ export function WebSpotDetail() {
         : merged
   const last = useRef<{ id: string | undefined; spot: WebSpot } | null>(null)
   if (current) last.current = { id, spot: current }
-  const spot = current ?? (last.current && last.current.id === id ? last.current.spot : null)
+  const snapshot = current ?? (last.current && last.current.id === id ? last.current.spot : null)
+  const spot = snapshot ? withStoredCategories(snapshot, state) : null
   const saved = Boolean(spot && state.savedWebSpots.some((s) => sameWebSpot(s, spot)))
   if (!spot)
     return (
@@ -115,7 +118,7 @@ export function WebSpotDetail() {
       <div className="detail-body page-pad">
         <WebSpotStatus spot={spot} />
         <RecommendationBadges spot={spot} />
-        <WebSpotHobby spot={spot} personal={sourceResult?.query.purpose === 'preferences'} />
+        <WebSpotLabels spot={spot} personal={sourceResult?.query.purpose === 'preferences'} />
         <h1>{spot.name}</h1>
         <p className="detail-subtitle">{spot.area}</p>
         <p className="body-copy">{spot.summary}</p>
@@ -135,6 +138,7 @@ export function WebSpotDetail() {
           <p className="body-copy">{spot.matchReason}</p>
         )}
         <RecommendationFeatures spot={spot} />
+        <PlaceCategoryEditor spot={spot} />
         <p className="notice">
           {spot.mode === 'sample'
             ? '架空の検索サンプルです。出典リンクも動作確認用です。'

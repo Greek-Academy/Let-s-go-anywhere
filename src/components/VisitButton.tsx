@@ -29,7 +29,12 @@ export function VisitButton({ destination }: { destination: VisitDestination }) 
           const recordedAt = new Date().toISOString()
           update((s) => ({
             ...s,
-            visitedPlaces: addVisitedPlace(s.visitedPlaces, destination, recordedAt),
+            visitedPlaces: addVisitedPlace(
+              s.visitedPlaces,
+              destination,
+              recordedAt,
+              s.savedWebSpots,
+            ),
           }))
           toast('行ったところに追加しました')
         }}

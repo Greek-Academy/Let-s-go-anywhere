@@ -2,6 +2,8 @@ import type { EventSchedule } from './eventSearch.ts'
 import { mergeSeasonalVariants } from './seasonalVariants.ts'
 import type { SeasonalVariant } from './seasonalVariants.ts'
 import reviews from '../data/placeIdentityReviews.json' with { type: 'json' }
+import { latestManualCategories } from './placeCategories.ts'
+import type { ManualCategories } from './placeCategories.ts'
 
 interface Candidate extends Partial<SeasonalVariant> {
   seasonalVariants?: SeasonalVariant[]
@@ -14,9 +16,10 @@ interface Candidate extends Partial<SeasonalVariant> {
   recommendations?: { provider: string; sourceUrl: string; reason: string }[]
   tags?: string[]
   likedFor?: string[]
+  manualCategories?: ManualCategories
   mode?: string
 }
-const normalize = (text: string) =>
+export const normalizePlaceText = (text: string) =>
   text
     .normalize('NFKC')
     .toLowerCase()
@@ -29,32 +32,33 @@ function source(value: string) {
   url.searchParams.sort()
   return url.href
 }
-function reviewedIdentity(candidate: Candidate) {
+export function reviewedPlaceIdentity(candidate: Candidate) {
   return reviews.find(
     (entry) =>
-      entry.names.some((name) => normalize(name) === normalize(candidate.name)) &&
-      entry.areas.some((area) => normalize(area) === normalize(candidate.area)) &&
+      entry.names.some((name) => normalizePlaceText(name) === normalizePlaceText(candidate.name)) &&
+      entry.areas.some((area) => normalizePlaceText(area) === normalizePlaceText(candidate.area)) &&
       entry.sources.some((url) => source(url) === source(candidate.sourceUrl)),
   )?.id
 }
 
 /** Never infer that a shared name, ward or article URL identifies the same branch. */
 export function samePlace(a: Candidate, b: Candidate) {
-  if (a.mode !== b.mode || normalize(a.name) !== normalize(b.name)) return false
+  if (a.mode !== b.mode || normalizePlaceText(a.name) !== normalizePlaceText(b.name)) return false
   if (
     Boolean(a.event) !== Boolean(b.event) ||
     (a.event &&
       b.event &&
       (a.event.startDate !== b.event.startDate ||
         a.event.endDate !== b.event.endDate ||
-        normalize(a.event.venue) !== normalize(b.event.venue)))
+        normalizePlaceText(a.event.venue) !== normalizePlaceText(b.event.venue)))
   )
     return false
-  if (normalize(a.area) === normalize(b.area)) return true
-  const identity = reviewedIdentity(a)
-  return Boolean(identity && identity === reviewedIdentity(b))
+  if (normalizePlaceText(a.area) === normalizePlaceText(b.area)) return true
+  const identity = reviewedPlaceIdentity(a)
+  return Boolean(identity && identity === reviewedPlaceIdentity(b))
 }
 export function mergePlace<T extends Candidate>(first: T, second: T): T {
+  const manualCategories = latestManualCategories(first.manualCategories, second.manualCategories)
   const recommendations = [...(first.recommendations ?? [])]
   for (const proposal of second.recommendations ?? [])
     if (!recommendations.some((r) => r.provider === proposal.provider))
@@ -71,6 +75,7 @@ export function mergePlace<T extends Candidate>(first: T, second: T): T {
   ].slice(0, 3)
   return {
     ...first,
+    ...(manualCategories ? { manualCategories } : {}),
     ...(first.event && second.event
       ? {
           event: {
@@ -92,6 +97,13 @@ export function mergePlace<T extends Candidate>(first: T, second: T): T {
         }
       : {}),
     ...(explicit ? { likedFor: selected.filter((tag) => tags.includes(tag)) } : {}),
+    ...(first.matchedActivities || second.matchedActivities
+      ? {
+          matchedActivities: [
+            ...new Set([...(first.matchedActivities ?? []), ...(second.matchedActivities ?? [])]),
+          ],
+        }
+      : {}),
     ...mergeSeasonalVariants(first, second),
   }
 }

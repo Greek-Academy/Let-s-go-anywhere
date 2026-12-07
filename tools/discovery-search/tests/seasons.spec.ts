@@ -134,7 +134,8 @@ async function enter(
   return () => calls
 }
 const normal = (page: Page) => page.locator('.web-search-results > .comparison-results')
-const personal = (page: Page) => page.getByRole('region', { name: PREFERENCE_CARD_LABEL })
+const personal = (page: Page) =>
+  page.getByRole('region', { name: PREFERENCE_CARD_LABEL, includeHidden: true })
 const stored = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!))
 async function screenshot(page: Page, name: string, project: string) {

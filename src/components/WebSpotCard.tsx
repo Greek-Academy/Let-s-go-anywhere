@@ -1,9 +1,10 @@
+import { useHiddenSpots } from '../hooks/useHiddenSpots'
 import { WebSpotSeason } from './WebSpotSeason'
 import { WebSpotFacts } from './WebSpotFacts'
 import { providerNames } from '../domain/recommendations'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Heart, ExternalLink, Sparkles } from 'lucide-react'
+import { Heart, ExternalLink, Sparkles, EyeOff } from 'lucide-react'
 import { PREFERENCE_CARD_LABEL } from '../domain/preferenceQuery'
 import { SpotIllustration } from './SpotIllustration'
 import { spotIllustrationKind } from '../data/spotIllustrations'
@@ -41,18 +42,30 @@ export function WebSpotStatus({ spot }: { spot: WebSpot }) {
     </Tag>
   )
 }
-export function WebSpotHobby({ spot, personal = false }: { spot: WebSpot; personal?: boolean }) {
-  if (personal)
-    return (
-      <span className="web-spot-hobby personal-recommendation-label">
-        <Sparkles size={13} aria-hidden="true" /> {PREFERENCE_CARD_LABEL}
-      </span>
-    )
-  return spot.hobby ? (
-    <span className="web-spot-hobby" aria-label={`この候補に反映した趣味：${spot.hobby}`}>
-      {spot.hobby}
+export function WebSpotLabels({ spot, personal = false }: { spot: WebSpot; personal?: boolean }) {
+  if (!personal && !spot.hobby && !spot.matchedActivities?.length) return null
+  return (
+    <span className="web-spot-labels">
+      {personal ? (
+        <span className="web-spot-hobby personal-recommendation-label">
+          <Sparkles size={13} aria-hidden="true" /> {PREFERENCE_CARD_LABEL}
+        </span>
+      ) : spot.hobby ? (
+        <span className="web-spot-hobby" aria-label={`この候補に反映した趣味：${spot.hobby}`}>
+          {spot.hobby}
+        </span>
+      ) : null}
+      {spot.matchedActivities?.map((activity) => (
+        <span
+          key={activity}
+          className="web-spot-mood"
+          aria-label={`この候補に反映した気分：${activity}`}
+        >
+          {activity}
+        </span>
+      ))}
     </span>
-  ) : null
+  )
 }
 export function WebSpotSource({ spot }: { spot: WebSpot }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -109,6 +122,7 @@ export function WebSpotCard({ spot, personal = false }: { spot: WebSpot; persona
   const navigate = useNavigate()
   const { state, storageProtected } = useApp()
   const { toggleSaved } = useWebSearch()
+  const { hide, disabled } = useHiddenSpots()
   const saved = state.savedWebSpots.some((s) => sameWebSpot(s, spot))
   return (
     <article className="event-card web-spot-card">
@@ -134,11 +148,24 @@ export function WebSpotCard({ spot, personal = false }: { spot: WebSpot; persona
           className="card-title-button"
           onClick={() => navigate(`/web-spots/${spot.id}`, { state: { personal } })}
         >
-          <WebSpotHobby spot={spot} personal={personal} />
+          <WebSpotLabels spot={spot} personal={personal} />
           <h3>{spot.name}</h3>
         </button>
         <WebSpotFacts spot={spot} compact />
         <WebSpotSeason spot={spot} compact />
+        <div className="web-spot-actions">
+          <button
+            className="text-button hide-spot-button"
+            disabled={disabled}
+            aria-label={`${spot.name}を今後表示しない`}
+            onClick={() => {
+              void hide(spot)
+            }}
+          >
+            <EyeOff size={14} />
+            今後表示しない
+          </button>
+        </div>
       </div>
     </article>
   )

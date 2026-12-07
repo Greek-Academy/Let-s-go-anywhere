@@ -2144,10 +2144,36 @@ small {
   color: var(--teal);
   font-size: 13px;
 }
-.personal-recommendations {
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+.discover-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin: 8px 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #edf3ef;
+}
+.discover-tabs [role='tab'] {
+  min-height: 48px;
+  padding: 10px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.discover-tabs [aria-selected='true'] {
+  background: var(--teal);
+  color: white;
+}
+.personal-recommendation-group {
+  margin: 24px 0;
+}
+.personal-recommendation-group > h3 {
+  margin-bottom: 12px;
+  font-size: 17px;
 }
 .personal-recommendation-eyebrow {
   display: flex;
@@ -4587,12 +4613,21 @@ small {
   padding: 2px;
   box-sizing: content-box;
 }
+.hobbies-onboarding {
+  flex: 1;
+  min-height: 0;
+}
 .hobbies-onboarding .onboarding-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding-top: 12px;
 }
 .hobbies-onboarding .onboarding-footer {
-  position: sticky;
-  bottom: 0;
+  /* Keep actions outside the scroller: WebKit misplaces sticky elements inside
+     the scaled desktop phone frame. */
+  flex-shrink: 0;
   background: #fff;
   box-shadow: 0 -8px 20px #ffffffed;
   padding-bottom: 10px;
@@ -4768,26 +4803,31 @@ small {
   grid-column: 2;
   justify-self: start;
 }
-.drive-conditions fieldset {
+.drive-conditions fieldset,
+.drive-mood-choices {
   border: 0;
   padding: 0;
   margin: 22px 0;
   min-width: 0;
 }
-.drive-conditions legend {
+.drive-conditions legend,
+.drive-mood-choices legend {
   font-weight: 700;
   font-size: 13px;
   margin-bottom: 11px;
 }
-.drive-conditions legend small {
+.drive-conditions legend small,
+.drive-mood-choices legend small {
   font-weight: 400;
   color: var(--muted);
 }
-.drive-conditions .chip {
+.drive-conditions .chip,
+.drive-mood-choices .chip {
   white-space: normal;
   text-align: left;
 }
-.drive-conditions .chips {
+.drive-conditions .chips,
+.drive-mood-choices .chips {
   gap: 8px;
 }
 .drive-results-switch {
@@ -4833,11 +4873,17 @@ small {
 }
 
 /* Compact discovery cards keep supporting facts in the detail screen. */
-.web-spot-hobby {
+.web-spot-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.web-spot-hobby,
+.web-spot-mood {
   display: inline-block;
   width: fit-content;
   padding: 4px 10px;
-  margin-bottom: 10px;
   border-radius: 999px;
   color: var(--teal-dark);
   background: var(--mint);
@@ -4865,21 +4911,78 @@ small {
   margin-top: 6px;
 }
 
-/* Introduce the search briefly, keeping the destination cards in view. */
+/* A compact introduction lets the destination photos lead the home screen. */
 .drive-results-intro {
-  margin: 0 0 20px;
+  margin: 0 0 18px;
+}
+.drive-results-intro .drive-results-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #58786e;
+  font-size: calc(var(--body-size) - 2px);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+}
+.drive-results-symbol {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #edf5ef;
+  color: var(--teal);
+}
+.drive-results-rule {
+  flex: 1;
+  height: 1px;
+  margin-left: 4px;
+  background: linear-gradient(90deg, #d7e5dd, transparent);
 }
 .drive-results-intro h2 {
-  margin: 0 0 8px;
-  font-size: 19px;
-  line-height: 1.6;
-  letter-spacing: 0.01em;
+  margin: 7px 0 11px;
+  font-size: calc(var(--body-size) + 9px);
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.035em;
 }
-.drive-results-intro p {
+.drive-results-intro h2 span {
+  display: inline-block;
+}
+.drive-results-accent {
+  color: var(--teal);
+}
+.drive-results-intro .drive-results-distance {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
   margin: 0;
-  color: #5e7771;
-  font-size: var(--body-size);
-  line-height: 1.9;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #f1f6f2;
+  color: #58756c;
+  font-size: calc(var(--body-size) - 2px);
+  line-height: 1.6;
+}
+.drive-results-distance svg {
+  flex-shrink: 0;
+  color: var(--teal-dark);
+}
+.drive-results-distance strong {
+  color: var(--teal-dark);
+  font-size: calc(var(--body-size) - 1px);
+  font-weight: 600;
+}
+.drive-results-intro .drive-results-caption {
+  margin: 0;
+  color: #58756c;
+  font-size: calc(var(--body-size) - 1px);
+  line-height: 1.7;
 }
 
 .drive-home-feed {
@@ -4926,6 +5029,64 @@ small {
   color: #5e5e5e;
   overflow-wrap: anywhere;
 }
+
+/* Candidate exclusions stay separate from favorites and detail navigation. */
+.web-spot-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+  border-top: 1px solid #edf2ef;
+  padding-top: 4px;
+}
+.hide-spot-button {
+  min-height: 36px;
+  font-size: 12px;
+  color: #687e76;
+}
+.hidden-spots-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  margin: 24px 0;
+}
+.hidden-spots-list li {
+  padding: 20px;
+  border: 1px solid #dfe9e4;
+  border-radius: 18px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.hidden-spots-list h2 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+.hidden-spots-list p {
+  margin: 0 0 16px;
+}
+.hidden-spots-list button {
+  min-height: 44px;
+}
+.toast.toast-action {
+  pointer-events: auto;
+  width: calc(100% - 28px);
+  border-radius: 16px;
+  flex-wrap: wrap;
+}
+.toast-action > span {
+  flex: 1 1 140px;
+}
+.toast-action button {
+  color: white;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-weight: 700;
+}
+.toast-action button:first-of-type {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* Source precision is preserved for seasonal dates, including month/旬 estimates. */
 .spot-season-summary {
   display: flex;

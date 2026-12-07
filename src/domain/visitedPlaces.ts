@@ -2,6 +2,7 @@ import type { Outing } from '../data/types'
 import { withoutDriveTravel } from './driveSearch'
 import { sameWebSpot } from './webSearch'
 import type { WebSpot } from './webSearch'
+import { withStoredCategories } from './placeCategoryState'
 
 export const MAX_VISITED_PLACES = 500
 
@@ -48,12 +49,18 @@ export function addVisitedPlace(
   places: VisitedPlace[],
   destination: VisitDestination,
   recordedAt: string,
+  savedWebSpots: WebSpot[] = [],
 ): VisitedPlace[] {
   if (
     places.length >= MAX_VISITED_PLACES ||
     places.some((place) => sameDestination(place, destination))
   )
     return places
-  const snapshot = destination.kind === 'web' ? webDestination(destination.spot) : destination
+  const snapshot =
+    destination.kind === 'web'
+      ? webDestination(
+          withStoredCategories(destination.spot, { savedWebSpots, visitedPlaces: places }),
+        )
+      : destination
   return [{ ...snapshot, recordedAt }, ...places]
 }

@@ -31,12 +31,19 @@ export function braveQueries(query, now = new Date()) {
         : query.drive?.mode === 'default'
           ? ''
           : query.theme
-  const variants = [
-    '日帰り おすすめ 観光スポット',
-    '周辺県 おでかけ 行き先 一覧',
-    '観光協会 おすすめ ドライブコース',
-    'デート 立ち寄りスポット',
-  ]
+  const variants =
+    query.purpose === PREFERENCE_PURPOSE
+      ? [
+          '日帰り レストラン カフェ ご飯',
+          '周辺県 自然 観光 お出かけスポット',
+          '観光協会 おすすめ ドライブコース',
+        ]
+      : [
+          '日帰り おすすめ 観光スポット',
+          '周辺県 おでかけ 行き先 一覧',
+          '観光協会 おすすめ ドライブコース',
+          'デート 立ち寄りスポット',
+        ]
   return [
     ...new Set(
       groups.map((group, index) =>

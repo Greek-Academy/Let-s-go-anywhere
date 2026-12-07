@@ -1,3 +1,4 @@
+import { visibleWebSpots } from '../domain/hiddenSpots'
 import { seasonalEmptyMessage } from '../domain/seasonalSearch'
 import { Sparkles } from 'lucide-react'
 import { useApp } from '../state/AppState'
@@ -6,13 +7,14 @@ import { newPreferenceCandidates } from '../domain/placePreferences'
 import { PREFERENCE_CARD_LABEL } from '../domain/preferenceQuery'
 import { ComparisonResults } from './ComparisonResults'
 
-export function PersonalRecommendations() {
+export function PersonalRecommendations({ onSearch }: { onSearch: () => void }) {
   const { state } = useApp()
-  const { result, personal, preferences } = useWebSearch()
-  if (!result || result.kind !== 'comparison') return null
-  const candidates = personal?.result
-    ? newPreferenceCandidates(personal.result.spots, result.spots, state)
+  const { result, personal, preferences, loading, error } = useWebSearch()
+  const originalCandidates = personal?.result
+    ? newPreferenceCandidates(personal.result.spots, result?.spots ?? [], state)
     : []
+  const candidates = visibleWebSpots(originalCandidates, state.hiddenWebSpots)
+  const allHidden = originalCandidates.length > 0 && candidates.length === 0
   const changed =
     personal?.result &&
     JSON.stringify(preferences.topics) !== JSON.stringify(personal.result.query.preferenceTags)
@@ -20,26 +22,31 @@ export function PersonalRecommendations() {
     <section
       className="personal-recommendations"
       aria-label={PREFERENCE_CARD_LABEL}
-      aria-busy={personal?.loading ?? false}
+      aria-busy={loading}
     >
       <header className="drive-results-intro">
         <span className="personal-recommendation-eyebrow">
           <Sparkles size={16} aria-hidden="true" /> FOR YOU
         </span>
         <h2>あなたの「好き」から、次の行き先へ。</h2>
-        <p>「行きたい」と行った場所・評価をもとに。選択中の趣味とは別に、おすすめを探します。</p>
+        <p>「行きたい」と行った場所・評価をもとに、ご飯や次のお出かけ先を探します。</p>
       </header>
-      {!preferences.topics.length ? (
-        <p className="personal-recommendation-note">
-          気になる場所を「行きたい」に保存したり、行った場所に評価を付けると、次の検索からあなた向けのおすすめが育ちます。
-        </p>
-      ) : personal?.loading ? (
+      {loading && !personal?.result ? (
         <p className="personal-recommendation-note" role="status">
-          好みに合いそうな場所を探しています。上の検索結果から先にご覧いただけます。
+          好みに合いそうな場所を探しています。「通常検索」では先に届いた結果をご覧いただけます。
         </p>
       ) : personal?.error ? (
         <p className="notice" role="alert">
           あなた向けのおすすめ：{personal.error} 自動では再検索しません。
+        </p>
+      ) : !personal?.result &&
+        (error || result?.reports?.some((report) => report.state === 'failed')) ? (
+        <p className="notice" role="alert">
+          通常検索を完了できなかったため、おすすめを取得できませんでした。「通常検索」で出発地や接続状況を確認して、もう一度お試しください。
+        </p>
+      ) : !preferences.topics.length ? (
+        <p className="personal-recommendation-note">
+          気になる場所を「行きたい」に保存したり、行った場所に評価を付けると、次の検索からあなた向けのおすすめが育ちます。
         </p>
       ) : personal?.result ? (
         <>
@@ -47,25 +54,27 @@ export function PersonalRecommendations() {
             <p className="small muted">記録や評価の変更は、次の検索でおすすめに反映します。</p>
           )}
           {!candidates.length &&
-            personal.result.reports?.some((report) => report.state === 'failed') && (
-              <p className="notice" role="alert">
-                おすすめの検索を一部完了できませんでした。自動では再検索しません。
+            !allHidden &&
+            !personal.result.reports?.some((report) => report.state === 'failed') && (
+              <p className="personal-recommendation-note">
+                {seasonalEmptyMessage(personal.result.query, personal.result.seasonalOmitted) ??
+                  '今回は、通常の検索結果や記録済みの場所とは別の候補が見つかりませんでした。'}
               </p>
             )}
-          {candidates.length ? (
-            <ComparisonResults result={{ ...personal.result, spots: candidates }} personal />
-          ) : (
-            <p className="personal-recommendation-note">
-              {seasonalEmptyMessage(personal.result.query, personal.result.seasonalOmitted) ??
-                '今回は、通常の検索結果や記録済みの場所とは別の候補が見つかりませんでした。'}
-            </p>
-          )}
+          <ComparisonResults
+            result={{ ...personal.result, spots: candidates }}
+            personal
+            allHidden={allHidden}
+          />
         </>
       ) : (
         <p className="personal-recommendation-note">
-          次の検索で、保存した場所や評価からあなた向けのおすすめも探します。
+          「通常検索」で出発地を選んで検索すると、保存した場所や評価からあなた向けのおすすめも探します。
         </p>
       )}
+      <button className="text-button" onClick={onSearch}>
+        通常検索で条件を確認する
+      </button>
     </section>
   )
 }

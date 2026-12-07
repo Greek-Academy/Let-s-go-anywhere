@@ -47,9 +47,7 @@ test('keyboard onboarding and all five tabs move focus to the new screen without
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   // WebKit uses Option+Tab to include buttons in keyboard navigation by default.
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
-  await expect(
-    page.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }),
-  ).toBeFocused()
+  await expect(page.getByRole('tab', { name: '通常検索', exact: true })).toBeFocused()
   for (const name of ['行きたい', '行ったところ', '車を探す', 'マイページ', '見つける']) {
     await keyboardActivate(
       page,
