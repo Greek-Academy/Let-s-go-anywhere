@@ -410,3 +410,61 @@ test('a failed ordinary request is explained on the recommendations tab without 
   await switchTab(page)
   expect(posts).toBe(1)
 })
+
+test('personal candidates can be hidden, undone and restored without extra searches or losing history', async ({
+  page,
+}) => {
+  const queries: unknown[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/spot-search/compare')) queries.push(request.postDataJSON())
+  })
+  await enter(page)
+  await completed(page)
+  const ordinaryTitles = await normalCards(page).locator('h3').allTextContents()
+  await switchTab(page)
+  const cards = panel(page).locator('.web-spot-card')
+  await expect(cards).toHaveCount(6)
+  const titles = await cards.locator('h3').allTextContents()
+  const history = await page.evaluate(() => {
+    const { savedWebSpots, visitedPlaces } = JSON.parse(localStorage.getItem('driveplus.mock.v1')!)
+    return { savedWebSpots, visitedPlaces }
+  })
+  const hide = (name: string) =>
+    panel(page)
+      .getByRole('button', { name: `${name}を今後表示しない`, exact: true })
+      .click()
+  await hide(titles[0])
+  await expect(cards).toHaveCount(5)
+  await page.getByRole('button', { name: '元に戻す', exact: true }).click()
+  await expect(cards).toHaveCount(6)
+  for (const [index, name] of titles.entries()) {
+    await hide(name)
+    await expect(cards).toHaveCount(5 - index)
+    await page.getByRole('button', { name: '通知を閉じる', exact: true }).click()
+  }
+  await expect(
+    panel(page).getByRole('heading', { name: 'この検索結果の候補はすべて非表示になっています' }),
+  ).toBeVisible()
+  await expect(panel(page).getByText(/別の候補が見つかりませんでした/)).toHaveCount(0)
+  await switchTab(page, '通常検索')
+  expect(await normalCards(page).locator('h3').allTextContents()).toEqual(ordinaryTitles)
+  await switchTab(page)
+  await page.getByRole('button', { name: '非表示にしたスポットを見る', exact: true }).click()
+  await expect(page.locator('.hidden-spots-list li')).toHaveCount(6)
+  await page.getByRole('button', { name: `${titles[0]}を再び候補に表示する`, exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: '見つける', exact: true }).click()
+  await expect(cards).toHaveCount(1)
+  await expect(cards).toContainText(titles[0])
+  expect(queries).toHaveLength(2)
+  await page.reload()
+  await completed(page)
+  await switchTab(page)
+  await expect(cards).toHaveCount(1)
+  await expect(cards).toContainText(titles[0])
+  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!))
+  expect(state.savedWebSpots).toEqual(history.savedWebSpots)
+  expect(state.visitedPlaces).toEqual(history.visitedPlaces)
+  expect(state.hiddenWebSpots).toHaveLength(5)
+  expect(queries).toHaveLength(4)
+  expect(JSON.stringify(queries)).not.toMatch(/hiddenWebSpots|hiddenEvents/)
+})

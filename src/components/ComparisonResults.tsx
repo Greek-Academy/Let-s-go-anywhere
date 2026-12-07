@@ -1,3 +1,4 @@
+import { HiddenSpotsEmpty } from './HiddenSpotsEmpty'
 import { seasonalEmptyMessage } from '../domain/seasonalSearch'
 import type { WebSearchResult } from '../domain/webSearch'
 import { providerNames } from '../domain/recommendations'
@@ -9,15 +10,19 @@ import { preferenceGroup, preferenceGroups } from '../domain/preferenceBalance'
 export function ComparisonResults({
   result,
   personal = false,
+  allHidden = false,
 }: {
   result: WebSearchResult
   personal?: boolean
+  allHidden?: boolean
 }) {
   const seasonalEmpty = seasonalEmptyMessage(result.query, result.seasonalOmitted)
   const searchFailed = result.reports?.some((report) => report.state === 'failed')
   return (
     <div className="comparison-results">
-      {personal ? (
+      {allHidden ? (
+        <HiddenSpotsEmpty />
+      ) : personal ? (
         <>
           {preferenceGroups.map(({ key, label }) => {
             const spots = result.spots.filter((spot) => preferenceGroup(spot) === key)
