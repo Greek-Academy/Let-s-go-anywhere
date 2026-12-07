@@ -20,7 +20,7 @@ function createClient() {
   }
   return { auth, db }
 }
-// Called only after explicitly opening the cloud preparation screen, never during app startup.
+// Called by explicit cloud screens and published spot reads in Firebase-enabled discovery.
 let client: ReturnType<typeof createClient> | undefined
 export function getFirebaseClient() {
   return (client ??= createClient())

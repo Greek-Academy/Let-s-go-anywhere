@@ -5,13 +5,22 @@ import { useWebSearch } from '../state/WebSearchState'
 import { newPreferenceCandidates } from '../domain/placePreferences'
 import { PREFERENCE_CARD_LABEL } from '../domain/preferenceQuery'
 import { ComparisonResults } from './ComparisonResults'
+import { excludePromotedDuplicates } from '../domain/promotedSpots'
+import type { PromotedSpot } from '../domain/promotedSpots'
 
-export function PersonalRecommendations() {
+export function PersonalRecommendations({
+  excludedPromoted = [],
+}: {
+  excludedPromoted?: PromotedSpot[]
+}) {
   const { state } = useApp()
   const { result, personal, preferences } = useWebSearch()
   if (!result || result.kind !== 'comparison') return null
   const candidates = personal?.result
-    ? newPreferenceCandidates(personal.result.spots, result.spots, state)
+    ? excludePromotedDuplicates(
+        newPreferenceCandidates(personal.result.spots, result.spots, state),
+        excludedPromoted,
+      )
     : []
   const changed =
     personal?.result &&

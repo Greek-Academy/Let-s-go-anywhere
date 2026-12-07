@@ -5,12 +5,42 @@ import { useApp } from '../state/AppState'
 import { WebSpotCard } from './WebSpotCard'
 import { EmptyState } from './ui'
 import { PersonalRecommendations } from './PersonalRecommendations'
+import { PromotedSpotResults, PromotedSpotStatus } from './PromotedSpotResults'
+import { excludePromotedDuplicates } from '../domain/promotedSpots'
+import type { matchingPromotedSpots, PromotedSpot } from '../domain/promotedSpots'
 
-export function WebSearchResults() {
-  const { result, loading, waiting, cancelSearch, error, status } = useWebSearch()
+export function WebSearchResults({
+  excludedPromoted = [],
+  promotedMatches = [],
+  promotedSearch = false,
+}: {
+  excludedPromoted?: PromotedSpot[]
+  promotedMatches?: ReturnType<typeof matchingPromotedSpots>
+  promotedSearch?: boolean
+}) {
+  const {
+    result: rawResult,
+    submittedQuery,
+    loading,
+    waiting,
+    cancelSearch,
+    error,
+    status,
+  } = useWebSearch()
+  const result = rawResult
+    ? { ...rawResult, spots: excludePromotedDuplicates(rawResult.spots, excludedPromoted) }
+    : null
   const { state } = useApp()
   // Describe the displayed result, even when the user has since edited the next search.
-  const drive = result?.query.drive
+  const query = result?.query ?? submittedQuery
+  const drive = query?.drive
+  // Reveal the whole list when ordinary results arrive. `loading` also covers
+  // the optional personal search, which must not delay these cards.
+  const leadingCards =
+    result && promotedMatches.length ? (
+      <PromotedSpotResults key={JSON.stringify(submittedQuery)} matches={promotedMatches} />
+    ) : undefined
+  const hasCards = Boolean(result?.spots.length || leadingCards)
   const fromHobbies = drive?.mode === 'default' && drive.hobbies.length > 0
   const basis = fromHobbies
     ? '選んだ趣味をもとに、'
@@ -21,6 +51,35 @@ export function WebSearchResults() {
         : ''
   return (
     <section className="web-search-results" aria-label="Web検索の結果" aria-busy={loading}>
+      {hasCards && query?.purpose !== 'events' && drive?.mode !== 'events' && (
+        <header className="drive-results-intro">
+          <h2>{fromHobbies ? '好きなことから、次の行き先へ。' : '次のドライブ、どこへ行こう？'}</h2>
+          <p>
+            {drive
+              ? `${basis}出発地から片道${drive.duration}を目安に、ドライブスポットを探しました。`
+              : '入力した希望をもとに、立ち寄りたいスポットを集めました。'}
+          </p>
+        </header>
+      )}
+      {result && promotedSearch && <PromotedSpotStatus />}
+      {result?.kind === 'comparison' ? (
+        <ComparisonResults result={result} leadingCards={leadingCards} />
+      ) : hasCards ? (
+        <div className="event-list">
+          {leadingCards}
+          {result?.spots.map((spot) => (
+            <WebSpotCard key={spot.id} spot={spot} />
+          ))}
+        </div>
+      ) : result ? (
+        <EmptyState
+          title={
+            seasonalEmptyMessage(result.query, result.seasonalOmitted) ??
+            '出典のある候補が見つかりませんでした'
+          }
+          description="希望の言葉を変えて探せます。自動では再検索しません。"
+        />
+      ) : null}
       {loading && !result && (
         <div className="notice" role="status">
           <div>
@@ -44,43 +103,12 @@ export function WebSearchResults() {
       )}
       {result && (
         <>
-          {result.spots.length > 0 &&
-            result.query.purpose !== 'events' &&
-            drive?.mode !== 'events' && (
-              <header className="drive-results-intro">
-                <h2>
-                  {fromHobbies ? '好きなことから、次の行き先へ。' : '次のドライブ、どこへ行こう？'}
-                </h2>
-                <p>
-                  {drive
-                    ? `${basis}出発地から片道${drive.duration}を目安に、ドライブスポットを探しました。`
-                    : '入力した希望をもとに、立ち寄りたいスポットを集めました。'}
-                </p>
-              </header>
-            )}
-          {result.kind === 'comparison' ? (
-            <ComparisonResults result={result} />
-          ) : result.spots.length ? (
-            <div className="event-list">
-              {result.spots.map((spot) => (
-                <WebSpotCard key={spot.id} spot={spot} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              title={
-                seasonalEmptyMessage(result.query, result.seasonalOmitted) ??
-                '出典のある候補が見つかりませんでした'
-              }
-              description="希望の言葉を変えて探せます。自動では再検索しません。"
-            />
-          )}
           {!!result.omitted && (
             <p className="small muted">
               出典・形式・所要時間・シーズンなどの確認で{result.omitted}件を除外しました。
             </p>
           )}
-          <PersonalRecommendations />
+          <PersonalRecommendations excludedPromoted={excludedPromoted} />
         </>
       )}
       {status?.demo && (

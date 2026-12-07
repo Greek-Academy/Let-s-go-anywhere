@@ -24,7 +24,7 @@ import { useApp } from '../state/AppState'
 import { Chip, Header, MenuRow, Modal, PrimaryButton, SectionHeading, Tag } from '../components/ui'
 
 export function Profile() {
-  const { state } = useApp()
+  const { state, memoryOnly } = useApp()
   const navigate = useNavigate()
   return (
     <div className="screen profile-screen">
@@ -101,6 +101,13 @@ export function Profile() {
             onClick={() => navigate('/reflection')}
           />
           <MenuRow icon={Settings} title="設定" onClick={() => navigate('/settings')} />
+          {firebasePilot && !memoryOnly && (
+            <MenuRow
+              icon={ClipboardList}
+              title="スポット管理（運営用）"
+              onClick={() => navigate('/admin/spots')}
+            />
+          )}
         </div>
         <div className="profile-footer">
           <Leaf size={22} strokeWidth={1.3} />

@@ -1,4 +1,5 @@
 import { seasonalEmptyMessage } from '../domain/seasonalSearch'
+import type { ReactNode } from 'react'
 import type { WebSearchResult } from '../domain/webSearch'
 import { providerNames } from '../domain/recommendations'
 import { WebSpotCard } from './WebSpotCard'
@@ -8,16 +9,19 @@ import { GoogleSearchAttribution } from './GoogleSearchAttribution'
 export function ComparisonResults({
   result,
   personal = false,
+  leadingCards,
 }: {
   result: WebSearchResult
   personal?: boolean
+  leadingCards?: ReactNode
 }) {
   const seasonalEmpty = seasonalEmptyMessage(result.query, result.seasonalOmitted)
   const searchFailed = result.reports?.some((report) => report.state === 'failed')
   return (
     <div className="comparison-results">
-      {result.spots.length ? (
+      {result.spots.length || leadingCards ? (
         <div className="event-list">
+          {leadingCards}
           {result.spots.map((spot) => (
             <WebSpotCard key={spot.id} spot={spot} personal={personal} />
           ))}

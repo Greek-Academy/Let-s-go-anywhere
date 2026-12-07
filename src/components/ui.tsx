@@ -116,7 +116,7 @@ export function Header({
   )
 }
 export function activeTab(path: string, origin?: Tab): Tab {
-  if (/^\/(profile|settings|reflection)(\/|$)/.test(path)) return 'profile'
+  if (/^\/(profile|settings|reflection|admin)(\/|$)/.test(path)) return 'profile'
   if (origin && ['discover', 'saved', 'visited', 'cars', 'profile'].includes(origin)) return origin
   if (/^\/(cars|stations)/.test(path)) return 'cars'
   if (/^\/saved/.test(path)) return 'saved'
