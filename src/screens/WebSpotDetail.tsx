@@ -7,6 +7,7 @@ import { VisitButton } from '../components/VisitButton'
 import { webDestination } from '../domain/visitedPlaces'
 import { WebEventSchedule } from '../components/WebEventSchedule'
 import { WebSpotFacts } from '../components/WebSpotFacts'
+import { WebSpotReservation } from '../components/WebSpotReservation'
 import { RecommendationBadges, RecommendationFeatures } from '../components/RecommendationFeedback'
 import { providerNames } from '../domain/recommendations'
 import { ShareCandidateButton } from '../sharing/components'
@@ -122,6 +123,7 @@ export function WebSpotDetail() {
         <h1>{spot.name}</h1>
         <p className="detail-subtitle">{spot.area}</p>
         <p className="body-copy">{spot.summary}</p>
+        <WebSpotReservation spot={spot} />
         <VisitButton destination={webDestination(spot)} />
         <WebEventSchedule spot={spot} />
         <WebSpotFacts spot={spot} />
@@ -153,7 +155,7 @@ export function WebSpotDetail() {
             ['検索日時', `${searchDate(spot.retrievedAt)}（情報の確認日ではありません）`],
             ['地域', spot.area],
             ['営業状況・営業時間', '未確認'],
-            ['料金・予約条件', '未確認'],
+            ['料金', '未確認'],
             ['駐車場・車の入口', '未確認'],
             ['画像', 'ジャンルのイメージイラスト'],
             ['実際の場所の写真・利用条件', '未取得・未確認'],
