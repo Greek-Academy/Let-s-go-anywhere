@@ -1,3 +1,9 @@
+import {
+  fetchLocationCandidates,
+  locationQueryKey,
+  LOCATION_CACHE_TTL,
+} from '../saved-locations/service.mjs'
+import { decodeLocationQuery } from '../../src/domain/placeLocation.ts'
 import { filterSeasonalResult } from '../../src/domain/seasonalSearch.ts'
 import { japanDate } from '../../src/domain/dates.ts'
 import { withoutSearchCoordinates } from '../../src/domain/discoveryLocation.ts'
@@ -124,12 +130,14 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           throw new PilotError('origin', 'この公開検証画面から利用してください。', 403)
         if (
           url.search ||
-          !['comparison-status', 'comparison-result', 'compare'].some(
+          !['comparison-status', 'comparison-result', 'compare', 'saved-location'].some(
             (p) => url.pathname === PREFIX + p,
           )
         )
           throw new PilotError('path', 'ページが見つかりません。', 404)
-        const method = url.pathname.endsWith('/compare') ? 'POST' : 'GET'
+        const method = ['/compare', '/saved-location'].some((p) => url.pathname.endsWith(p))
+          ? 'POST'
+          : 'GET'
         if (request.method === 'OPTIONS') {
           const asked = (request.headers.get('Access-Control-Request-Headers') ?? '')
             .toLowerCase()
@@ -160,6 +168,64 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           throw new PilotError('invite', '参加コードを確認してください。', 403)
         const time = now()
         const owner = await authenticate(request, env, fetcher, time)
+        if (url.pathname.endsWith('/saved-location')) {
+          // Deployment is opt-in: choose and operate a provider before enabling location lookup.
+          if (!env.SAVED_LOCATION_ENDPOINT)
+            throw new PilotError(
+              'config',
+              'この公開版の位置検索は準備中です。登録済みの位置は利用できます。',
+              503,
+            )
+          if (!request.headers.get('Content-Type')?.startsWith('application/json'))
+            throw new PilotError('type', '入力形式を確認してください。', 415)
+          let query
+          try {
+            query = decodeLocationQuery(await limitedJson(request, 2048))
+          } catch {
+            throw new PilotError('input', '施設名と所在地を確認してください。', 400)
+          }
+          const cacheKey = await sha(env.SAVED_LOCATION_ENDPOINT + locationQueryKey(query))
+          const cached = await env.DB.prepare(
+            'SELECT created_at, result FROM saved_location_cache WHERE cache_key = ?',
+          )
+            .bind(cacheKey)
+            .first()
+          if (!query.refresh && cached && time - cached.created_at < LOCATION_CACHE_TTL)
+            return json(JSON.parse(cached.result))
+          const lease = crypto.randomUUID()
+          const reserved = await env.DB.prepare(
+            `INSERT INTO saved_location_gate (id, lease, next_at) VALUES (1, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET lease = excluded.lease, next_at = excluded.next_at
+            WHERE saved_location_gate.next_at <= ? RETURNING lease`,
+          )
+            .bind(lease, time + 20000, time)
+            .first()
+          if (!reserved)
+            throw new PilotError(
+              'busy',
+              '位置検索が混み合っています。少し待って再検索してください。',
+              429,
+            )
+          try {
+            const result = await fetchLocationCandidates(query, {
+              endpoint: env.SAVED_LOCATION_ENDPOINT,
+              fetcher,
+              now,
+            })
+            await env.DB.prepare(
+              'INSERT OR REPLACE INTO saved_location_cache (cache_key, created_at, result) VALUES (?, ?, ?)',
+            )
+              .bind(cacheKey, now(), JSON.stringify(result))
+              .run()
+            return json(result)
+          } finally {
+            await env.DB.prepare(
+              'UPDATE saved_location_gate SET next_at = ? WHERE id = 1 AND lease = ?',
+            )
+              .bind(now() + 1100, lease)
+              .run()
+          }
+        }
         await env.DB.prepare(
           'UPDATE attempts SET result = NULL WHERE result IS NOT NULL AND result_created_at <= ?',
         )
@@ -279,6 +345,10 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
       }
     },
     async scheduled(_event, env) {
+      if (env.SAVED_LOCATION_ENDPOINT)
+        await env.DB.prepare('DELETE FROM saved_location_cache WHERE created_at <= ?')
+          .bind(now() - LOCATION_CACHE_TTL)
+          .run()
       await env.DB.prepare(
         'UPDATE attempts SET result = NULL WHERE result IS NOT NULL AND result_created_at <= ?',
       )

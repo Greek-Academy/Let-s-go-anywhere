@@ -114,7 +114,7 @@ test('a verified release restores the same origin after a failed deployment and 
       body: await page.screenshot({ animations: 'disabled', scale: 'css' }),
       contentType: 'image/png',
     })
-    for (const name of ['見つける', '行きたい', '行ったところ', '車を探す', 'マイページ']) {
+    for (const name of ['見つける', '行きたい', '行ったところ', '地図で見る', '車を探す']) {
       await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
       await expect(page.locator('.app-main')).toBeVisible()
       await expect(

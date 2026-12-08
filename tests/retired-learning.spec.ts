@@ -17,8 +17,8 @@ test('old learning URLs replace their history entry and retain a single active t
     '見つける',
     '行きたい',
     '行ったところ',
+    '地図で見る',
     '車を探す',
-    'マイページ',
   ])
   for (const [oldPath, destination, activeTab] of [
     ['/learn', '/discover', '見つける'],
@@ -26,9 +26,9 @@ test('old learning URLs replace their history entry and retain a single active t
     ['/learn/parking?page=1', '/discover', '見つける'],
     ['/learn/columns/return-to-driving', '/discover', '見つける'],
     ['/learn/columns/missing', '/discover', '見つける'],
-    ['/profile/learning', '/profile', 'マイページ'],
-    ['/profile/consultations', '/profile', 'マイページ'],
-    ['/learn/notes', '/profile/notes', 'マイページ'],
+    ['/profile/learning', '/profile', '見つける'],
+    ['/profile/consultations', '/profile', '見つける'],
+    ['/learn/notes', '/profile/notes', '見つける'],
   ]) {
     await page.goto('/#/saved')
     await page.evaluate((path) => {

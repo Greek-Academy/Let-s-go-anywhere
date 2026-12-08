@@ -1,18 +1,19 @@
 import { insideBounds, type Bounds, type RealStation } from './realStations'
 
-export type StationGroup = { latitude: number; longitude: number; stations: RealStation[] }
+type Point = Pick<RealStation, 'latitude' | 'longitude'>
+export type StationGroup<T = RealStation> = { latitude: number; longitude: number; stations: T[] }
 
 /** Screen-space grid: bounded marker count at a nationwide scale, no stations discarded. */
-export function groupStations(
-  stations: readonly RealStation[],
+export function groupStations<T extends Point>(
+  stations: readonly T[],
   zoom: number,
   viewport: Bounds,
-): StationGroup[] {
+): StationGroup<T>[] {
   const visible =
     stations.length > 60 ? stations.filter((s) => insideBounds(s, viewport)) : stations
   const cell = zoom >= 16 ? 36 : 64
   const scale = 256 * 2 ** zoom
-  const groups = new Map<string, RealStation[]>()
+  const groups = new Map<string, T[]>()
   for (const station of visible) {
     const sin = Math.sin((station.latitude * Math.PI) / 180)
     const x = ((station.longitude + 180) / 360) * scale

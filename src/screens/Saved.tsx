@@ -35,7 +35,7 @@ export function Saved() {
   const current = params.get('type') === 'cars' ? 'cars' : 'events'
   const [sns, setSns] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [external, setExternal] = useState<string | null>(null)
+  const [external, setExternal] = useState<string | null>(() => params.get('link'))
   const externalLink = state.links.find((link) => link.id === external)
   const eventList = outings.filter((o) => state.savedEvents.includes(o.id))
   const realStationList = realStations.filter((station) => state.savedStations.includes(station.id))

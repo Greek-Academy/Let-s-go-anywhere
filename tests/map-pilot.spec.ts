@@ -106,7 +106,7 @@ test('three regions retain map/list selection, use only tile requests and reuse 
     await expect(page.getByText('データ取得日', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: '車候補に保存', exact: true }).click()
     await page.getByRole('button', { name: '戻る', exact: true }).click()
-    await page.getByRole('button', { name: '地図で見る', exact: true }).click()
+    await page.getByRole('main').getByRole('button', { name: '地図で見る', exact: true }).click()
   }
   const before = urls.length
   await page.getByRole('button', { name: '大阪・梅田', exact: true }).click()

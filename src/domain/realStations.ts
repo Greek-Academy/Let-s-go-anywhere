@@ -200,7 +200,7 @@ export const realStations: readonly RealStation[] = stationRegions.flatMap((regi
     }
   }),
 )
-export function insideBounds(station: RealStation, bounds: Bounds) {
+export function insideBounds(station: Pick<RealStation, 'latitude' | 'longitude'>, bounds: Bounds) {
   return (
     station.latitude >= bounds.south &&
     station.latitude <= bounds.north &&

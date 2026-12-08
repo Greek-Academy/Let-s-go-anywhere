@@ -1,3 +1,5 @@
+import { createLocationSearch } from '../saved-locations/service.mjs'
+import { locationDiskCache } from '../saved-locations/cache.mjs'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -33,6 +35,8 @@ export function createPilot({
   demo = false,
   apiKey = '',
   anthropicApiKey = '',
+  locationEndpoint = process.env.DRIVEPLUS_GEOCODER_URL,
+  locationCacheDirectory,
   placesApiKey,
   routesApiKey = '',
   geminiApiKey = '',
@@ -58,6 +62,12 @@ export function createPilot({
     directory: resolve(directory, 'comparison-v1'),
     fetcher,
     timeoutMs,
+  })
+  const searchLocations = createLocationSearch({
+    demo,
+    fetcher,
+    endpoint: locationEndpoint,
+    cache: locationDiskCache(locationCacheDirectory ?? resolve(directory, 'saved-locations')),
   })
   let busy = false
   const server = createServer(async (req, res) => {
@@ -105,7 +115,10 @@ export function createPilot({
           throw new PilotError('origin', '検証画面を開き直してください。', 403)
         return send(200, comparison.lastResult())
       }
-      if (req.method !== 'POST' || !['/api/search', '/api/compare'].includes(path))
+      if (
+        req.method !== 'POST' ||
+        !['/api/search', '/api/compare', '/api/saved-location'].includes(path)
+      )
         return send(404, { error: '見つかりません。' })
       if (
         req.headers.origin !== origin ||
@@ -127,6 +140,7 @@ export function createPilot({
       } catch {
         throw new PilotError('input', '入力を読み取れませんでした。')
       }
+      if (path === '/api/saved-location') return send(200, await searchLocations(input))
       if (path === '/api/compare') return send(200, await comparison.search(input))
       if (searchProvider !== 'comparison')
         throw new PilotError('input', 'この接続先ではGemini検索を利用してください。', 400)

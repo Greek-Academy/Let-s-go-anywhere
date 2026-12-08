@@ -153,7 +153,7 @@ test('explicit location finds nearby real stations, retains detail/list navigati
     expected.filter((s) => s.type === 'カーシェア').length,
   )
   await page.getByRole('button', { name: 'すべて', exact: true }).click()
-  await page.getByRole('button', { name: '地図で見る', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: '地図で見る', exact: true }).click()
   await page.getByRole('button', { name: '地図を拡大', exact: true }).click()
   await page.getByRole('button', { name: '移動したエリアで検索', exact: true }).click()
   await expect(page.locator('.real-map-heading')).toContainText('表示中の地図範囲')
