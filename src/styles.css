@@ -5044,6 +5044,34 @@ small {
   flex: 0 0 auto;
   margin-top: 3px;
 }
+.spot-reservation {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--mint);
+}
+.spot-reservation-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spot-reservation-heading svg {
+  flex-shrink: 0;
+  color: var(--teal-dark);
+}
+.spot-reservation-heading h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.spot-reservation blockquote {
+  margin: 12px 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--teal);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
 .spot-season {
   margin: 22px 0;
   padding: 20px;
