@@ -15,12 +15,14 @@ function createClient() {
     experimentalForceLongPolling: true,
   })
   if (firebasePilot.mode === 'emulator') {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-    connectFirestoreEmulator(db, '127.0.0.1', 8086)
+    connectAuthEmulator(auth, `http://127.0.0.1:${firebasePilot.authEmulatorPort ?? 9099}`, {
+      disableWarnings: true,
+    })
+    connectFirestoreEmulator(db, '127.0.0.1', firebasePilot.firestoreEmulatorPort ?? 8086)
   }
   return { auth, db }
 }
-// Called by explicit cloud screens and published spot reads in Firebase-enabled discovery.
+// Shared by cloud screens and anonymous public-list / published-spot reads in Firebase builds.
 let client: ReturnType<typeof createClient> | undefined
 export function getFirebaseClient() {
   return (client ??= createClient())

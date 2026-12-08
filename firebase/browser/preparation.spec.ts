@@ -3,7 +3,11 @@ import type { APIRequestContext, Page } from '@playwright/test'
 
 const password = 'Example-only-password-123!'
 const email = () => `pilot-${crypto.randomUUID()}@example.test`
-const endpoint = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/'
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
+const firestorePort = Number(
+  (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8086').split(':')[1],
+)
+const endpoint = `http://${authHost}/identitytoolkit.googleapis.com/v1/`
 async function account(request: APIRequestContext, address = email()) {
   const created = await request.post(`${endpoint}accounts:signUp?key=demo`, {
     data: { email: address, password, returnSecureToken: true },
@@ -50,7 +54,7 @@ test('register, block unverified reads, consume email link, save, reload and log
   const address = email()
   const firestoreRequests: string[] = []
   page.on('request', (req) => {
-    if (req.url().includes(':8086/')) firestoreRequests.push(req.url())
+    if (req.url().includes(`:${firestorePort}/`)) firestoreRequests.push(req.url())
   })
   await page.goto('/#/saved/cloud/preparation')
   await page.getByRole('button', { name: '新規登録', exact: true }).click()
@@ -64,7 +68,7 @@ test('register, block unverified reads, consume email link, save, reload and log
   ).toBeDisabled()
   expect(firestoreRequests).toHaveLength(0)
   const codes = await (
-    await request.get('http://127.0.0.1:9099/emulator/v1/projects/demo-driveplus/oobCodes')
+    await request.get(`http://${authHost}/emulator/v1/projects/demo-driveplus/oobCodes`)
   ).json()
   const code = codes.oobCodes.find((c: { email: string }) => c.email === address)
   expect(code).toBeTruthy()
@@ -166,7 +170,7 @@ test('background hides the cloud list and private storage is never part of outbo
   )
   const bodies: string[] = []
   page.on('request', (req) => {
-    if (req.url().includes(':8086/')) bodies.push(req.postData() ?? '')
+    if (req.url().includes(`:${firestorePort}/`)) bodies.push(req.postData() ?? '')
   })
   await login(page, owner)
   await create(page, '表示を隠すテスト')

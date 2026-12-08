@@ -4,7 +4,11 @@ import { createInitialState } from '../../src/state/model'
 import { railStations } from '../../src/domain/railStations'
 
 const password = 'Example-only-password-123!'
-const endpoint = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/'
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
+const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8086'
+if (![authHost, firestoreHost].every((host) => /^127\.0\.0\.1:[0-9]+$/.test(host)))
+  throw new Error('Firebase tests require local emulators')
+const endpoint = `http://${authHost}/identitytoolkit.googleapis.com/v1/`
 const baseURL = `http://127.0.0.1:${process.env.PLAYWRIGHT_FIREBASE_PORT ?? 5186}`
 const name = '湖畔の新しい施設（確認用）'
 async function account(request: APIRequestContext, admin = true) {
@@ -86,7 +90,7 @@ test.beforeEach(async ({ context, request }) => {
   expect(
     (
       await request.delete(
-        'http://127.0.0.1:8086/emulator/v1/projects/demo-driveplus/databases/(default)/documents',
+        `http://${firestoreHost}/emulator/v1/projects/demo-driveplus/databases/(default)/documents`,
       )
     ).ok(),
   ).toBeTruthy()
@@ -489,15 +493,14 @@ test('legacy listings stay editable and hidden until targeted; target edits upda
   const email = await account(request)
   await login(page, email)
   await create(page)
-  const collection =
-    'http://127.0.0.1:8086/v1/projects/demo-driveplus/databases/(default)/documents/promotedSpots'
+  const collection = `http://${firestoreHost}/v1/projects/demo-driveplus/databases/(default)/documents/promotedSpots`
   const listing = await request.get(collection, { headers: { Authorization: 'Bearer owner' } })
   const [document] = (await listing.json()).documents
   const { targetActivities: _targets, ...fields } = document.fields
   fields.published = { booleanValue: true }
   expect(
     (
-      await request.patch(`http://127.0.0.1:8086/v1/${document.name}`, {
+      await request.patch(`http://${firestoreHost}/v1/${document.name}`, {
         headers: { Authorization: 'Bearer owner' },
         data: { fields },
       })
