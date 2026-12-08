@@ -4,6 +4,7 @@ import type { DriveChoices } from '../domain/driveSearch'
 import { createRealMapState } from '../domain/realStations'
 import type { RealMapState } from '../domain/realStations'
 import { userProfile } from '../data/options'
+import type { HiddenWebSpot } from '../domain/hiddenSpots'
 import type { WebSpot } from '../domain/webSearch'
 import type { VisitedPlace } from '../domain/visitedPlaces'
 import type { DiscoveryRegion } from '../data/regions'
@@ -34,6 +35,7 @@ export interface AppState {
   visitedPlaces: VisitedPlace[]
   savedStations: string[]
   hiddenEvents: string[]
+  hiddenWebSpots: HiddenWebSpot[]
   links: SavedLink[]
   /** Retired learning records remain in device storage; no active lesson UI. */
   learned: string[]
@@ -87,6 +89,7 @@ export const createInitialState = (): AppState => ({
   visitedPlaces: [],
   savedStations: [],
   hiddenEvents: [],
+  hiddenWebSpots: [],
   links: [],
   learned: [],
   learningDates: {},

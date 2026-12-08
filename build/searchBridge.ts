@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugin } from 'vite'
+import type { Connect, Plugin } from 'vite'
 
 /** Dev-only same-origin bridge. No API key or provider endpoint enters the browser bundle. */
-export function searchBridge(port = 4181): Plugin {
+export function searchBridgeMiddleware(port = 4181): Connect.NextHandleFunction {
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error('Invalid search backend port')
   const backend = `http://127.0.0.1:${port}`
@@ -73,13 +73,18 @@ export function searchBridge(port = 4181): Plugin {
       })
     }
   }
+  return (req, res, next) => {
+    if (!req.url?.startsWith('/api/spot-search/')) return next()
+    void handle(req, res)
+  }
+}
+
+export function searchBridge(port = 4181): Plugin {
+  const middleware = searchBridgeMiddleware(port)
   return {
     name: 'driveplus-local-search',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        if (!req.url?.startsWith('/api/spot-search/')) return next()
-        void handle(req, res)
-      })
+      server.middlewares.use(middleware)
     },
   }
 }

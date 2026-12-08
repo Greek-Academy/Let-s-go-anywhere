@@ -5,6 +5,7 @@ import { placePhotos } from './build/placePhotos.ts'
 import { resolvePublicSearch } from './build/publicSearch.ts'
 import { privateDevelopmentFiles } from './build/privateFiles.ts'
 import { searchBridge } from './build/searchBridge.ts'
+import { emulatorSearch } from './build/emulatorSearch.ts'
 import { previewCsp, resolvePreviewConfig } from './build/preview.ts'
 import { firebaseConnectSources, resolveFirebasePilot } from './build/firebasePilot.ts'
 
@@ -72,7 +73,10 @@ export default defineConfig(({ mode, command }) => {
     plugins: [
       react(),
       ...(photoPilot ? [placePhotos()] : []),
-      searchBridge(Number(process.env.DRIVEPLUS_SEARCH_BACKEND_PORT ?? 4181)),
+      // Emulator samples stay isolated unless live searches are explicitly enabled.
+      ...(firebase?.mode === 'emulator'
+        ? [emulatorSearch(environment)]
+        : [searchBridge(Number(process.env.DRIVEPLUS_SEARCH_BACKEND_PORT ?? 4181))]),
       {
         name: 'driveplus-preview-release',
         transformIndexHtml() {

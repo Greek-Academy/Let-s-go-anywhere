@@ -46,6 +46,21 @@ Linuxでブラウザの依存パッケージも入れる場合は`npx playwright
 
 ## 手元での確認
 
+利用者に渡す確認画面は実検索を使います。作業ブランチで次のコマンドを実行すると、そのブランチの検索サーバーとアプリをまとめて起動します。API設定はブランチ内を優先し、ファイルがなければ同じGitリポジトリの元チェックアウトから読みます。キーのコピーは不要です。
+
+```bash
+npm run dev:live -- --check  # 設定確認のみ。外部検索は行わない
+npm run dev:live -- --port 5173
+```
+
+必要な設定は `.env.brave.local`、`.env.gemini.local`、`.env.routes.local`、`.env.photos.local` です。未設定・接続失敗では停止し、サンプルには切り替えません。確認画面での自動検索・検索操作には通常のAPI利用料金が発生します。検索結果は実APIから取得しますが、保存先はブラウザ内です。
+
+紹介スポットなどのFirebase機能を確認するブランチでは、既存のAuth / Firestore Emulatorを起動したうえで `npm run dev:live -- --mode emulator --port 5193` を使います。登録済みデータを保持し、サンプルの再投入は不要です。本番Firebaseへの接続とは別です。
+
+毎回の指定を省略する場合は、Git管理外の `.env.live.local` に `DRIVEPLUS_LIVE_PORT=5173` と、必要に応じて `DRIVEPLUS_LIVE_MODE=emulator` を記入します。起動ログのURLと実検索接続確認を確認してから、対象機能を操作します。起動スクリプトのない既存ブランチでは、元チェックアウトの `scripts/dev-live.mjs` を `node /path/to/original/scripts/dev-live.mjs --project "$PWD" --port 5173` として利用できます。
+
+以下の自動テストは引き続きサンプル／通信モックを使います。実データでの確認結果と区別して報告してください。
+
 ```bash
 npm run format:check
 npm run build
