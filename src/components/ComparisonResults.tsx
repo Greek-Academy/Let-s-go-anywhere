@@ -1,4 +1,6 @@
+import { HiddenSpotsEmpty } from './HiddenSpotsEmpty'
 import { seasonalEmptyMessage } from '../domain/seasonalSearch'
+import type { ReactNode } from 'react'
 import type { WebSearchResult } from '../domain/webSearch'
 import { providerNames } from '../domain/recommendations'
 import { WebSpotCard } from './WebSpotCard'
@@ -9,15 +11,21 @@ import { preferenceGroup, preferenceGroups } from '../domain/preferenceBalance'
 export function ComparisonResults({
   result,
   personal = false,
+  leadingCards,
+  allHidden = false,
 }: {
   result: WebSearchResult
   personal?: boolean
+  leadingCards?: ReactNode
+  allHidden?: boolean
 }) {
   const seasonalEmpty = seasonalEmptyMessage(result.query, result.seasonalOmitted)
   const searchFailed = result.reports?.some((report) => report.state === 'failed')
   return (
     <div className="comparison-results">
-      {personal ? (
+      {allHidden && !leadingCards ? (
+        <HiddenSpotsEmpty />
+      ) : personal ? (
         <>
           {preferenceGroups.map(({ key, label }) => {
             const spots = result.spots.filter((spot) => preferenceGroup(spot) === key)
@@ -39,8 +47,9 @@ export function ComparisonResults({
             )
           })}
         </>
-      ) : result.spots.length ? (
+      ) : result.spots.length || leadingCards ? (
         <div className="event-list">
+          {leadingCards}
           {result.spots.map((spot) => (
             <WebSpotCard key={spot.id} spot={spot} personal={personal} />
           ))}

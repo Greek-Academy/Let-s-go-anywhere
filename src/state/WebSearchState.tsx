@@ -19,6 +19,7 @@ import { useDiscoveryLocation } from './DiscoveryLocationState'
 import { railStation, stationRegion } from '../domain/railStations'
 import { searchTheme, searchThemeError } from '../domain/searchTheme'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
+import { firebasePilot } from '../firebase/config'
 import { isNativeApp } from '../platform/runtime'
 import { placeLookupQuery } from '../domain/placeLookup'
 import { preferenceQuery } from '../domain/preferenceQuery'
@@ -72,6 +73,7 @@ interface SearchContext {
   cancelSearch: () => void
   error: string
   result: WebSearchResult | null
+  submittedQuery: WebSearchResult['query'] | null
   status: SearchStatus | null
   search: (draft: SearchDraft, method?: SearchMethod) => Promise<void>
   showSamples: () => void
@@ -86,6 +88,10 @@ interface PersonalSearch {
 const Context = createContext<SearchContext | null>(null)
 const unavailable =
   'Web検索はMacの開発画面で確認できます。このiPhone版・静的プレビューには検索サーバーをまだ接続していません。'
+const localSearchAvailable =
+  !isNativeApp &&
+  ['localhost', '127.0.0.1'].includes(location.hostname) &&
+  (import.meta.env.DEV || firebasePilot?.mode === 'emulator')
 
 async function requestApi(path: string, options: RequestInit = {}) {
   if (publicSearchOrigin) {
@@ -231,9 +237,16 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
     active: boolean
     error: string
     result: WebSearchResult | null
+    submittedQuery: WebSearchResult['query'] | null
     personal: PersonalSearch | null
   }
-  const emptyView = (): View => ({ active: false, error: '', result: null, personal: null })
+  const emptyView = (): View => ({
+    active: false,
+    error: '',
+    result: null,
+    submittedQuery: null,
+    personal: null,
+  })
   const [views, setViews] = useState<Record<ViewKey, View>>({
     places: emptyView(),
     default: emptyView(),
@@ -244,7 +257,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       ? state.discover.driveMode
       : 'places'
   const requestView = useRef<ViewKey>('places')
-  const { active, error, result: rawResult, personal: rawPersonal } = views[viewKey]
+  const { active, error, result: rawResult, personal: rawPersonal, submittedQuery } = views[viewKey]
   const today = useJapanDate()
   const result = useMemo(
     () => (rawResult ? filterSeasonalResult(rawResult, today) : null),
@@ -284,6 +297,11 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
             key,
             {
               ...view,
+              submittedQuery:
+                view.submittedQuery?.location &&
+                !sameCenter(view.submittedQuery.location, gps.fix?.center)
+                  ? null
+                  : view.submittedQuery,
               result: view.result ? withoutSearchCoordinates(view.result) : null,
               personal: view.personal
                 ? {
@@ -361,21 +379,12 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   const search = async (draft: SearchDraft, method: SearchMethod = 'comparison') => {
     if (running.current) return
     setActive(true)
+    setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], submittedQuery: null } }))
     setError('')
     setResult(null)
     setPersonal(null)
     setStatus(null)
     setSearchPhase('error')
-    if (
-      memoryOnly ||
-      (!publicSearchOrigin &&
-        (!import.meta.env.DEV ||
-          isNativeApp ||
-          !['localhost', '127.0.0.1'].includes(location.hostname)))
-    ) {
-      setError(unavailable)
-      return
-    }
     if (publicSearchOrigin && method !== 'comparison') {
       setError('公開テストはOpenAI・Claudeの比較検索を選んでください。')
       return
@@ -428,6 +437,13 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
           ? { location: draft.location }
           : { stationId: draft.stationId! }
         : {}),
+    }
+    // Match curated listings to the submitted criteria, not the form being edited.
+    // The result view reveals them together with the ordinary search response.
+    setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], submittedQuery: query } }))
+    if (memoryOnly || (!publicSearchOrigin && !localSearchAvailable)) {
+      setError(unavailable)
+      return
     }
     const statusPath = `/api/spot-search/${method === 'comparison' ? 'comparison-status' : 'status'}`
     requestView.current = viewKey
@@ -649,12 +665,12 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
         ...(options.stationId ? { region: 'station', stationId: options.stationId } : {}),
       },
     }))
-    if (memoryOnly || (!publicSearchOrigin && (!import.meta.env.DEV || isNativeApp))) {
+    if (memoryOnly || (!publicSearchOrigin && !localSearchAvailable)) {
       setStartup('done')
       setSearchPhase('error')
       setViews((views) => ({
         ...views,
-        [mode]: { active: true, result: null, error: unavailable, personal: null },
+        [mode]: { ...emptyView(), active: true, error: unavailable },
       }))
       return
     }
@@ -762,7 +778,13 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
             : 'places'
         setViews((v) => ({
           ...v,
-          [restoredKey]: { active: true, error: '', result: next, personal: null },
+          [restoredKey]: {
+            active: true,
+            error: '',
+            result: next,
+            submittedQuery: next.query,
+            personal: null,
+          },
         }))
         update((s) => ({
           ...s,
@@ -816,6 +838,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
         cancelSearch: showSamples,
         error,
         result,
+        submittedQuery,
         status,
         search,
         showSamples,
