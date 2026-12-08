@@ -18,10 +18,12 @@ export function searchBridgeMiddleware(port = 4181): Connect.NextHandleFunction 
     const endpoint = path?.replace('/api/spot-search/', '')
     if (
       !endpoint ||
-      !['status', 'search', 'comparison-status', 'comparison-result', 'compare'].includes(endpoint)
+      !['status', 'search', 'comparison-status', 'comparison-result', 'compare', 'routes'].includes(
+        endpoint,
+      )
     )
       return send(404, { error: '見つかりません。' })
-    const search = ['search', 'compare'].includes(endpoint)
+    const search = ['search', 'compare', 'routes'].includes(endpoint)
     if (req.method !== (search ? 'POST' : 'GET'))
       return send(405, { error: 'この操作は利用できません。' })
     if (

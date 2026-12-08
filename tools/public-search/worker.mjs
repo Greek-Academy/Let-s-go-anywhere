@@ -5,6 +5,7 @@ import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 import { PilotError } from '../spot-research/core.mjs'
 import { validateComparisonQuery } from '../spot-comparison/core.mjs'
+import { compareRoutes, validateRouteQuery } from '../spot-comparison/route-comparison.mjs'
 import { runComparison } from '../spot-comparison/providers.mjs'
 
 const SEARCH_LEASE = 130_000
@@ -124,12 +125,13 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           throw new PilotError('origin', 'この公開検証画面から利用してください。', 403)
         if (
           url.search ||
-          !['comparison-status', 'comparison-result', 'compare'].some(
+          !['comparison-status', 'comparison-result', 'compare', 'routes'].some(
             (p) => url.pathname === PREFIX + p,
           )
         )
           throw new PilotError('path', 'ページが見つかりません。', 404)
-        const method = url.pathname.endsWith('/compare') ? 'POST' : 'GET'
+        const routing = url.pathname === PREFIX + 'routes'
+        const method = routing || url.pathname.endsWith('/compare') ? 'POST' : 'GET'
         if (request.method === 'OPTIONS') {
           const asked = (request.headers.get('Access-Control-Request-Headers') ?? '')
             .toLowerCase()
@@ -190,7 +192,10 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
               ? filterSeasonalResult(JSON.parse(attempt.result), japanDate(new Date(time)))
               : null,
           )
-        if (env.SEARCH_ENABLED !== 'true' || !env.OPENAI_API_KEY || !env.ANTHROPIC_API_KEY)
+        if (
+          env.SEARCH_ENABLED !== 'true' ||
+          (routing ? !env.GOOGLE_ROUTES_API_KEY : !env.OPENAI_API_KEY || !env.ANTHROPIC_API_KEY)
+        )
           throw new PilotError(
             'disabled',
             '新しい検索は現在停止しています。前回の結果は開けます。',
@@ -198,7 +203,8 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           )
         if (!request.headers.get('Content-Type')?.startsWith('application/json'))
           throw new PilotError('type', '入力形式を確認してください。', 415)
-        const query = validateComparisonQuery(await limitedJson(request, 2048))
+        const input = await limitedJson(request, 2048)
+        const query = routing ? validateRouteQuery(input) : validateComparisonQuery(input)
         // Count usage and atomically acquire one in-flight request per account; no lifetime cap.
         // Keep the last restorable result and its original expiry while the new request runs.
         const reserved = await env.DB.prepare(
@@ -214,6 +220,28 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           .first()
         if (!reserved) {
           throw new PilotError('busy', '別の検索を実行中です。完了してから操作してください。', 409)
+        }
+        if (routing) {
+          try {
+            const routes = await compareRoutes(query, {
+              apiKey: env.GOOGLE_ROUTES_API_KEY,
+              fetcher,
+              now,
+            })
+            await env.DB.prepare(
+              "UPDATE attempts SET state = 'completed' WHERE owner = ? AND request_id = ?",
+            )
+              .bind(owner, reserved.request_id)
+              .run()
+            return json(routes)
+          } catch (error) {
+            await env.DB.prepare(
+              "UPDATE attempts SET state = 'failed' WHERE owner = ? AND request_id = ?",
+            )
+              .bind(owner, reserved.request_id)
+              .run()
+            throw error
+          }
         }
         let result
         try {

@@ -1,0 +1,67 @@
+.route-comparison {
+  margin: 24px 0;
+  min-width: 0;
+}
+.route-comparison h2 {
+  font-size: 19px;
+  margin-bottom: 10px;
+}
+.route-comparison > p,
+.route-comparison > div > p {
+  margin: 10px 0;
+}
+.route-endpoints,
+.route-description {
+  overflow-wrap: anywhere;
+}
+.route-endpoints {
+  font-weight: 600;
+}
+.route-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+}
+.route-card {
+  border: 1px solid var(--border, #dce6e3);
+  border-radius: 14px;
+  padding: 16px;
+  background: #fff;
+}
+.route-card h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.route-description {
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+.route-card dl {
+  margin: 12px 0 0;
+}
+.route-card dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 10px;
+  padding: 8px 0;
+  align-items: baseline;
+}
+.route-card dt {
+  font-size: 12px;
+}
+.route-card dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.route-current {
+  color: #126c60;
+  border-top: 1px solid #e5eeeb;
+}
+.route-delta {
+  margin: 8px 0 0;
+  color: #675428;
+}
