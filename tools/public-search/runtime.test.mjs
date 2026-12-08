@@ -21,12 +21,28 @@ test('built Worker runs with real local D1 and permits searches beyond five acro
         OPENAI_API_KEY: 'fake-key',
         ANTHROPIC_API_KEY: 'fake-key',
         SEARCH_ENABLED: 'true',
+        GOOGLE_ROUTES_API_KEY: 'fake-route-key',
       },
       outboundService: async (request) => {
         if (request.url.startsWith('https://identitytoolkit.googleapis.com/')) {
           const { idToken } = await request.json()
           const { sub } = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url'))
           return Response.json({ users: [{ localId: sub, emailVerified: true }] })
+        }
+        if (request.url === 'https://routes.googleapis.com/directions/v2:computeRoutes') {
+          const query = await request.json()
+          assert.equal(query.routingPreference, 'TRAFFIC_AWARE_OPTIMAL')
+          assert.equal(query.computeAlternativeRoutes, true)
+          return Response.json({
+            routes: [
+              {
+                description: '検証道路',
+                duration: '9000s',
+                staticDuration: '7200s',
+                distanceMeters: 100000,
+              },
+            ],
+          })
         }
         if (
           ![
@@ -69,13 +85,23 @@ test('built Worker runs with real local D1 and permits searches beyond five acro
         exp: Math.floor(Date.now() / 1000) + 3600,
       }
       return mf.dispatchFetch(`https://example.com/api/spot-search/${path}`, {
-        method: path === 'compare' ? 'POST' : 'GET',
+        method: ['compare', 'routes'].includes(path) ? 'POST' : 'GET',
         headers: {
           Origin: origin,
           'Content-Type': 'application/json',
           Authorization: `Bearer header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`,
           'X-Test-Code': code,
         },
+        ...(path === 'routes'
+          ? {
+              body: JSON.stringify({
+                origin: { stationId: '100216' },
+                destination: { name: '検証公園', area: '京都府' },
+                avoidHighways: false,
+                mode: 'live',
+              }),
+            }
+          : {}),
         ...(path === 'compare'
           ? {
               body: JSON.stringify({
@@ -158,6 +184,12 @@ test('built Worker runs with real local D1 and permits searches beyond five acro
     const status = await (await send(owner, 'comparison-status')).json()
     assert.equal(status.attemptCount, 6)
     assert.equal(status.maxAttempts, null)
+    assert.equal(paid, 26)
+    const routes = await send(owner, 'routes', 'capacitor://localhost')
+    assert.equal(routes.status, 200)
+    assert.equal((await routes.json()).routes[0].currentSeconds, 9000)
+    const stored = await db.prepare('SELECT result FROM attempts').all()
+    assert.doesNotMatch(JSON.stringify(stored), /currentSeconds|検証公園|検証道路/)
     assert.equal(paid, 26)
     assert.equal((await (await send(owner, 'comparison-result')).json()).spots.length, 18)
   } finally {
