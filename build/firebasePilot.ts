@@ -49,6 +49,6 @@ export function resolveFirebasePilot(
 
 export function firebaseConnectSources(config: FirebasePilotConfig): string {
   return config.mode === 'emulator'
-    ? `http://127.0.0.1:${config.authEmulatorPort ?? 9099} http://127.0.0.1:${config.firestoreEmulatorPort ?? 8086}`
+    ? `'self' http://127.0.0.1:${config.authEmulatorPort ?? 9099} http://127.0.0.1:${config.firestoreEmulatorPort ?? 8086}`
     : 'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com'
 }

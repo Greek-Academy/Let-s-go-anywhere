@@ -1,4 +1,13 @@
 import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
+import { usePromotedSpots } from '../state/PromotedSpotsState'
+import {
+  matchingPromotedSpots,
+  promotedHiddenId,
+  promotedSpotCandidate,
+} from '../domain/promotedSpots'
+import { hiddenSpotRecord, sameHiddenSpot } from '../domain/hiddenSpots'
+import { firebasePilot } from '../firebase/config'
+import { useJapanDate } from '../hooks/useJapanDate'
 import { LOCATION_REGION } from '../domain/discoveryLocation'
 import { driveQuery, driveTheme, homeDriveMode } from '../domain/driveSearch'
 import type { DriveMode } from '../domain/driveSearch'
@@ -35,7 +44,7 @@ import {
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { normalizeSavedUrl, savedUrlKey } from '../domain/savedUrls'
 import { resolveDiscoveryRegion } from '../domain/discoveryRegion'
-import { stationLabel, stationRegion } from '../domain/railStations'
+import { railStation, stationLabel, stationRegion } from '../domain/railStations'
 import { DiscoveryRegionSheet } from '../components/DiscoveryRegionSheet'
 
 import { useApp } from '../state/AppState'
@@ -168,8 +177,10 @@ export function SnsSheet({ onClose }: { onClose: () => void }) {
 export function Discover() {
   const { outings, source } = useContent()
   const now = useContentTime()
-  const { state, update } = useApp()
+  const { state, update, memoryOnly } = useApp()
   const web = useWebSearch()
+  const promoted = usePromotedSpots()
+  const today = useJapanDate()
   const gps = useDiscoveryLocation()
   const navigate = useNavigate()
   const resultsRef = useRef<HTMLDivElement>(null)
@@ -211,6 +222,35 @@ export function Discover() {
     : selected
       ? stationRegion(selected)
       : null
+  const promotedQuery = web.active ? web.submittedQuery : null
+  const promotedDrive = promotedQuery?.drive
+  const promotedStation = railStation(promotedQuery?.stationId)
+  const promotedCenter = promotedQuery?.location ?? promotedStation
+  const promotedSearch = Boolean(
+    firebasePilot &&
+    !memoryOnly &&
+    promotedCenter &&
+    promotedDrive?.mode === 'conditions' &&
+    promotedDrive.activities.length > 0,
+  )
+  const matchingPromoted = matchingPromotedSpots(
+    promoted.spots,
+    promotedCenter,
+    promotedDrive,
+    today,
+    state.hiddenEvents,
+  )
+  const promotedMatches = matchingPromoted.filter(
+    ({ spot }) =>
+      !state.hiddenWebSpots.some((hidden) =>
+        sameHiddenSpot(hidden, hiddenSpotRecord(promotedSpotCandidate(spot))),
+      ),
+  )
+  // Registered cards own matching listings; a hidden listing must not reappear as an AI card.
+  const excludedPromoted = [
+    ...promotedMatches.map(({ spot }) => spot),
+    ...promoted.spots.filter((spot) => state.hiddenEvents.includes(promotedHiddenId(spot.id))),
+  ]
   const patch = (value: Partial<typeof state.discover>) =>
     update((s) => ({ ...s, discover: { ...s.discover, ...value } }))
   const requestSearch = (nextMode: DriveMode) => {
@@ -277,7 +317,12 @@ export function Discover() {
     (o) => evaluateOuting(o, now).recommendable && !state.hiddenEvents.includes(o.id),
   )
   const searchResults = web.active ? (
-    <WebSearchResults />
+    <WebSearchResults
+      excludedPromoted={excludedPromoted}
+      promotedMatches={promotedSearch ? promotedMatches : []}
+      promotedSearch={promotedSearch}
+      promotedHidden={promotedSearch && promotedMatches.length < matchingPromoted.length}
+    />
   ) : (
     <section className="drive-empty" aria-label="おすすめの候補">
       <EmptyState
@@ -607,6 +652,7 @@ export function Discover() {
           hidden={web.discoverTab !== 'personal'}
         >
           <PersonalRecommendations
+            excludedPromoted={excludedPromoted}
             onSearch={() => {
               web.setDiscoverTab('search')
               document.getElementById(`${discoverTabsId}-search-tab`)?.focus()

@@ -22,7 +22,7 @@ function createClient() {
   }
   return { auth, db }
 }
-// Created only when opening a Firebase feature, including anonymous public-list browsing.
+// Shared by cloud screens and anonymous public-list / published-spot reads in Firebase builds.
 let client: ReturnType<typeof createClient> | undefined
 export function getFirebaseClient() {
   return (client ??= createClient())

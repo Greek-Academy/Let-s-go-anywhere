@@ -1,3 +1,4 @@
+import { HiddenSpots } from './screens/HiddenSpots'
 import { SharingProvider } from './sharing/SharingProvider'
 import { lazy, Suspense } from 'react'
 import { publicSearchOrigin } from './domain/publicSearchConfig'
@@ -16,6 +17,7 @@ import type { ContentCatalog } from './content/catalog'
 import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AppStateProvider, useApp } from './state/AppState'
 import { WebSearchProvider } from './state/WebSearchState'
+import { PromotedSpotsProvider } from './state/PromotedSpotsState'
 import { DiscoveryLocationProvider } from './state/DiscoveryLocationState'
 import { LocationSearchProvider } from './state/LocationSearchState'
 import { WebSpotDetail } from './screens/WebSpotDetail'
@@ -43,6 +45,8 @@ const SearchAccess = lazy(() => import('./screens/SearchAccess'))
 const PublicLists = lazy(() => import('./screens/PublicLists'))
 const CloudSharing = lazy(() => import('./screens/CloudSharing'))
 const FirebasePreparation = lazy(() => import('./screens/FirebasePreparation'))
+const PromotedSpotAdmin = lazy(() => import('./screens/PromotedSpotAdmin'))
+const PromotedSpotDetail = lazy(() => import('./screens/PromotedSpotDetail'))
 
 function Start() {
   const { state } = useApp()
@@ -73,6 +77,30 @@ function AppRoutes() {
         <Route path="/onboarding/:step" element={<Onboarding />} />
         <Route path="/guide" element={<DriveGuide />} />
         <Route path="/discover" element={<Discover />} />
+        <Route
+          path="/admin/spots"
+          element={
+            firebasePilot && !memoryOnly ? (
+              <Suspense fallback={<p role="status">読み込み中…</p>}>
+                <PromotedSpotAdmin />
+              </Suspense>
+            ) : (
+              <Navigate to="/discover" replace />
+            )
+          }
+        />
+        <Route
+          path="/promoted-spots/:id"
+          element={
+            firebasePilot && !memoryOnly ? (
+              <Suspense fallback={<p role="status">読み込み中…</p>}>
+                <PromotedSpotDetail />
+              </Suspense>
+            ) : (
+              <Navigate to="/discover" replace />
+            )
+          }
+        />
         <Route path="/search/journey" element={<SearchJourney />} />
         {/* The unmerged diagnosis pilot was withdrawn; old preview links return home. */}
         <Route path="/ramen/*" element={<Navigate to="/discover" replace />} />
@@ -181,6 +209,7 @@ function AppRoutes() {
         <Route path="/consult/*" element={<Navigate to="/discover" replace />} />
         <Route path="/consultations/*" element={<Navigate to="/discover" replace />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/profile/hidden-spots" element={<HiddenSpots />} />
         <Route path="/profile/edit" element={<ProfileEdit />} />
         <Route path="/profile/notes" element={<PersonalNotes />} />
         <Route path="/profile/learning" element={<Navigate to="/profile" replace />} />
@@ -209,7 +238,9 @@ export default function App({
             <LocationSearchProvider>
               <SharingProvider>
                 <HashRouter>
-                  <AppRoutes />
+                  <PromotedSpotsProvider>
+                    <AppRoutes />
+                  </PromotedSpotsProvider>
                 </HashRouter>
               </SharingProvider>
             </LocationSearchProvider>

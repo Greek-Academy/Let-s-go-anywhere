@@ -267,9 +267,20 @@ test('profile, reflection and data reset preserve honest user outcomes', async (
   await page.getByRole('button', { name: 'モックの保存データを削除' }).click()
   await page.getByRole('button', { name: '削除して最初から始める' }).click()
   await expect(page).toHaveURL(/#\/welcome$/)
-  const clean = await readState(page)
-  expect(clean.reflections).toHaveLength(0)
-  expect(clean.onboarded).toBe(false)
+  // Reset removes the old record before the queued initial-state write completes.
+  // Navigation alone does not mean the replacement has reached storage yet.
+  await expect
+    .poll(() => readState(page))
+    .toMatchObject({
+      reflections: [],
+      onboarded: false,
+      hiddenWebSpots: [],
+      savedWebSpots: [],
+      visitedPlaces: [],
+    })
+  await page.reload()
+  await expect(page).toHaveURL(/#\/welcome$/)
+  expect(await readState(page)).toMatchObject({ reflections: [], onboarded: false })
 })
 
 test('phone contains scroll; all routes render without errors, overflow or broken images', async ({
