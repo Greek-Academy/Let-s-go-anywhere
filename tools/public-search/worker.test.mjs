@@ -34,6 +34,9 @@ function fixture(options = {}) {
   const database = new DatabaseSync(':memory:')
   database.exec(sql)
   database.exec(repeatMigration)
+  database.exec(
+    readFileSync(new URL('./migrations/0003_saved_locations.sql', import.meta.url), 'utf8'),
+  )
   const db = {
     prepare(sql) {
       let values = []
@@ -62,6 +65,21 @@ function fixture(options = {}) {
       return Response.json({
         users: [{ localId: claims.sub, emailVerified: true, ...options.account }],
       })
+    }
+    if (url.startsWith('https://geocoder.example/')) {
+      await options.locationWait?.()
+      return Response.json([
+        {
+          osm_type: 'node',
+          osm_id: 123,
+          name: '検証施設',
+          display_name: '検証施設, 東京都, 日本',
+          lat: '35.7',
+          lon: '139.7',
+          category: 'amenity',
+          address: { country_code: 'jp' },
+        },
+      ])
     }
     await options.wait?.()
     const provider = url.includes('openai') ? 'openai' : 'anthropic'
@@ -92,7 +110,7 @@ function fixture(options = {}) {
   const send = (uid, path = 'compare', changes = {}) =>
     app.fetch(
       new Request(`https://worker.example/api/spot-search/${path}`, {
-        method: path === 'compare' ? 'POST' : 'GET',
+        method: ['compare', 'saved-location'].includes(path) ? 'POST' : 'GET',
         headers: {
           Origin: origin,
           Authorization: `Bearer ${token(uid, changes.claims, time)}`,
@@ -100,7 +118,9 @@ function fixture(options = {}) {
           'X-Test-Code': code,
           ...changes.headers,
         },
-        ...(path === 'compare' ? { body: JSON.stringify(changes.query ?? query) } : {}),
+        ...(['compare', 'saved-location'].includes(path)
+          ? { body: JSON.stringify(changes.query ?? query) }
+          : {}),
         ...changes.request,
       }),
       env,
@@ -512,4 +532,35 @@ test('retired event searches cost nothing; place searches still exceed the old l
   const restored = await (await f.send('gps-places', 'comparison-result')).json()
   assert.equal(restored.query.location, undefined)
   assert.equal(restored.query.locationSearch, true)
+})
+
+test('saved-location endpoint is authenticated and opt-in; shared D1 cache and lease avoid duplicate provider requests across accounts', async () => {
+  let unblock
+  const f = fixture({
+    locationWait: () =>
+      new Promise((resolve) => {
+        unblock = resolve
+      }),
+  })
+  const query = { name: '検証施設', area: '東京都' }
+  assert.equal((await f.send('owner', 'saved-location', { query })).status, 503)
+  f.env.SAVED_LOCATION_ENDPOINT = 'https://geocoder.example/search'
+  assert.equal(
+    (await f.send('owner', 'saved-location', { query, headers: { 'X-Test-Code': 'bad' } })).status,
+    403,
+  )
+  const first = f.send('owner', 'saved-location', { query })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal((await f.send('friend', 'saved-location', { query })).status, 429)
+  unblock()
+  const result = await (await first).json()
+  assert.equal(result.candidates[0].sourceId, 'node/123')
+  assert.deepEqual(await (await f.send('friend', 'saved-location', { query })).json(), result)
+  assert.equal(f.calls.filter((c) => c.url.startsWith('https://geocoder.example')).length, 1)
+  assert.equal(
+    (await f.send('owner', 'saved-location', { query: { ...query, refresh: true } })).status,
+    429,
+  )
+  assert.equal(f.database.prepare('SELECT count(*) AS count FROM attempts').get().count, 0)
+  f.database.close()
 })

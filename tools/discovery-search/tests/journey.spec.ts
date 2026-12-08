@@ -263,10 +263,7 @@ test('an explicit return to hobby setup searches the new hobbies instead of repl
   })
   await enter(page)
   await expect(page).toHaveURL(/#\/discover$/)
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'マイページ', exact: true })
-    .click()
+  await page.getByRole('button', { name: 'マイページを開く', exact: true }).click()
   // Client navigation preserves the provider's previous result, unlike a document reload.
   await page.evaluate(() => {
     location.hash = '/onboarding/1'

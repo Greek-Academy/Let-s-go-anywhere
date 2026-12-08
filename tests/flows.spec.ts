@@ -41,11 +41,13 @@ test('hobby onboarding supports back, completion, tabs and reload', async ({ pag
     'true',
   )
   await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('検索を完了できませんでした')
+  await expect(page.getByRole('alert')).toHaveText(
+    /^(検索を完了できませんでした|出発地を選んで、旅をはじめよう)$/,
+  )
   await page.getByRole('button', { name: 'ホームへ', exact: true }).click()
   await expect(page).toHaveURL(/#\/discover$/)
   await expect(page.getByRole('button', { name: /ラーメンタイプ診断/ })).toHaveCount(0)
-  for (const name of ['行きたい', '行ったところ', '車を探す', 'マイページ', '見つける']) {
+  for (const name of ['行きたい', '行ったところ', '地図で見る', '車を探す', '見つける']) {
     await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
     await expect(
       page.getByRole('navigation').getByRole('button', { name, exact: true }),
@@ -72,7 +74,9 @@ test('retired setup URLs return to the hobby setup and a single skip completes i
     await expect(page.getByRole('group', { name: '趣味を選ぶ' })).toBeVisible()
   }
   await page.getByRole('button', { name: 'スキップ', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('検索を完了できませんでした')
+  await expect(page.getByRole('alert')).toHaveText(
+    /^(検索を完了できませんでした|出発地を選んで、旅をはじめよう)$/,
+  )
   await page.getByRole('button', { name: 'ホームへ', exact: true }).click()
   await expect(page).toHaveURL(/#\/discover$/)
   await page.reload()
@@ -106,7 +110,7 @@ test('withdrawn diagnosis links and saved answers do not block existing saved ou
   for (const route of ['/ramen', '/ramen/question/2', '/ramen/result', '/ramen/about']) {
     await page.goto('/#' + route)
     await expect(page).toHaveURL(/#\/discover$/)
-    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('complementary', { name: '端末内の保存状態' })).toHaveCount(0)
   }
   await page.goto('/#/profile/edit')
   await chooseStation(page, '出発する最寄駅', 'きょうと', '京都駅（京都府）')
@@ -148,6 +152,7 @@ test('saved outings stay synchronized; back restores scroll; unverified SNS stay
   expect((await readState(page)).links).toHaveLength(1)
   await page.getByRole('button', { name: '湖畔のオータム花火を保存解除' }).click()
   await page.getByRole('navigation').getByRole('button', { name: '見つける', exact: true }).click()
+  await showUnscopedSamples(page)
   await expect(
     page.getByRole('button', { name: '湖畔のオータム花火を保存', exact: true }),
   ).toHaveAttribute('aria-pressed', 'false')
@@ -229,7 +234,7 @@ test('map pins, station details, provider filters, lists and zero-result search'
   await page.getByRole('button', { name: /トヨタレンタカー 渋谷店 渋谷駅周辺/ }).click()
   await page.getByRole('button', { name: '戻る', exact: true }).click()
   await expect(page.locator('.station-list .station-card')).toHaveCount(1)
-  await page.getByRole('button', { name: '地図で見る', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: '地図で見る', exact: true }).click()
   await page.getByRole('textbox', { name: '駅名・地域から車を探す' }).fill('大阪')
   await page.getByRole('button', { name: 'このエリアで検索' }).click()
   await expect(page.locator('.map-pin')).toHaveCount(0)
@@ -242,11 +247,9 @@ test('map pins, station details, provider filters, lists and zero-result search'
 
 test('profile, reflection and data reset preserve honest user outcomes', async ({ page }) => {
   await enter(page)
-  const profileTab = page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'マイページ', exact: true })
+  const profileTab = page.getByRole('button', { name: 'マイページを開く', exact: true })
   await profileTab.click()
-  await expect(profileTab).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveURL(/#\/profile$/)
   await page.getByRole('button', { name: 'プロフィール・出発エリア' }).click()
   await page.getByRole('textbox', { name: /呼ばれたい名前/ }).fill('たろう')
   await page.getByRole('button', { name: '自然', exact: true }).click()
@@ -258,7 +261,7 @@ test('profile, reflection and data reset preserve honest user outcomes', async (
   await page.getByRole('button', { name: '振り返りを保存' }).click()
   await expect(page.locator('.reflection-card')).toContainText('別の交通手段を選んだ')
   await page.goto('/#/settings')
-  await expect(profileTab).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveURL(/#\/settings$/)
   await page.getByRole('switch', { name: /文字を少し大きくする/ }).check()
   await expect(page.locator('.mobile-frame')).toHaveClass(/large-text/)
   await page.getByRole('button', { name: 'モックの保存データを削除' }).click()

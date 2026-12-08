@@ -1,0 +1,250 @@
+.saved-map-heading h1 {
+  font-size: 27px;
+  margin: 0;
+}
+.saved-map-heading .eyebrow {
+  margin-bottom: 7px;
+}
+.saved-map-heading .body-copy {
+  margin: 7px 0 12px;
+}
+.saved-map-heading .segmented {
+  margin: 12px 0;
+}
+.saved-map-ratings {
+  border: 0;
+  padding: 0;
+  margin: 12px 0;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.saved-map-ratings legend {
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.saved-map-ratings legend span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  margin-left: 8px;
+}
+.saved-map-ratings .chip {
+  min-height: 40px;
+  padding: 6px 11px;
+}
+.saved-map-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.saved-map-summary p {
+  margin: 5px 0;
+}
+.saved-map-summary button {
+  min-height: 44px;
+}
+.saved-map-legend {
+  display: flex;
+  gap: 16px;
+  padding: 6px 22px 12px;
+  font-size: 11px;
+}
+.saved-map-legend span:first-child {
+  color: #aa3b64;
+}
+.saved-map-legend span:nth-child(2) {
+  color: #146b60;
+}
+.saved-map-surface.real-map-surface {
+  position: relative;
+  height: 330px;
+  min-height: 260px;
+  isolation: isolate;
+}
+.saved-map-surface .real-map-canvas {
+  height: 100%;
+}
+.saved-map-pin,
+.saved-map-cluster {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid white;
+  color: white;
+  font-size: 22px;
+  box-shadow: 0 2px 8px #243e3c55;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.saved-map-pin.wanted {
+  background: #aa3b64;
+}
+.saved-map-pin.visited {
+  background: #146b60;
+}
+.saved-map-pin.both {
+  background: linear-gradient(90deg, #aa3b64 50%, #146b60 50%);
+  font-size: 17px;
+  letter-spacing: 1px;
+}
+.saved-map-pin.selected,
+.saved-map-pin:focus-visible,
+.saved-map-cluster:focus-visible {
+  outline: 3px solid #e1ad32;
+  outline-offset: 2px;
+}
+.saved-map-cluster {
+  background: #304f66;
+  font-size: 16px;
+  font-weight: 700;
+}
+.saved-map-load {
+  position: absolute;
+  z-index: 500;
+  bottom: 5px;
+  left: 8px;
+  right: 8px;
+  background: #fffffff0;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11px;
+  pointer-events: none;
+}
+.saved-map-load button {
+  pointer-events: auto;
+}
+.saved-map-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.saved-map-toolbar button {
+  min-height: 44px;
+  font-size: 11px;
+}
+.saved-map-attribution {
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.8;
+  padding: 8px 20px;
+  color: #596d68;
+}
+.saved-map-card {
+  margin: 8px 20px 16px;
+  padding: 16px;
+  border: 1px solid #cee1d9;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 5px 18px #1e4d3d0a;
+}
+.saved-map-card-title {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.saved-map-card h2 {
+  font-size: 18px;
+  padding-top: 8px;
+}
+.saved-map-card p,
+.saved-map-list-item p {
+  font-size: 13px;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.saved-map-card .small {
+  font-size: 11px;
+}
+.saved-map-state {
+  color: #146b60;
+  font-weight: 600;
+}
+.saved-map-card .button {
+  margin: 14px 0 5px;
+}
+.saved-map-card > .text-button {
+  min-height: 44px;
+}
+.saved-map-list-item {
+  padding: 10px 0 16px;
+  border-bottom: 1px solid #e3eae6;
+}
+.saved-map-list-item h3 {
+  font-size: 16px;
+}
+.location-picker form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.location-picker input:not([type='checkbox']) {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #baccc5;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.location-candidates {
+  margin: 12px 0;
+  display: grid;
+  gap: 8px;
+}
+.location-candidate {
+  display: grid;
+  text-align: left;
+  gap: 6px;
+  border: 1px solid #d2ddd8;
+  border-radius: 12px;
+  padding: 12px;
+  background: white;
+}
+.location-candidate[aria-pressed='true'] {
+  border: 2px solid #146b60;
+  background: #eff8f3;
+}
+.location-candidate span {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.location-confirmation .saved-map-surface {
+  height: 240px;
+  min-height: 240px;
+}
+.location-confirm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  padding: 12px 0;
+  line-height: 1.8;
+}
+.location-confirm-check input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+}
+.location-confirmation .button {
+  margin: 12px 0;
+}
+/* The shared segmented control has two equal columns; this screen has three. */
+.saved-map-heading .segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.saved-map-heading .segmented .chip {
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 3px;
+  white-space: normal;
+}

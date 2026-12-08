@@ -91,6 +91,8 @@ async function main() {
     ...credentials,
     demo: false,
     searchProvider: 'brave',
+    locationEndpoint: local.DRIVEPLUS_GEOCODER_URL ?? process.env.DRIVEPLUS_GEOCODER_URL,
+    locationCacheDirectory: resolve(original, '.local-research/saved-locations'),
     directory: resolve(project, '.local-research/live'),
   })
   let app

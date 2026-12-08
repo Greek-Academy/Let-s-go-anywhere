@@ -1,3 +1,4 @@
+import { SavedMap } from './screens/SavedMap'
 import { HiddenSpots } from './screens/HiddenSpots'
 import { SharingProvider } from './sharing/SharingProvider'
 import { lazy, Suspense } from 'react'
@@ -136,6 +137,7 @@ function AppRoutes() {
         <Route path="/events/:id/arrival" element={<Arrival />} />
         <Route path="/saved" element={<Saved />} />
         <Route path="/visited" element={<Visited />} />
+        <Route path="/map" element={<SavedMap />} />
         <Route
           path="/saved/cloud/preparation"
           element={

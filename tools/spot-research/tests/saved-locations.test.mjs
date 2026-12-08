@@ -1,0 +1,115 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createLocationSearch, fetchLocationCandidates } from '../../saved-locations/service.mjs'
+const item = {
+  osm_type: 'node',
+  osm_id: 123,
+  name: '確認寺',
+  display_name: '確認寺, 京都市, 日本',
+  lat: '35.01',
+  lon: '135.78',
+  category: 'amenity',
+  address: { country_code: 'jp' },
+}
+const query = { name: '確認寺', area: '京都市' }
+test('only named Japanese facilities become candidates; city centroids and malformed coordinates never become pins', async () => {
+  let calls = 0
+  const result = await fetchLocationCandidates(query, {
+    fetcher: async (url, init) => {
+      calls++
+      const u = new URL(url)
+      assert.equal(u.searchParams.get('q'), '確認寺, 京都市')
+      assert.equal(u.searchParams.get('countrycodes'), 'jp')
+      assert.match(init.headers['User-Agent'], /DrivePlus/)
+      return Response.json([
+        item,
+        { ...item, category: 'place' },
+        { ...item, category: 'boundary' },
+        { ...item, lat: 'NaN' },
+        { ...item, lon: '0' },
+        { ...item, address: { country_code: 'us' } },
+        { ...item, osm_id: '1/../../x' },
+        { ...item, osm_id: 124, name: '' },
+      ])
+    },
+  })
+  assert.equal(calls, 1)
+  assert.equal(result.candidates.length, 1)
+  assert.equal(result.candidates[0].sourceId, 'node/123')
+  assert.equal(result.candidates[0].confirmedAt, undefined)
+})
+test('explicit searches use persistent cache, serialize misses, honor cooldown and refresh only on request', async () => {
+  let clock = 0,
+    calls = 0,
+    release
+  const entries = new Map()
+  const cache = { get: (k) => entries.get(k), set: (k, v) => entries.set(k, v) }
+  const fetcher = async () => {
+    calls++
+    if (calls === 1)
+      await new Promise((resolve) => {
+        release = resolve
+      })
+    return Response.json([item])
+  }
+  const search = createLocationSearch({ cache, fetcher, now: () => clock })
+  const pending = search(query)
+  await new Promise((resolve) => setImmediate(resolve))
+  await assert.rejects(search(query), (e) => e.status === 429)
+  release()
+  const result = await pending
+  assert.deepEqual(await search(query), result)
+  const restarted = createLocationSearch({ cache, fetcher, now: () => clock })
+  assert.deepEqual(await restarted(query), result)
+  assert.equal(calls, 1)
+  await assert.rejects(search({ ...query, refresh: true }), (e) => e.status === 429)
+  clock = 2000
+  await search({ ...query, refresh: true })
+  assert.equal(calls, 2)
+})
+test('errors are sanitized, never cached or automatically retried; invalid input and demo never call providers', async () => {
+  let calls = 0
+  const fetcher = async () => {
+    calls++
+    throw new Error('private-key')
+  }
+  const search = createLocationSearch({ fetcher })
+  await assert.rejects(search(query), (e) => e.status === 502 && !e.message.includes('private-key'))
+  assert.equal(calls, 1)
+  for (const bad of [{ name: '' }, { ...query, name: 'x'.repeat(121) }, { ...query, lat: 35 }])
+    await assert.rejects(search(bad), (e) => e.status === 400)
+  assert.deepEqual(await createLocationSearch({ fetcher, demo: true })(query), { candidates: [] })
+  assert.equal(calls, 1)
+})
+
+test('separate local worktrees share an atomic provider lease and persisted results', async () => {
+  const { locationDiskCache } = await import('../../saved-locations/cache.mjs')
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const directory = mkdtempSync(join(tmpdir(), 'driveplus-location-cache-'))
+  let time = Date.now(),
+    calls = 0,
+    release
+  const fetcher = async () => {
+    calls++
+    await new Promise((resolve) => {
+      release = resolve
+    })
+    return Response.json([item])
+  }
+  const a = createLocationSearch({ cache: locationDiskCache(directory), fetcher, now: () => time })
+  const b = createLocationSearch({ cache: locationDiskCache(directory), fetcher, now: () => time })
+  try {
+    const pending = a(query)
+    await new Promise((resolve) => setImmediate(resolve))
+    await assert.rejects(b({ ...query, area: '大阪市' }), (e) => e.status === 429)
+    release()
+    const result = await pending
+    assert.deepEqual(await b(query), result)
+    assert.equal(calls, 1)
+    await assert.rejects(b({ ...query, refresh: true }), (e) => e.status === 429)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

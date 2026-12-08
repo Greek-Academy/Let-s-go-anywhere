@@ -45,11 +45,13 @@ export function WebSpotDetail() {
   const navigate = useNavigate()
   const location = useLocation()
   const back = useBack(
-    location.state?.tab === 'visited'
-      ? '/visited'
-      : location.state?.tab === 'saved'
-        ? '/saved'
-        : '/discover',
+    location.state?.tab === 'map'
+      ? '/map'
+      : location.state?.tab === 'visited'
+        ? '/visited'
+        : location.state?.tab === 'saved'
+          ? '/saved'
+          : '/discover',
   )
   const visited = state.visitedPlaces.find((place) => place.kind === 'web' && place.id === id)
   const visitedSpot = visited?.kind === 'web' ? visited.spot : undefined
@@ -77,7 +79,7 @@ export function WebSpotDetail() {
     ? preferCurrentSeasons(merged.seasonalVariants, japanDate(new Date()))
     : undefined
   const current =
-    merged && found && sourceResult && !['saved', 'visited'].includes(location.state?.tab)
+    merged && found && sourceResult && !['saved', 'visited', 'map'].includes(location.state?.tab)
       ? filterSeasonalResult({ ...sourceResult, spots: [merged] }).spots[0]
       : merged && preferred
         ? selectSeasonalVariants(merged, (variant) => preferred.includes(variant))

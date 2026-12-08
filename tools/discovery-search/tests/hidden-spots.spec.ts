@@ -105,10 +105,7 @@ async function setup(page: Page, options: { gps?: boolean; invalid?: boolean } =
 const hide = (page: Page, name: string) =>
   page.getByRole('button', { name: `${name}を今後表示しない`, exact: true }).click()
 async function manage(page: Page) {
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'マイページ', exact: true })
-    .click()
+  await page.getByRole('button', { name: 'マイページを開く', exact: true }).click()
   await page.getByRole('button', { name: /非表示にしたスポット/ }).click()
 }
 async function capture(page: Page, info: TestInfo, name: string) {

@@ -131,7 +131,7 @@ test('area, type and provider filters apply equally to map and list; unknown are
   await page.locator('.real-station-main').click()
   await page.getByRole('button', { name: '戻る', exact: true }).click()
   await expect(page.locator('.real-station-main')).toBeFocused()
-  await page.getByRole('button', { name: '地図で見る', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: '地図で見る', exact: true }).click()
   await page.getByLabel('駅名・地域から車を探す', { exact: true }).fill('未登録の地名テスト')
   await page.getByRole('button', { name: '地域を検索', exact: true }).click()
   await expectMapStationCount(page, 0)
@@ -165,7 +165,7 @@ test('zoom and explicit viewport search persist without fetching new stations or
   const count = filterRealStations(before).length
   expect(count).toBeLessThan(10)
   await page.getByRole('button', { name: '一覧で見る', exact: true }).click()
-  await page.getByRole('button', { name: '地図で見る', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: '地図で見る', exact: true }).click()
   await expectMapStationCount(page, count)
   expect((await state(page)).realMap.zoom).toBe(before.zoom)
   expect(Math.abs((await state(page)).realMap.center.lat - before.center.lat)).toBeLessThan(0.001)
