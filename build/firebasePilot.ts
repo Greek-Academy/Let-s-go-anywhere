@@ -4,6 +4,8 @@ export interface FirebasePilotConfig {
   projectId: string
   authDomain: string
   appId: string
+  authEmulatorPort?: number
+  firestoreEmulatorPort?: number
 }
 
 /** Explicit opt-in build modes. Never expose unrelated environment variables. */
@@ -12,8 +14,18 @@ export function resolveFirebasePilot(
   env: Record<string, string | undefined>,
 ): FirebasePilotConfig | null {
   if (mode === 'emulator') {
+    const authEmulatorPort = Number(env.DRIVEPLUS_EMULATOR_AUTH_PORT ?? 9099)
+    const firestoreEmulatorPort = Number(env.DRIVEPLUS_EMULATOR_FIRESTORE_PORT ?? 8086)
+    if (
+      ![authEmulatorPort, firestoreEmulatorPort].every(
+        (p) => Number.isInteger(p) && p > 0 && p <= 65535,
+      )
+    )
+      throw new Error('Invalid local emulator port.')
     return {
       mode,
+      authEmulatorPort,
+      firestoreEmulatorPort,
       apiKey: 'demo-driveplus-public-key',
       projectId: 'demo-driveplus',
       authDomain: 'demo-driveplus.firebaseapp.com',
@@ -37,6 +49,6 @@ export function resolveFirebasePilot(
 
 export function firebaseConnectSources(config: FirebasePilotConfig): string {
   return config.mode === 'emulator'
-    ? 'http://127.0.0.1:9099 http://127.0.0.1:8086'
+    ? `http://127.0.0.1:${config.authEmulatorPort ?? 9099} http://127.0.0.1:${config.firestoreEmulatorPort ?? 8086}`
     : 'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com'
 }

@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const port = Number(process.env.PLAYWRIGHT_FIREBASE_PORT ?? 5186)
 export default defineConfig({
   testDir: './firebase/browser',
   outputDir: 'firebase-test-results',
@@ -9,7 +10,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'firebase-playwright-report' }]],
   use: {
-    baseURL: 'http://127.0.0.1:5186',
+    baseURL: `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -22,9 +23,8 @@ export default defineConfig({
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } },
   ],
   webServer: {
-    command:
-      'vite build --mode emulator && vite preview --mode emulator --host 127.0.0.1 --port 5186 --strictPort',
-    url: 'http://127.0.0.1:5186',
+    command: `vite build --mode emulator && vite preview --mode emulator --host 127.0.0.1 --port ${port} --strictPort`,
+    url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
   },
 })

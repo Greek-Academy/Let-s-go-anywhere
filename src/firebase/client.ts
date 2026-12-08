@@ -15,12 +15,14 @@ function createClient() {
     experimentalForceLongPolling: true,
   })
   if (firebasePilot.mode === 'emulator') {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-    connectFirestoreEmulator(db, '127.0.0.1', 8086)
+    connectAuthEmulator(auth, `http://127.0.0.1:${firebasePilot.authEmulatorPort ?? 9099}`, {
+      disableWarnings: true,
+    })
+    connectFirestoreEmulator(db, '127.0.0.1', firebasePilot.firestoreEmulatorPort ?? 8086)
   }
   return { auth, db }
 }
-// Called only after explicitly opening the cloud preparation screen, never during app startup.
+// Created only when opening a Firebase feature, including anonymous public-list browsing.
 let client: ReturnType<typeof createClient> | undefined
 export function getFirebaseClient() {
   return (client ??= createClient())

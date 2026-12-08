@@ -1,0 +1,52 @@
+.public-search-tabs [role='tab'] {
+  flex: 1;
+  padding: 12px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+}
+.public-search-tabs [aria-selected='true'] {
+  background: var(--teal);
+  color: white;
+}
+.public-list-card {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.public-list-open {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+.public-list-open h2 {
+  margin: 0 0 8px;
+}
+.public-list-open p {
+  margin: 6px 0;
+}
+.public-list-actions {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.public-list-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.public-list-card > .public-list-description {
+  margin: 0 16px 16px;
+}
+.public-list-card .text-button {
+  margin: 8px 10px 0 0;
+}
