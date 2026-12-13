@@ -64,7 +64,7 @@
     "@capacitor/ios": "8.5.2",
     "@capacitor/keyboard": "8.0.5",
     "@capacitor/preferences": "8.0.1",
-    "@capacitor/share": "8.0.2",
+    "@capacitor/share": "9.0.2",
     "@mapbox/vector-tile": "3.0.0",
     "firebase": "12.19.0",
     "leaflet": "1.9.4",
