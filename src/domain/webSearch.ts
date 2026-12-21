@@ -21,8 +21,11 @@ import { decodeActivityMatches, searchActivities } from './activityMatches'
 import { providerCandidateLimits } from './searchLimits'
 import { decodeManualCategories } from './placeCategories'
 import type { ManualCategories } from './placeCategories'
+import { decodePlaceReservation, withoutReservationClaims } from './placeReservation'
+import type { PlaceReservation } from './placeReservation'
 
 export interface WebSpot {
+  reservation?: PlaceReservation
   season?: SeasonInfo
   seasonalVariants?: SeasonalVariant[]
   /** Supported AI hobby classifications and the single display slot assigned after filtering. */
@@ -111,6 +114,7 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
   return value.map((entry) => {
     const s = record(entry)
     const fields = [
+      'reservation',
       'event',
       'season',
       'seasonalVariants',
@@ -150,17 +154,19 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
     if (sources.has(identity)) throw new Error('同じ出典が重複しています。')
     ids.add(id)
     sources.add(identity)
+    const reservation = decodePlaceReservation(s.reservation)
     return {
       id,
       name: shortText(s.name),
       area: shortText(s.area),
-      summary: shortText(s.summary),
-      matchReason: shortText(s.matchReason),
+      summary: withoutReservationClaims(shortText(s.summary)),
+      matchReason: withoutReservationClaims(shortText(s.matchReason)),
       sourceUrl,
       retrievedAt: stamp(s.retrievedAt),
       verification: 'unconfirmed',
       mode,
       ...metadata,
+      ...(reservation ? { reservation } : {}),
       ...(s.manualCategories === undefined
         ? {}
         : { manualCategories: decodeManualCategories(s.manualCategories) }),
@@ -292,18 +298,20 @@ export async function parseWebSearchResult(
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity))
     const hash = [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
     const googleRating = mode === 'live' ? decodePlaceRating(s.googleRating) : undefined
+    const reservation = decodePlaceReservation(s.reservation)
     spots.push({
       id: `web_${mode}_${hash}`,
       name: shortText(s.name),
       area: shortText(s.area),
-      summary: shortText(s.summary),
-      matchReason: shortText(s.matchReason),
+      summary: withoutReservationClaims(shortText(s.summary)),
+      matchReason: withoutReservationClaims(shortText(s.matchReason)),
       sourceUrl,
       retrievedAt,
       verification: 'unconfirmed',
       mode,
       ...metadata,
       ...(googleRating ? { googleRating } : {}),
+      ...(reservation ? { reservation } : {}),
       ...(drive
         ? {
             travel:
@@ -443,7 +451,10 @@ function comparisonMetadata(
       ? {}
       : { matchedActivities: decodeActivityMatches(s.matchedActivities) }),
     ...(s.event === undefined ? {} : { event: decodeEventSchedule(s.event) }),
-    recommendations,
+    recommendations: recommendations.map((recommendation) => ({
+      ...recommendation,
+      reason: withoutReservationClaims(recommendation.reason),
+    })),
     tags,
     ...(likedFor === undefined ? {} : { likedFor }),
   }
@@ -477,8 +488,8 @@ function decodeSeasonalVariants(value: unknown): SeasonalVariant[] {
     const metadata = comparisonMetadata({ ...v, hobby: matchedHobbies?.[0] })
     if (!metadata?.recommendations) throw new Error('季節の推薦根拠に提案元がありません。')
     return {
-      summary: shortText(v.summary),
-      matchReason: shortText(v.matchReason),
+      summary: withoutReservationClaims(shortText(v.summary)),
+      matchReason: withoutReservationClaims(shortText(v.matchReason)),
       sourceUrl: outboundHttpsUrl(shortText(v.sourceUrl, 2048)).href,
       recommendations: metadata.recommendations,
       tags: metadata.tags,

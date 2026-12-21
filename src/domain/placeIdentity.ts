@@ -4,8 +4,12 @@ import type { SeasonalVariant } from './seasonalVariants.ts'
 import reviews from '../data/placeIdentityReviews.json' with { type: 'json' }
 import { latestManualCategories } from './placeCategories.ts'
 import type { ManualCategories } from './placeCategories.ts'
+import { mergePlaceReservation } from './placeReservation.ts'
+import type { PlaceReservation } from './placeReservation.ts'
 
 interface Candidate extends Partial<SeasonalVariant> {
+  reservation?: PlaceReservation
+  retrievedAt?: string
   seasonalVariants?: SeasonalVariant[]
   matchedHobbies?: string[]
   hobby?: string
@@ -73,8 +77,13 @@ export function mergePlace<T extends Candidate>(first: T, second: T): T {
   const tags = [
     ...new Set([...(explicit ? selected : []), ...(first.tags ?? []), ...(second.tags ?? [])]),
   ].slice(0, 3)
-  return {
+  const merged = {
     ...first,
+    ...(second.retrievedAt &&
+    (!first.retrievedAt || Date.parse(second.retrievedAt) > Date.parse(first.retrievedAt))
+      ? { retrievedAt: second.retrievedAt }
+      : {}),
+    reservation: mergePlaceReservation(first, second),
     ...(manualCategories ? { manualCategories } : {}),
     ...(first.event && second.event
       ? {
@@ -106,6 +115,8 @@ export function mergePlace<T extends Candidate>(first: T, second: T): T {
       : {}),
     ...mergeSeasonalVariants(first, second),
   }
+  if (!merged.reservation) delete merged.reservation
+  return merged
 }
 /** A view only: original snapshots, IDs and individual selections stay in storage. */
 export function groupPlaces<T extends Candidate>(candidates: T[]): T[] {

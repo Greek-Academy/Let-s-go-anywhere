@@ -291,9 +291,13 @@ test('journey opens ordinary results while recommendations load; resetting disca
   await expect(page).toHaveURL(/#\/welcome$/)
   release()
   await expect(page.locator('.web-spot-card')).toHaveCount(0)
-  expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!).visitedPlaces),
-  ).toEqual([])
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem('driveplus.mock.v1') ?? 'null')?.visitedPlaces,
+      ),
+    )
+    .toEqual([])
   expect(posts).toBe(2)
 })
 

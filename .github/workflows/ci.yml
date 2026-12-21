@@ -37,9 +37,11 @@ jobs:
           java-version: '21'
       - run: npm ci
       - run: npm run test:firebase:rules
-      - run: npx playwright install --with-deps chromium webkit
-      - name: Install Japanese fonts
-        run: sudo apt-get install --no-install-recommends -y fonts-noto-cjk
+      - name: Test CI package acquisition guards
+        run: node --test scripts/ci-apt.test.mjs
+      - name: Install browser dependencies and Japanese fonts with mirror failover
+        run: node scripts/install-ci-browser-deps.mjs
+      - run: npx playwright install chromium webkit
       - run: npm run test:firebase:ui
       - run: npm run test:dogfood
       - name: Upload public test browser report
@@ -109,11 +111,14 @@ jobs:
       - name: Test search pilot with fake provider only
         run: npm run test:research
 
-      - name: Install Chromium, WebKit and browser dependencies
-        run: npx playwright install --with-deps chromium webkit
+      - name: Test CI package acquisition guards
+        run: node --test scripts/ci-apt.test.mjs
 
-      - name: Install Japanese fonts for screenshots
-        run: sudo apt-get install --no-install-recommends -y fonts-noto-cjk
+      - name: Install browser dependencies and Japanese fonts with mirror failover
+        run: node scripts/install-ci-browser-deps.mjs
+
+      - name: Install Chromium and WebKit
+        run: npx playwright install chromium webkit
 
       - name: Run Chromium and WebKit flows on the built preview
         run: npm run test:preview

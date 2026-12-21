@@ -23,6 +23,7 @@ import { Ledger } from './ledger.mjs'
 import { createComparison } from '../spot-comparison/service.mjs'
 import { localComparisonLimit } from '../spot-comparison/core.mjs'
 import { sampleResponse } from './sample.mjs'
+import { compareRoutes } from '../spot-comparison/route-comparison.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const assets = new Map([
@@ -70,6 +71,7 @@ export function createPilot({
     cache: locationDiskCache(locationCacheDirectory ?? resolve(directory, 'saved-locations')),
   })
   let busy = false
+  let routesBusy = false
   const server = createServer(async (req, res) => {
     const origin = `http://127.0.0.1:${server.address().port}`
     const send = (status, value) => {
@@ -117,7 +119,7 @@ export function createPilot({
       }
       if (
         req.method !== 'POST' ||
-        !['/api/search', '/api/compare', '/api/saved-location'].includes(path)
+        !['/api/search', '/api/compare', '/api/saved-location', '/api/routes'].includes(path)
       )
         return send(404, { error: '見つかりません。' })
       if (
@@ -141,6 +143,16 @@ export function createPilot({
         throw new PilotError('input', '入力を読み取れませんでした。')
       }
       if (path === '/api/saved-location') return send(200, await searchLocations(input))
+      if (path === '/api/routes') {
+        if (routesBusy)
+          throw new PilotError('busy', '経路を取得中です。結果を待ってください。', 409)
+        routesBusy = true
+        try {
+          return send(200, await compareRoutes(input, { apiKey: routesApiKey, demo, fetcher }))
+        } finally {
+          routesBusy = false
+        }
+      }
       if (path === '/api/compare') return send(200, await comparison.search(input))
       if (searchProvider !== 'comparison')
         throw new PilotError('input', 'この接続先ではGemini検索を利用してください。', 400)

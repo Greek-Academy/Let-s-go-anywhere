@@ -81,6 +81,21 @@ function fixture(options = {}) {
         },
       ])
     }
+    if (url === 'https://routes.googleapis.com/directions/v2:computeRoutes') {
+      await options.wait?.()
+      return options.routeFailure
+        ? new Response('private-route-error', { status: 403 })
+        : Response.json({
+            routes: [
+              {
+                description: '検証道路',
+                duration: '9000s',
+                staticDuration: '7200s',
+                distanceMeters: 100000,
+              },
+            ],
+          })
+    }
     await options.wait?.()
     const provider = url.includes('openai') ? 'openai' : 'anthropic'
     if (options.fail === provider || options.fail === 'both')
@@ -106,11 +121,12 @@ function fixture(options = {}) {
     OPENAI_API_KEY: 'private-openai-test',
     ANTHROPIC_API_KEY: 'private-anthropic-test',
     SEARCH_ENABLED: 'true',
+    GOOGLE_ROUTES_API_KEY: 'private-routes-test',
   }
   const send = (uid, path = 'compare', changes = {}) =>
     app.fetch(
       new Request(`https://worker.example/api/spot-search/${path}`, {
-        method: ['compare', 'saved-location'].includes(path) ? 'POST' : 'GET',
+        method: ['compare', 'saved-location', 'routes'].includes(path) ? 'POST' : 'GET',
         headers: {
           Origin: origin,
           Authorization: `Bearer ${token(uid, changes.claims, time)}`,
@@ -118,7 +134,7 @@ function fixture(options = {}) {
           'X-Test-Code': code,
           ...changes.headers,
         },
-        ...(['compare', 'saved-location'].includes(path)
+        ...(['compare', 'saved-location', 'routes'].includes(path)
           ? { body: JSON.stringify(changes.query ?? query) }
           : {}),
         ...changes.request,
@@ -563,4 +579,54 @@ test('saved-location endpoint is authenticated and opt-in; shared D1 cache and l
   )
   assert.equal(f.database.prepare('SELECT count(*) AS count FROM attempts').get().count, 0)
   f.database.close()
+})
+
+const routeQuery = {
+  origin: { stationId: '100216' },
+  destination: { name: '検証公園', area: '京都府' },
+  avoidHighways: false,
+  mode: 'live',
+}
+test('authenticated routes preserve the previous search without persisting locations or traffic; invalid requests never spend', async () => {
+  const f = fixture()
+  await f.send('route-user')
+  const before = await (await f.send('route-user', 'comparison-result')).json()
+  const route = await f.send('route-user', 'routes', { query: routeQuery })
+  assert.equal(route.status, 200)
+  assert.equal(route.headers.get('cache-control'), 'no-store')
+  const result = await route.json()
+  assert.equal(result.routes[0].currentSeconds, 9000)
+  assert.equal(result.routes[0].usualSeconds, 7200)
+  assert.deepEqual(await (await f.send('route-user', 'comparison-result')).json(), before)
+  assert.doesNotMatch(
+    JSON.stringify(f.database.prepare('SELECT * FROM attempts').all()),
+    /currentSeconds|検証公園|検証道路/,
+  )
+  const paid = f.paid().length
+  assert.equal(
+    (
+      await f.send('route-user', 'routes', {
+        query: routeQuery,
+        headers: { 'X-Test-Code': 'wrong' },
+      })
+    ).status,
+    403,
+  )
+  assert.equal(
+    (await f.send('route-user', 'routes', { query: { ...routeQuery, privateMemo: 'x' } })).status,
+    400,
+  )
+  f.env.SEARCH_ENABLED = 'false'
+  assert.equal((await f.send('route-user', 'routes', { query: routeQuery })).status, 503)
+  assert.equal(f.paid().length, paid)
+})
+test('route failures release the account lease without retries or provider disclosure', async () => {
+  const f = fixture({ routeFailure: true })
+  for (let i = 0; i < 2; i++) {
+    const response = await f.send('route-user', 'routes', { query: routeQuery })
+    assert.equal(response.status, 502)
+    assert.doesNotMatch(await response.text(), /private-route/)
+  }
+  assert.equal(f.paid().length, 2)
+  assert.equal((await f.send('route-user')).status, 200)
 })

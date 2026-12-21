@@ -1,7 +1,8 @@
 import { realStationDestination } from './realStations'
 import { evidenceState, today } from './evidence'
 import type { Evidence } from './evidence'
-import { normalizeSavedUrl } from './savedUrls'
+import { outboundHttpsUrl } from './savedUrls'
+export { outboundHttpsUrl } from './savedUrls'
 import { carSearchDestination } from './carSearch'
 import type { CarSearchRequest } from './carSearch'
 
@@ -56,28 +57,6 @@ export interface LinkDecision {
   destination?: Destination
   app?: Destination
   fallback?: Destination
-}
-
-/** URL syntax is not proof that content is correct, official, or currently reachable. */
-export function outboundHttpsUrl(input: string): URL {
-  if (typeof input !== 'string' || /%(?:0[0-9a-f]|1[0-9a-f]|7f)/i.test(input))
-    throw new Error('Invalid URL')
-  // Reuse public-host, credentials, IP, port, length, whitespace and scheme restrictions.
-  normalizeSavedUrl(input)
-  const url = new URL(input.trim())
-  if (url.protocol !== 'https:') throw new Error('HTTPS required')
-  if (url.href.length > 2048) throw new Error('Encoded URL is too long')
-  url.hostname = url.hostname.replace(/\.$/, '')
-  if (
-    !/^[a-z0-9.-]+$/.test(url.hostname) ||
-    url.hostname
-      .split('.')
-      .some((part) => !part || part.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(part))
-  )
-    throw new Error('Invalid host')
-  if (['lan', 'home', 'test-local'].some((suffix) => url.hostname.endsWith('.' + suffix)))
-    throw new Error('Private host')
-  return url
 }
 
 export function researchSourceUrl(input: string): URL {
