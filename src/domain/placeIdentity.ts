@@ -79,6 +79,10 @@ export function mergePlace<T extends Candidate>(first: T, second: T): T {
   ].slice(0, 3)
   const merged = {
     ...first,
+    ...(second.retrievedAt &&
+    (!first.retrievedAt || Date.parse(second.retrievedAt) > Date.parse(first.retrievedAt))
+      ? { retrievedAt: second.retrievedAt }
+      : {}),
     reservation: mergePlaceReservation(first, second),
     ...(manualCategories ? { manualCategories } : {}),
     ...(first.event && second.event

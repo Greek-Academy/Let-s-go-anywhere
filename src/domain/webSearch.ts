@@ -21,7 +21,7 @@ import { decodeActivityMatches, searchActivities } from './activityMatches'
 import { providerCandidateLimits } from './searchLimits'
 import { decodeManualCategories } from './placeCategories'
 import type { ManualCategories } from './placeCategories'
-import { decodePlaceReservation } from './placeReservation'
+import { decodePlaceReservation, withoutReservationClaims } from './placeReservation'
 import type { PlaceReservation } from './placeReservation'
 
 export interface WebSpot {
@@ -159,8 +159,8 @@ export function decodeSavedWebSpots(value: unknown): WebSpot[] {
       id,
       name: shortText(s.name),
       area: shortText(s.area),
-      summary: shortText(s.summary),
-      matchReason: shortText(s.matchReason),
+      summary: withoutReservationClaims(shortText(s.summary)),
+      matchReason: withoutReservationClaims(shortText(s.matchReason)),
       sourceUrl,
       retrievedAt: stamp(s.retrievedAt),
       verification: 'unconfirmed',
@@ -303,8 +303,8 @@ export async function parseWebSearchResult(
       id: `web_${mode}_${hash}`,
       name: shortText(s.name),
       area: shortText(s.area),
-      summary: shortText(s.summary),
-      matchReason: shortText(s.matchReason),
+      summary: withoutReservationClaims(shortText(s.summary)),
+      matchReason: withoutReservationClaims(shortText(s.matchReason)),
       sourceUrl,
       retrievedAt,
       verification: 'unconfirmed',
@@ -451,7 +451,10 @@ function comparisonMetadata(
       ? {}
       : { matchedActivities: decodeActivityMatches(s.matchedActivities) }),
     ...(s.event === undefined ? {} : { event: decodeEventSchedule(s.event) }),
-    recommendations,
+    recommendations: recommendations.map((recommendation) => ({
+      ...recommendation,
+      reason: withoutReservationClaims(recommendation.reason),
+    })),
     tags,
     ...(likedFor === undefined ? {} : { likedFor }),
   }
@@ -485,8 +488,8 @@ function decodeSeasonalVariants(value: unknown): SeasonalVariant[] {
     const metadata = comparisonMetadata({ ...v, hobby: matchedHobbies?.[0] })
     if (!metadata?.recommendations) throw new Error('季節の推薦根拠に提案元がありません。')
     return {
-      summary: shortText(v.summary),
-      matchReason: shortText(v.matchReason),
+      summary: withoutReservationClaims(shortText(v.summary)),
+      matchReason: withoutReservationClaims(shortText(v.matchReason)),
       sourceUrl: outboundHttpsUrl(shortText(v.sourceUrl, 2048)).href,
       recommendations: metadata.recommendations,
       tags: metadata.tags,

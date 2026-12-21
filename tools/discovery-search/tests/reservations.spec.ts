@@ -12,18 +12,21 @@ const query = { stationId: '1130208', region: '東京都 新宿駅周辺', theme
 const stamp = '2026-12-07T03:00:00Z'
 async function fixture(q: WebSearchResult['query'] = query) {
   const result = await runComparison({ query: q, demo: true, now: new Date(stamp) })
-  result.spots = result.spots.slice(0, 4)
+  result.spots = result.spots.slice(0, 5)
   for (const [i, spot] of result.spots.entries()) {
     spot.name = `${q.purpose === 'preferences' ? 'おすすめ' : ''}予約表示サンプル${i + 1}`
     spot.tags = i < 2 ? ['カフェ'] : ['自然']
     if (spot.likedFor) spot.likedFor = spot.tags
-    if (i < 3)
+    if (i === 4) spot.summary = '予約が必要な施設です。'
+    if (i < 3 || i === 4)
       spot.reservation = {
         requirement: i === 1 ? 'conditional' : 'required',
         evidence:
-          i === 1
-            ? `${spot.name}の土曜日の制作体験は要予約です。展示のみの見学は予約不要です。`
-            : `${spot.name}は日時指定の完全予約制です。`,
+          i === 4
+            ? `${spot.name}は予約制ではございません。`
+            : i === 1
+              ? `${spot.name}の土曜日の制作体験は要予約です。展示のみの見学は予約不要です。`
+              : `${spot.name}は日時指定の完全予約制です。`,
         sourceUrl: i === 2 ? 'javascript:alert(1)' : spot.sourceUrl,
         checkedAt: '2026-12-07',
       }
@@ -66,7 +69,7 @@ for (const tab of ['通常検索', 'あなたへのおすすめ']) {
     const prefix = `${tab === 'あなたへのおすすめ' ? 'おすすめ' : ''}予約表示サンプル`
     await enter(page)
     await page.getByRole('tab', { name: tab, exact: true }).click()
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= 5; i++) {
       await page.getByRole('button', { name: `${prefix}${i}の詳細を見る`, exact: true }).click()
       const section = page.getByRole('region', { name: '予約について' })
       await expect(section).toBeVisible()
@@ -95,6 +98,7 @@ for (const tab of ['通常検索', 'あなたへのおすすめ']) {
         await expect(section.getByRole('heading')).toHaveText('予約の要否は未確認')
         await expect(section.getByRole('link')).toHaveCount(0)
         await expect(section).not.toContainText('予約不要')
+        if (i === 5) await expect(page.locator('.body-copy').first()).not.toContainText('予約')
       }
       await page.getByRole('button', { name: '戻る', exact: true }).click()
     }

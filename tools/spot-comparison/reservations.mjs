@@ -1,4 +1,8 @@
-import { decodePlaceReservation } from '../../src/domain/placeReservation.ts'
+import {
+  decodePlaceReservation,
+  hasReservationScope,
+  hasReservationUncertainty,
+} from '../../src/domain/placeReservation.ts'
 
 export const reservationSchema = {
   anyOf: [
@@ -22,65 +26,79 @@ const plain = (text) => text.replace(/\*\*/gu, '').replace(/\s+/gu, ' ').trim()
 const normalize = (text) => plain(text).normalize('NFKC').replace(/\s+/gu, '')
 
 export function reservationFromEvidence(value, sourceUrl, checkedAt, claims, placeName) {
-  if (!value || !Array.isArray(claims) || typeof placeName !== 'string') return
-  let reservation = decodePlaceReservation({
-    ...value,
-    evidence: typeof value.evidence === 'string' ? plain(value.evidence) : value.evidence,
-    sourceUrl,
-    checkedAt,
-  })
-  if (!reservation) return
-  let excerpt = normalize(reservation.evidence)
-  const name = normalize(placeName).replace(/[（(].*?[）)]/gu, '')
-  // The extractor sometimes returns only the booking cell of a facility's
-  // information row. Retain the complete, named row from that SAME source so
-  // its scope/qualifiers remain visible, without manufacturing any wording.
-  const row = claims.flatMap((claim) => {
-    const title = normalize(claim.split('\n')[0])
-    return claim.split('\n').filter((line) => {
-      const text = normalize(line)
-      return (
-        name &&
-        (text.includes(name) || title.includes(name)) &&
-        text.includes(excerpt) &&
-        plain(line).length <= 300
-      )
-    })
-  })[0]
-  if (row) {
-    reservation = decodePlaceReservation({
-      ...reservation,
-      evidence: plain(row),
-      requirement: /場合|体験|ツアー|コース|団体|土曜|日曜|平日|限定|\d+名/u.test(row)
-        ? 'conditional'
-        : reservation.requirement,
-    })
-    if (!reservation) return
-    excerpt = normalize(reservation.evidence)
-  }
   if (
-    !name ||
-    !claims.some((claim) => {
-      const title = normalize(claim.split('\n')[0])
-      if (!excerpt.includes(name) && !title.includes(name)) return false
-      const text = normalize(claim)
-      const start = text.indexOf(excerpt)
-      if (start < 0) return false
-      const end = start + excerpt.length
-      // Do not accept a truncated rule that drops a preceding condition or a
-      // following negation/exception. Whole sentences and complete snippets work.
-      return (
-        (row ||
-          start === 0 ||
-          /[。！？.!?「【]/u.test(text[start - 1]) ||
-          start === title.length) &&
-        (row ||
-          end === text.length ||
-          /[。！？.!?」】]/u.test(text[end]) ||
-          /[。！？.!?]$/u.test(excerpt))
-      )
-    })
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).some((key) => !['requirement', 'evidence'].includes(key)) ||
+    !['required', 'conditional'].includes(value.requirement) ||
+    typeof value.evidence !== 'string' ||
+    !value.evidence.trim() ||
+    value.evidence.length > 300 ||
+    !Array.isArray(claims) ||
+    !claims.every((claim) => typeof claim === 'string') ||
+    typeof placeName !== 'string'
   )
     return
-  return reservation
+  const name = normalize(placeName)
+  if (!name) return
+  const namesPlace = (text) => {
+    const normalized = normalize(text)
+    const start = normalized.indexOf(name)
+    // Never remove parenthesised branch names or accept another annex as this place.
+    return start >= 0 && !/^(?:別館|分館|本館)/u.test(normalized.slice(start + name.length))
+  }
+  const excerpt = normalize(value.evidence)
+  const supported = []
+  for (const claim of claims) {
+    const [title, ...lines] = claim.split('\n')
+    const titled =
+      lines.length > 0 &&
+      namesPlace(title) &&
+      !/予約/u.test(title) &&
+      !hasReservationScope(title) &&
+      !hasReservationUncertainty(title)
+    const body = titled ? lines.join('\n') : claim
+    const text = plain(body)
+    if (!/予約/u.test(text) || (!titled && !namesPlace(text))) continue
+    // A newline is layout, not a sentence boundary. Include every booking/scope
+    // sentence plus its immediate neighbours; refuse an overlong context instead
+    // of trimming away a qualifier, exception, question or negation.
+    const sentences = text.match(/[^。！？!?]*[。！？!?]+|[^。！？!?]+$/gu) ?? []
+    const relevant = sentences.flatMap((sentence, i) =>
+      /予約/u.test(sentence) || hasReservationScope(sentence) || hasReservationUncertainty(sentence)
+        ? [i]
+        : [],
+    )
+    if (!relevant.length) continue
+    const start = Math.max(0, relevant[0] - 1)
+    const end = Math.min(sentences.length, relevant.at(-1) + 2)
+    const context = sentences.slice(start, end).join('').trim()
+    const reservation = decodePlaceReservation({
+      requirement: value.requirement,
+      evidence: context,
+      sourceUrl,
+      checkedAt,
+    })
+    // Multiple places or contradictory snippets from the same source cannot
+    // establish a requirement for this candidate.
+    if (!reservation || /隣の|近隣の|別の施設|別館|分館/u.test(context)) return
+    if (
+      !titled &&
+      !sentences.some(
+        (sentence) =>
+          namesPlace(sentence) &&
+          decodePlaceReservation({
+            requirement: value.requirement,
+            evidence: sentence.trim(),
+            sourceUrl,
+            checkedAt,
+          }),
+      )
+    )
+      return
+    if (supported.some((entry) => entry.reservation.requirement !== reservation.requirement)) return
+    supported.push({ reservation, matches: normalize(context).includes(excerpt) })
+  }
+  return supported.find((entry) => entry.matches)?.reservation
 }

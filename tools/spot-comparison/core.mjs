@@ -1,4 +1,5 @@
 import { japanDate } from '../../src/domain/dates.ts'
+import { withoutReservationClaims } from '../../src/domain/placeReservation.ts'
 import { seasonInstructions, seasonSchema, seasonFromEvidence } from './seasons.mjs'
 import {
   reservationInstructions,
@@ -661,9 +662,8 @@ export function parseComparisonResponse(
   }
   const spots = []
   for (const s of parsed.spots) {
-    const url = sourceUrl(
-      geminiSources ? geminiSources.find((source) => source.id === s?.sourceId)?.url : s?.sourceUrl,
-    )
+    const selectedSource = geminiSources?.find((source) => source.id === s?.sourceId)
+    const url = sourceUrl(geminiSources ? selectedSource?.url : s?.sourceUrl)
     const fields = Object.fromEntries(
       ['name', 'area', 'summary', 'matchReason'].map((key) => [key, candidateText(s?.[key])]),
     )
@@ -710,11 +710,13 @@ export function parseComparisonResponse(
       fields.summary = driveCandidateText(fields.summary)
       fields.matchReason = driveCandidateText(fields.matchReason)
     }
+    fields.summary = withoutReservationClaims(fields.summary)
+    fields.matchReason = withoutReservationClaims(fields.matchReason)
     const reservation = reservationFromEvidence(
       s.reservation,
       url,
       japanDate(now),
-      geminiSources?.find((source) => sourceUrl(source.url) === url)?.claims,
+      selectedSource?.claims,
       fields.name,
     )
     spots.push({
