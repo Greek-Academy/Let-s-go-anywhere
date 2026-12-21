@@ -36,12 +36,12 @@ const data = (extra = {}) => ({
   ...extra,
 })
 before(async () => {
-  assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '', /^127\.0\.0\.1:8086$/)
+  assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '', /^127\.0\.0\.1:[0-9]+$/)
   env = await initializeTestEnvironment({
     projectId,
     firestore: {
       host: '127.0.0.1',
-      port: 8086,
+      port: Number(process.env.FIRESTORE_EMULATOR_HOST.split(':')[1]),
       rules: await readFile('firebase/firestore.rules', 'utf8'),
     },
   })

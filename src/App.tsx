@@ -42,6 +42,7 @@ const PlacePhotoPilot = __PLACE_PHOTO_PILOT__
   ? lazy(() => import('./screens/PlacePhotoPilot'))
   : () => null
 const SearchAccess = lazy(() => import('./screens/SearchAccess'))
+const PublicLists = lazy(() => import('./screens/PublicLists'))
 const CloudSharing = lazy(() => import('./screens/CloudSharing'))
 const FirebasePreparation = lazy(() => import('./screens/FirebasePreparation'))
 const PromotedSpotAdmin = lazy(() => import('./screens/PromotedSpotAdmin'))
@@ -135,6 +136,20 @@ function AppRoutes() {
         <Route path="/web-spots/:id" element={<WebSpotDetail />} />
         <Route path="/events/:id/arrival" element={<Arrival />} />
         <Route path="/saved" element={<Saved />} />
+        <Route
+          path="/saved/explore/*"
+          element={
+            <Suspense
+              fallback={
+                <p role="status" className="page-pad">
+                  読み込み中…
+                </p>
+              }
+            >
+              <PublicLists />
+            </Suspense>
+          }
+        />
         <Route path="/visited" element={<Visited />} />
         <Route
           path="/saved/cloud/preparation"

@@ -1,3 +1,5 @@
+import { firebasePilot } from '../firebase/config'
+import './publicLists.css'
 import { PrivateListSelector } from '../sharing/components'
 import { realStations } from '../domain/realStations'
 import { RealStationCard } from './RealCars'
@@ -16,7 +18,6 @@ import {
   Search,
   Trash2,
 } from 'lucide-react'
-import { PlaceSearch } from '../components/PlaceSearch'
 import { PlaceCategorySummary } from '../components/PlaceCategoryEditor'
 
 import { useApp } from '../state/AppState'
@@ -34,7 +35,6 @@ export function Saved() {
   const [params, setParams] = useSearchParams()
   const current = params.get('type') === 'cars' ? 'cars' : 'events'
   const [sns, setSns] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
   const [external, setExternal] = useState<string | null>(null)
   const externalLink = state.links.find((link) => link.id === external)
   const eventList = outings.filter((o) => state.savedEvents.includes(o.id))
@@ -58,6 +58,16 @@ export function Saved() {
         </div>
         <p className="body-copy">「行きたい」が増えると、休日が楽しみになる。</p>
         <PrivateListSelector />
+        {firebasePilot && (
+          <div className="public-list-actions">
+            <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/mine')}>
+              自分のリスト
+            </PrimaryButton>
+            <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/bookmarks')}>
+              保存したリスト
+            </PrimaryButton>
+          </div>
+        )}
         <div className="segmented">
           <Chip
             selected={current === 'events'}
@@ -75,8 +85,8 @@ export function Saved() {
         </div>
         {current === 'events' ? (
           <>
-            <PrimaryButton icon={Search} onClick={() => setSearchOpen(true)}>
-              場所を検索して行きたいに追加
+            <PrimaryButton icon={Search} onClick={() => navigate('/saved/explore')}>
+              場所・リストを探す
             </PrimaryButton>
             <div className="saved-list">
               {eventList.map((o) => (
@@ -267,7 +277,6 @@ export function Saved() {
         </button>
       </div>
       {sns && <SnsSheet onClose={() => setSns(false)} />}
-      {searchOpen && <PlaceSearch purpose="saved" onClose={() => setSearchOpen(false)} />}
       {externalLink && (
         <ExternalModal
           title={externalLink.title}

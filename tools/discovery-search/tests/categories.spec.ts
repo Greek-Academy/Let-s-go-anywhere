@@ -35,7 +35,7 @@ async function enter(page: Page, patch: Partial<AppState> = {}) {
   await page.goto('/#/saved')
 }
 async function lookup(page: Page) {
-  await page.getByRole('button', { name: '場所を検索して行きたいに追加', exact: true }).click()
+  await page.getByRole('button', { name: '場所・リストを探す', exact: true }).click()
   await page.getByRole('searchbox', { name: '場所の名前' }).fill('高尾山')
   await page.getByRole('button', { name: '場所を検索', exact: true }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -230,7 +230,7 @@ test('protected storage prevents category changes and preserves the original dat
 }) => {
   await enter(page, { savedWebSpots: [{ invalid: true }] as unknown as AppState['savedWebSpots'] })
   const raw = await page.evaluate(() => localStorage.getItem('driveplus.mock.v1'))
-  await page.getByRole('button', { name: '場所を検索して行きたいに追加' }).click()
+  await page.getByRole('button', { name: '場所・リストを探す' }).click()
   await page.getByRole('searchbox', { name: '場所の名前' }).fill('高尾山')
   await page.getByRole('button', { name: '場所を検索', exact: true }).click()
   await expect(page.getByRole('button', { name: 'カテゴリーを選んで保存' })).toBeDisabled()
