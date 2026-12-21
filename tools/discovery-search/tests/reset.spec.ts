@@ -73,9 +73,13 @@ test('reset removes old candidates and searches again with new hobbies and drivi
   )
   expect(queries).toHaveLength(1)
   await reset(page)
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!))
-  expect(saved.savedWebSpots).toHaveLength(0)
-  expect(saved.onboarded).toBe(false)
+  // Reset removes the old key before the initial-state persistence effect runs.
+  // Welcome navigation alone does not guarantee that this async write has finished.
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1') ?? 'null')),
+    )
+    .toMatchObject({ savedWebSpots: [], onboarded: false })
   await startAgain(page)
   await expect.poll(() => queries.length).toBe(2)
   await expect(page.locator('.web-spot-card')).toHaveCount(10)
