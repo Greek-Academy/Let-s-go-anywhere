@@ -37,6 +37,12 @@ jobs:
           java-version: '21'
       - run: npm ci
       - run: npm run test:firebase:rules
+      - name: Use the Ubuntu archive for browser dependencies
+        run: |
+          # Regional cloud mirrors can stall each package download until the job times out.
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            echo 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt
+          fi
       - run: npx playwright install --with-deps chromium webkit
       - name: Install Japanese fonts
         run: sudo apt-get install --no-install-recommends -y fonts-noto-cjk
@@ -107,6 +113,13 @@ jobs:
 
       - name: Test search pilot with fake provider only
         run: npm run test:research
+
+      - name: Use the Ubuntu archive for browser dependencies
+        run: |
+          # Regional cloud mirrors can stall each package download until the job times out.
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            echo 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt
+          fi
 
       - name: Install Chromium, WebKit and browser dependencies
         run: npx playwright install --with-deps chromium webkit
