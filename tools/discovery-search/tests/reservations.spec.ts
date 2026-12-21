@@ -67,6 +67,10 @@ for (const tab of ['通常検索', 'あなたへのおすすめ']) {
     page,
   }, info) => {
     const prefix = `${tab === 'あなたへのおすすめ' ? 'おすすめ' : ''}予約表示サンプル`
+    let routeCalls = 0
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/spot-search/routes')) routeCalls++
+    })
     await enter(page)
     await page.getByRole('tab', { name: tab, exact: true }).click()
     for (let i = 1; i <= 5; i++) {
@@ -82,6 +86,13 @@ for (const tab of ['通常検索', 'あなたへのおすすめ']) {
         await expect(link).toHaveAttribute('href', /^https:\/\//)
         await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
         if (i === 1) {
+          const routes = page.getByRole('region', { name: '車のルート比較' })
+          await expect(routes).toBeVisible()
+          expect(routeCalls).toBe(0)
+          await routes.getByRole('button', { name: 'ルートと交通情報を取得' }).click()
+          await expect(routes.getByRole('listitem')).toHaveCount(3)
+          await expect(section.getByRole('heading')).toHaveText('予約が必要')
+          expect(routeCalls).toBe(1)
           await page.getByRole('button', { name: '行きたいに保存', exact: true }).first().click()
           await page.getByRole('button', { name: '行ったところに追加', exact: true }).click()
         } else {
