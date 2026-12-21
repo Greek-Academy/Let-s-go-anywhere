@@ -243,7 +243,7 @@ test('保存失敗は成功と案内せず、再試行で保存できる。元�
   await expect(page.getByRole('dialog')).toContainText('非表示にしたスポット')
   await page.getByRole('button', { name: '削除して最初から始める', exact: true }).click()
   await expect(page).toHaveURL(/#\/welcome$/)
-  await expect.poll(async () => (await stored(page)).hiddenWebSpots).toEqual([])
+  await expect.poll(async () => (await stored(page))?.hiddenWebSpots).toEqual([])
 })
 
 test('不正な非表示データがある場合は上書きせず、保存済みの元データを保護する', async ({ page }) => {

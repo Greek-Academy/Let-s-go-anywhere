@@ -100,7 +100,9 @@ test('invalid JSON is kept until explicit reset; cancel and a narrow-screen dial
   await page.getByRole('button', { name: '削除して最初から始める' }).click()
   await expect(page).toHaveURL(/#\/welcome$/)
   await expect(page.getByRole('alert')).toHaveCount(0)
-  expect(JSON.parse((await stored(page))!)).toEqual(createInitialState())
+  await expect
+    .poll(async () => JSON.parse((await stored(page)) ?? 'null'))
+    .toEqual(createInitialState())
   expect(
     await page.locator('.phone-screen').evaluate((el) => el.scrollWidth <= el.clientWidth),
   ).toBe(true)
@@ -180,7 +182,9 @@ test('unavailable storage never silently replaces unknown data and failed deleti
   })
   await page.getByRole('button', { name: '削除して最初から始める' }).click()
   await expect(page).toHaveURL(/#\/welcome$/)
-  expect(JSON.parse((await stored(page))!)).toEqual(createInitialState())
+  await expect
+    .poll(async () => JSON.parse((await stored(page)) ?? 'null'))
+    .toEqual(createInitialState())
 })
 
 test('markup and hostile URLs stay text and do not become published content or network requests', async ({

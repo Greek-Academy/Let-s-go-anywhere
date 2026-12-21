@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
+import { createInitialState } from '../../src/state/model'
+import type { WebSpot } from '../../src/domain/webSearch'
 
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
+const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8086'
 const endpoint = `http://${authHost}/identitytoolkit.googleapis.com/v1/`
 const password = 'Public-list-test-123!'
 const root = '/#/saved/explore'
@@ -192,6 +195,80 @@ test('two accounts and a guest: private -> publish -> search/save/like -> update
   } finally {
     await context.close()
   }
+})
+
+test('publishing a saved place preserves its local reservation and exports only the public snapshot', async ({
+  page,
+  request,
+}) => {
+  const spot: WebSpot = {
+    id: `web_live_${'a'.repeat(64)}`,
+    name: '予約情報の保存テスト施設',
+    area: '京都',
+    summary: '散歩を楽しむ場所',
+    matchReason: '休日の散歩に',
+    sourceUrl: 'https://kyoto.travel/example/reservation-integration',
+    retrievedAt: '2026-12-07T03:00:00.000Z',
+    verification: 'unconfirmed',
+    mode: 'live',
+    reservation: {
+      requirement: 'required',
+      evidence: '施設の見学は完全予約制です。',
+      sourceUrl: 'https://kyoto.travel/example/reservation-integration',
+      checkedAt: '2026-12-07',
+    },
+  }
+  const state = createInitialState()
+  state.onboarded = true
+  state.savedWebSpots = [spot]
+  await page.addInitScript((initial) => {
+    if (!localStorage.getItem('driveplus.mock.v1'))
+      localStorage.setItem('driveplus.mock.v1', JSON.stringify(initial))
+  }, state)
+  const routeRequests: string[] = []
+  await page.route('**/api/spot-search/routes', (route) => {
+    routeRequests.push(route.request().url())
+    return route.abort()
+  })
+  await login(page, await account(request))
+  await page.getByRole('button', { name: '個人リストを作る', exact: true }).click()
+  await page.getByLabel('リストのタイトル', { exact: true }).fill('予約候補の公開リスト')
+  await page.getByLabel('公開用の作成者表示名', { exact: true }).fill('あおい')
+  await page.getByLabel('地域', { exact: true }).fill('京都')
+  await page.getByRole('button', { name: '非公開で作成', exact: true }).click()
+  await page.getByRole('button', { name: '場所をリストに追加', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: spot.name, exact: true }).click()
+  await page.getByRole('button', { name: 'この場所をリストに追加', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: spot.name, exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: /自分の行きたいに追加|行きたいに追加済み/ }),
+  ).toHaveCount(0)
+  await page.getByRole('button', { name: 'リストを公開', exact: true }).click()
+  await page.getByRole('button', { name: '確認して公開する', exact: true }).click()
+  await expect(page.getByText('公開リスト', { exact: true })).toBeVisible()
+  const listId = page.url().match(/\/list\/([a-f0-9]{32})$/)![1]
+  const response = await request.get(
+    `http://${firestoreHost}/v1/projects/demo-driveplus/databases/(default)/documents/personalLists/${listId}/places`,
+  )
+  expect(response.ok()).toBeTruthy()
+  const { documents } = await response.json()
+  expect(documents).toHaveLength(1)
+  expect(Object.keys(documents[0].fields.candidate.mapValue.fields).sort()).toEqual(
+    ['kind', 'catalogId', 'title', 'area', 'url', 'status', 'sample', 'capturedAt'].sort(),
+  )
+  expect(JSON.stringify(documents)).not.toContain(spot.reservation!.evidence)
+  await page.evaluate(() => {
+    location.hash = '/saved'
+  })
+  await page.locator('.saved-web-spot').getByRole('button').first().click()
+  await page.reload()
+  await expect(page.getByRole('region', { name: '予約について' }).getByRole('heading')).toHaveText(
+    '予約が必要',
+  )
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!))
+  expect(stored.savedWebSpots[0].reservation).toEqual(spot.reservation)
+  expect(routeRequests).toEqual([])
 })
 
 test('empty results and communication failures are distinct and can be retried', async ({
