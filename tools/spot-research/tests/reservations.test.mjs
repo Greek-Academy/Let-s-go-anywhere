@@ -80,6 +80,7 @@ test('unknown, recommended, available, negated and truncated rules cannot become
     '「要予約」と書かれていたのは昔のことです',
     '「予約必須」は誤情報です',
     '「予約が必要です」とは言い切れません',
+    '完全予約制です。これは昔の説明で、現在は必須ではない',
   ]) {
     for (const requirement of ['required', 'conditional'])
       assert.equal(extract(input(`${name}は${text}。`, requirement)), undefined, text)
