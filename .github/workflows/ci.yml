@@ -63,7 +63,8 @@ jobs:
   verify:
     name: Build and browser tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Browser/font downloads can take 12 minutes before the full browser suites start.
+    timeout-minutes: 40
     env:
       CI: true
     steps:

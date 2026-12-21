@@ -100,10 +100,11 @@ test('registration survives reload; independent visitor sees only published in-r
   test.setTimeout(100_000)
   const email = await account(request)
   await login(page, email)
+  await expect(page.getByRole('button', { name: 'マイページを開く', exact: true })).toBeVisible()
   await expect(
     page
       .getByRole('navigation', { name: 'メインナビゲーション' })
-      .getByRole('button', { name: 'マイページ', exact: true }),
+      .getByRole('button', { name: '見つける', exact: true }),
   ).toHaveAttribute('aria-current', 'page')
   await create(page)
   await page.reload()
