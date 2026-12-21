@@ -36,6 +36,8 @@ npx playwright install chromium webkit
 
 Linuxでブラウザの依存パッケージも入れる場合は`npx playwright install --with-deps chromium webkit`を使用します。
 
+GitHub ActionsのUbuntu 24.04では、`scripts/install-ci-browser-deps.mjs`でブラウザのOS依存パッケージと日本語フォントを準備します。APTの索引取得は60秒、パッケージ取得は120秒で区切り、失敗時はUbuntu公式の`archive.ubuntu.com`へ一度だけ切り替えます。取得済みファイルを再利用し、ダウンロードが完了してからネットワークを使わずにインストールするため、パッケージ展開中には取得用の時間制限を適用しません。両方の取得先で失敗した場合はCIを失敗させ、テストを省略して成功扱いにはしません。このスクリプトは使い捨てのGitHubランナー専用です。
+
 ## Issueから確認待ちまで
 
 1. Issueの完了条件と依存関係を読み、人間の決定を要する事項と開発で進められる範囲を確認します。
