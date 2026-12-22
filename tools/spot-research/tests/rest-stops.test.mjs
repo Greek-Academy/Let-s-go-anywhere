@@ -164,6 +164,11 @@ test('rejects excessive detours, wrong time windows, destination vicinity, rever
     { extra: -300 },
     {
       via: (r) => {
+        r.legs[0].steps = []
+      },
+    },
+    {
+      via: (r) => {
         r.distanceMeters += 10000
       },
     },

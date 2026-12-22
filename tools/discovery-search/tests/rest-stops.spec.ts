@@ -132,8 +132,10 @@ for (const personal of [false, true]) {
 test('a long route has more than three intervals and distinguishes missing places from failed lookups at 320px', async ({
   page,
 }) => {
+  let calls = 0
   await page.setViewportSize({ width: 320, height: 780 })
   await page.route('**/api/spot-search/rest-stops', (r) => {
+    calls++
     const data = result(18000)
     const slots = data.slots.map((s, i) =>
       i === 2
@@ -154,6 +156,9 @@ test('a long route has more than three intervals and distinguishes missing place
   await expect(panel(page).getByText('この区間の情報を取得できませんでした。')).toBeVisible()
   await expect(panel(page).getByText('出発地から車で約4時間32分')).toBeVisible()
   expect(await panel(page).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
+  await panel(page).getByRole('button', { name: '休憩候補を再取得' }).click()
+  await expect(panel(page).getByRole('listitem')).toHaveCount(9)
+  expect(calls).toBe(2)
 })
 test('leaving and reopening while loading reuses one request; another destination never receives its result', async ({
   page,
@@ -205,6 +210,10 @@ test('expiry requires a manual update and session changes discard in-memory resu
   expect(calls).toBe(1)
   await panel(page).getByRole('button', { name: '休憩候補を更新' }).click()
   await expect(panel(page).getByRole('listitem')).toHaveCount(3)
+  expect(calls).toBe(2)
+  await page.clock.setSystemTime(new Date((await page.evaluate(() => Date.now())) + 600001))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(panel(page).getByRole('listitem')).toHaveCount(0)
   expect(calls).toBe(2)
   await page.evaluate(() => window.dispatchEvent(new Event('driveplus-search-session-change')))
   await expect(panel(page).getByRole('listitem')).toHaveCount(0)
