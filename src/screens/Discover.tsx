@@ -344,6 +344,7 @@ export function Discover() {
   )
   return (
     <div className="screen discover-screen drive-home">
+      <Header />
       <div className="page-pad">
         <h1 className="sr-only">見つける</h1>
         <div className="discover-tabs" role="tablist" aria-label="見つけるの表示">

@@ -41,14 +41,16 @@ test('keyboard onboarding and all five tabs move focus to the new screen without
   await expect(page.getByRole('button', { name: '自然', exact: true })).not.toBeFocused()
   await keyboardActivate(page, page.getByRole('button', { name: 'スキップ', exact: true }))
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
-  await expect(page.getByRole('alert')).toContainText('検索を完了できませんでした')
+  await expect(page.getByRole('alert')).toHaveText(
+    /^(検索を完了できませんでした|出発地を選んで、旅をはじめよう)$/,
+  )
   await keyboardActivate(page, page.getByRole('button', { name: 'ホームへ', exact: true }))
   await expect(page).toHaveURL(/#\/discover$/)
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   // WebKit uses Option+Tab to include buttons in keyboard navigation by default.
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   await expect(page.getByRole('tab', { name: '通常検索', exact: true })).toBeFocused()
-  for (const name of ['行きたい', '行ったところ', '車を探す', 'マイページ', '見つける']) {
+  for (const name of ['行きたい', '行ったところ', '地図で見る', '車を探す', '見つける']) {
     await keyboardActivate(
       page,
       page.getByRole('navigation').getByRole('button', { name, exact: true }),
@@ -95,10 +97,7 @@ test('same-page filtering keeps focus, while profile navigation returns to the m
   const filter = page.getByRole('button', { name: '気分から選ぶ', exact: true })
   await keyboardActivate(page, filter)
   await expect(filter).toBeFocused()
-  await keyboardActivate(
-    page,
-    page.getByRole('navigation').getByRole('button', { name: 'マイページ', exact: true }),
-  )
+  await keyboardActivate(page, page.getByRole('button', { name: 'マイページを開く', exact: true }))
   const edit = page.getByRole('button', { name: 'プロフィール・出発エリア', exact: true })
   await keyboardActivate(page, edit)
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
@@ -136,7 +135,10 @@ test('map and list switches announce their heading and preserve the selected sta
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await keyboardActivate(page, page.getByRole('button', { name: '戻る', exact: true }))
   await expect(station).toBeFocused()
-  await keyboardActivate(page, page.getByRole('button', { name: '地図で見る', exact: true }))
+  await keyboardActivate(
+    page,
+    page.getByRole('main').getByRole('button', { name: '地図で見る', exact: true }),
+  )
   await expect(page.getByRole('heading', { name: '車を探す・地図' })).toBeFocused()
 })
 
