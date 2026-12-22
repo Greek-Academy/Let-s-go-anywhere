@@ -12,6 +12,7 @@ import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 import { PilotError } from '../spot-research/core.mjs'
 import { validateComparisonQuery } from '../spot-comparison/core.mjs'
 import { compareRoutes, validateRouteQuery } from '../spot-comparison/route-comparison.mjs'
+import { findRestStops } from '../spot-comparison/rest-stops.mjs'
 import { runComparison } from '../spot-comparison/providers.mjs'
 
 const SEARCH_LEASE = 130_000
@@ -131,17 +132,22 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           throw new PilotError('origin', 'この公開検証画面から利用してください。', 403)
         if (
           url.search ||
-          !['comparison-status', 'comparison-result', 'compare', 'saved-location', 'routes'].some(
-            (p) => url.pathname === PREFIX + p,
-          )
+          ![
+            'comparison-status',
+            'comparison-result',
+            'compare',
+            'routes',
+            'rest-stops',
+            'saved-location',
+          ].some((p) => url.pathname === PREFIX + p)
         )
           throw new PilotError('path', 'ページが見つかりません。', 404)
-        const routing = url.pathname === PREFIX + 'routes'
-        const method = ['/compare', '/saved-location', '/routes'].some((p) =>
-          url.pathname.endsWith(p),
-        )
-          ? 'POST'
-          : 'GET'
+        const resting = url.pathname === PREFIX + 'rest-stops'
+        const routing = resting || url.pathname === PREFIX + 'routes'
+        const method =
+          routing || url.pathname.endsWith('/compare') || url.pathname.endsWith('/saved-location')
+            ? 'POST'
+            : 'GET'
         if (request.method === 'OPTIONS') {
           const asked = (request.headers.get('Access-Control-Request-Headers') ?? '')
             .toLowerCase()
@@ -262,7 +268,9 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           )
         if (
           env.SEARCH_ENABLED !== 'true' ||
-          (routing ? !env.GOOGLE_ROUTES_API_KEY : !env.OPENAI_API_KEY || !env.ANTHROPIC_API_KEY)
+          (routing
+            ? !env.GOOGLE_ROUTES_API_KEY || (resting && !env.GOOGLE_PLACES_API_KEY)
+            : !env.OPENAI_API_KEY || !env.ANTHROPIC_API_KEY)
         )
           throw new PilotError(
             'disabled',
@@ -291,11 +299,19 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
         }
         if (routing) {
           try {
-            const routes = await compareRoutes(query, {
-              apiKey: env.GOOGLE_ROUTES_API_KEY,
-              fetcher,
-              now,
-            })
+            const routes = resting
+              ? await findRestStops(query, {
+                  routesApiKey: env.GOOGLE_ROUTES_API_KEY,
+                  placesApiKey: env.GOOGLE_PLACES_API_KEY,
+                  fetcher,
+                  now,
+                  signal: request.signal,
+                })
+              : await compareRoutes(query, {
+                  apiKey: env.GOOGLE_ROUTES_API_KEY,
+                  fetcher,
+                  now,
+                })
             await env.DB.prepare(
               "UPDATE attempts SET state = 'completed' WHERE owner = ? AND request_id = ?",
             )

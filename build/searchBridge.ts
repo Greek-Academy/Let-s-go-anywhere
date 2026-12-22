@@ -24,12 +24,15 @@ export function searchBridgeMiddleware(port = 4181): Connect.NextHandleFunction 
         'comparison-status',
         'comparison-result',
         'compare',
-        'saved-location',
         'routes',
+        'rest-stops',
+        'saved-location',
       ].includes(endpoint)
     )
       return send(404, { error: '見つかりません。' })
-    const search = ['search', 'compare', 'saved-location', 'routes'].includes(endpoint)
+    const search = ['search', 'compare', 'routes', 'rest-stops', 'saved-location'].includes(
+      endpoint,
+    )
     if (req.method !== (search ? 'POST' : 'GET'))
       return send(405, { error: 'この操作は利用できません。' })
     if (
@@ -50,6 +53,11 @@ export function searchBridgeMiddleware(port = 4181): Connect.NextHandleFunction 
         }
         body = Buffer.concat(chunks).toString('utf8')
       }
+      const abort = new AbortController()
+      if (endpoint === 'rest-stops')
+        res.once('close', () => {
+          if (!res.writableEnded) abort.abort()
+        })
       const response = await fetch(`${backend}/api/${endpoint}`, {
         method: req.method,
         headers: search
@@ -69,7 +77,7 @@ export function searchBridgeMiddleware(port = 4181): Connect.NextHandleFunction 
             },
         body,
         redirect: 'error',
-        signal: AbortSignal.timeout(125_000),
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(125_000)]),
       })
       send(response.status, await response.json())
     } catch {
