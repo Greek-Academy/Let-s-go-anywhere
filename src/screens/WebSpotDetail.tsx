@@ -8,6 +8,7 @@ import { webDestination } from '../domain/visitedPlaces'
 import { WebEventSchedule } from '../components/WebEventSchedule'
 import { WebSpotFacts } from '../components/WebSpotFacts'
 import { WebSpotReservation } from '../components/WebSpotReservation'
+import { RestStops } from '../components/RestStops'
 import { RouteComparison } from '../components/RouteComparison'
 import { RecommendationBadges, RecommendationFeatures } from '../components/RecommendationFeedback'
 import { providerNames } from '../domain/recommendations'
@@ -128,6 +129,7 @@ export function WebSpotDetail() {
         <VisitButton destination={webDestination(spot)} />
         <WebEventSchedule spot={spot} />
         <WebSpotFacts spot={spot} />
+        <RestStops spot={spot} query={sourceResult?.query} />
         <RouteComparison spot={spot} query={sourceResult?.query} />
         <WebSpotSeason spot={spot} />
         <SectionHeading title={spot.event ? 'イベントを提案した理由' : '希望に合うと考えた理由'} />

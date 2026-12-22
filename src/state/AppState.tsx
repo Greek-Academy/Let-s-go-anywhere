@@ -1,3 +1,4 @@
+import { clearRestStopCache } from './restStopCache'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createInitialState } from './model'
@@ -140,6 +141,7 @@ export function AppStateProvider({
   }
   const reset = async () => {
     if (memoryOnly) {
+      clearRestStopCache()
       update(() => createInitialState())
       toast('')
       return true
@@ -152,6 +154,7 @@ export function AppStateProvider({
         persistence.current = { raw: null, blocked: false, protected: false, problem: null }
         persistedState.current = null
         setStorageProblem(null)
+        clearRestStopCache()
         update(() => createInitialState())
         toast('')
         return true

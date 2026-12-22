@@ -25,7 +25,7 @@ function client() {
 export async function publicSearchFetch(path: string, options: RequestInit = {}) {
   if (
     !publicSearchOrigin ||
-    !['comparison-status', 'comparison-result', 'compare', 'routes'].includes(path)
+    !['comparison-status', 'comparison-result', 'compare', 'routes', 'rest-stops'].includes(path)
   )
     throw new Error('公開検索の接続準備中です。')
   const auth = client()
