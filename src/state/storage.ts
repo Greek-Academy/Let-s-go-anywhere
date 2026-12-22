@@ -1,3 +1,4 @@
+import { decodeLocationBindings } from '../domain/placeLocation'
 import { createInitialState } from './model'
 import { decodeDriveChoices } from '../domain/driveSearch'
 import { stateStore } from '../platform/stateStore'
@@ -143,6 +144,15 @@ const consultation: Rule = (v) => {
   return parsed
 }
 const schema: Record<keyof AppState, Rule> = {
+  placeLocations: decodeLocationBindings,
+  savedMap: shape({
+    filter: oneOf(['all', 'saved', 'visited']),
+    ratings: list(oneOf([1, 2, 3, 4, 5, 'unrated'])),
+    center: shape({ lat: number(-90, 90), lng: number(-180, 180) }),
+    zoom: number(3, 18),
+    positioned: bool,
+    selected: nullable(text),
+  }),
   driveChoices: (value) => {
     const choices = object(value)
     // Migrate the former default without discarding other saved preferences.

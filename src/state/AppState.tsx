@@ -1,3 +1,4 @@
+import { retainPlaceLocations } from '../domain/savedMap'
 import { clearRestStopCache } from './restStopCache'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -110,7 +111,7 @@ export function AppStateProvider({
     if (!action) timer.current = setTimeout(() => setMessage(''), 2800)
   }, [])
   const update = useCallback((fn: (current: AppState) => AppState) => {
-    const next = fn(currentState.current)
+    const next = retainPlaceLocations(fn(currentState.current))
     currentState.current = next
     setState(next)
     return next

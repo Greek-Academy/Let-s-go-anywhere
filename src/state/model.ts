@@ -1,3 +1,6 @@
+import { createSavedMapState } from '../domain/savedMap'
+import type { SavedMapState } from '../domain/savedMap'
+import type { LocationBinding } from '../domain/placeLocation'
 import type { EventSelection } from '../domain/eventSearch'
 import { emptyDriveChoices } from '../domain/driveSearch'
 import type { DriveChoices } from '../domain/driveSearch'
@@ -22,6 +25,8 @@ import { emptyConditions } from '../domain/tripConditions'
 import type { TripConditions, ConditionFilter } from '../domain/tripConditions'
 
 export interface AppState {
+  savedMap: SavedMapState
+  placeLocations: LocationBinding[]
   driveChoices: DriveChoices
   realMap: RealMapState
   carSearch: CarSearchConditions
@@ -76,6 +81,8 @@ export interface AppState {
   settings: { largeText: boolean; reducedMotion: boolean }
 }
 export const createInitialState = (): AppState => ({
+  savedMap: createSavedMapState(),
+  placeLocations: [],
   driveChoices: emptyDriveChoices(),
   realMap: createRealMapState(),
   carSearch: { area: null, type: 'すべて', provider: null },

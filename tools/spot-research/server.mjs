@@ -1,3 +1,5 @@
+import { createLocationSearch } from '../saved-locations/service.mjs'
+import { locationDiskCache } from '../saved-locations/cache.mjs'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -35,6 +37,8 @@ export function createPilot({
   demo = false,
   apiKey = '',
   anthropicApiKey = '',
+  locationEndpoint = process.env.DRIVEPLUS_GEOCODER_URL,
+  locationCacheDirectory,
   placesApiKey,
   routesApiKey = '',
   geminiApiKey = '',
@@ -60,6 +64,12 @@ export function createPilot({
     directory: resolve(directory, 'comparison-v1'),
     fetcher,
     timeoutMs,
+  })
+  const searchLocations = createLocationSearch({
+    demo,
+    fetcher,
+    endpoint: locationEndpoint,
+    cache: locationDiskCache(locationCacheDirectory ?? resolve(directory, 'saved-locations')),
   })
   let busy = false
   let routesBusy = false
@@ -110,7 +120,13 @@ export function createPilot({
       }
       if (
         req.method !== 'POST' ||
-        !['/api/search', '/api/compare', '/api/routes', '/api/rest-stops'].includes(path)
+        ![
+          '/api/search',
+          '/api/compare',
+          '/api/routes',
+          '/api/rest-stops',
+          '/api/saved-location',
+        ].includes(path)
       )
         return send(404, { error: '見つかりません。' })
       if (
@@ -133,6 +149,7 @@ export function createPilot({
       } catch {
         throw new PilotError('input', '入力を読み取れませんでした。')
       }
+      if (path === '/api/saved-location') return send(200, await searchLocations(input))
       if (path === '/api/routes' || path === '/api/rest-stops') {
         if (routesBusy)
           throw new PilotError('busy', '経路を取得中です。結果を待ってください。', 409)

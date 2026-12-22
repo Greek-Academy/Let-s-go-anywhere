@@ -116,19 +116,21 @@ export function Header({
   )
 }
 export function activeTab(path: string, origin?: Tab): Tab {
-  if (/^\/(profile|settings|reflection|admin)(\/|$)/.test(path)) return 'profile'
-  if (origin && ['discover', 'saved', 'visited', 'cars', 'profile'].includes(origin)) return origin
+  if (/^\/(profile|settings|reflection|admin)(\/|$)/.test(path))
+    return origin && origin !== 'profile' ? origin : 'discover'
+  if (origin && ['discover', 'saved', 'visited', 'map', 'cars'].includes(origin)) return origin
   if (/^\/(cars|stations)/.test(path)) return 'cars'
   if (/^\/saved/.test(path)) return 'saved'
   if (/^\/visited/.test(path)) return 'visited'
+  if (/^\/map/.test(path)) return 'map'
   return 'discover'
 }
 const tabs: { id: Tab; title: string; icon: LucideIcon }[] = [
   { id: 'discover', title: '見つける', icon: House },
   { id: 'saved', title: '行きたい', icon: Heart },
   { id: 'visited', title: '行ったところ', icon: MapPinCheck },
-  { id: 'cars', title: '車を探す', icon: Map },
-  { id: 'profile', title: 'マイページ', icon: UserRound },
+  { id: 'map', title: '地図で見る', icon: Map },
+  { id: 'cars', title: '車を探す', icon: CarFront },
 ]
 export function BottomNavigation() {
   const navigate = useNavigate()

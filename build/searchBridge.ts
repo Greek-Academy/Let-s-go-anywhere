@@ -26,10 +26,13 @@ export function searchBridgeMiddleware(port = 4181): Connect.NextHandleFunction 
         'compare',
         'routes',
         'rest-stops',
+        'saved-location',
       ].includes(endpoint)
     )
       return send(404, { error: '見つかりません。' })
-    const search = ['search', 'compare', 'routes', 'rest-stops'].includes(endpoint)
+    const search = ['search', 'compare', 'routes', 'rest-stops', 'saved-location'].includes(
+      endpoint,
+    )
     if (req.method !== (search ? 'POST' : 'GET'))
       return send(405, { error: 'この操作は利用できません。' })
     if (
