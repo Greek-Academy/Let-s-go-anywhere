@@ -83,6 +83,7 @@ function fixture(options = {}) {
     }
     if (url === 'https://routes.googleapis.com/directions/v2:computeRoutes') {
       await options.wait?.()
+      if (options.restRoutes) return Response.json({ routes: options.restRoutes })
       return options.routeFailure
         ? new Response('private-route-error', { status: 403 })
         : Response.json({
@@ -122,11 +123,14 @@ function fixture(options = {}) {
     ANTHROPIC_API_KEY: 'private-anthropic-test',
     SEARCH_ENABLED: 'true',
     GOOGLE_ROUTES_API_KEY: 'private-routes-test',
+    GOOGLE_PLACES_API_KEY: 'private-places-test',
   }
   const send = (uid, path = 'compare', changes = {}) =>
     app.fetch(
       new Request(`https://worker.example/api/spot-search/${path}`, {
-        method: ['compare', 'saved-location', 'routes'].includes(path) ? 'POST' : 'GET',
+        method: ['compare', 'routes', 'rest-stops', 'saved-location'].includes(path)
+          ? 'POST'
+          : 'GET',
         headers: {
           Origin: origin,
           Authorization: `Bearer ${token(uid, changes.claims, time)}`,
@@ -134,7 +138,7 @@ function fixture(options = {}) {
           'X-Test-Code': code,
           ...changes.headers,
         },
-        ...(['compare', 'saved-location', 'routes'].includes(path)
+        ...(['compare', 'routes', 'rest-stops', 'saved-location'].includes(path)
           ? { body: JSON.stringify(changes.query ?? query) }
           : {}),
         ...changes.request,
@@ -629,4 +633,48 @@ test('route failures release the account lease without retries or provider discl
   }
   assert.equal(f.paid().length, 2)
   assert.equal((await f.send('route-user')).status, 200)
+})
+
+test('authenticated rest stops preserve search restoration and require keys, consent, valid input and the stop switch', async () => {
+  const f = fixture({ restRoutes: [] })
+  await f.send('rest-user')
+  const before = await (await f.send('rest-user', 'comparison-result')).json()
+  const response = await f.send('rest-user', 'rest-stops', { query: routeQuery })
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.deepEqual((await response.json()).slots, [])
+  assert.deepEqual(await (await f.send('rest-user', 'comparison-result')).json(), before)
+  assert.doesNotMatch(
+    JSON.stringify(f.database.prepare('SELECT * FROM attempts').all()),
+    /検証公園|slots|private-places/,
+  )
+  const count = f.paid().length
+  assert.equal(
+    (
+      await f.send('rest-user', 'rest-stops', {
+        query: routeQuery,
+        headers: { 'X-Test-Code': 'bad' },
+      })
+    ).status,
+    403,
+  )
+  assert.equal(
+    (await f.send('rest-user', 'rest-stops', { query: { ...routeQuery, privateMemo: 'x' } }))
+      .status,
+    400,
+  )
+  f.env.GOOGLE_PLACES_API_KEY = ''
+  assert.equal((await f.send('rest-user', 'rest-stops', { query: routeQuery })).status, 503)
+  f.env.GOOGLE_PLACES_API_KEY = 'key'
+  f.env.SEARCH_ENABLED = 'false'
+  assert.equal((await f.send('rest-user', 'rest-stops', { query: routeQuery })).status, 503)
+  assert.equal(f.paid().length, count)
+})
+
+test('rest stop failures release the account lease and sanitize upstream errors', async () => {
+  const f = fixture({ routeFailure: true })
+  const response = await f.send('rest-user', 'rest-stops', { query: routeQuery })
+  assert.equal(response.status, 502)
+  assert.doesNotMatch(await response.text(), /private-route/)
+  assert.equal((await f.send('rest-user')).status, 200)
 })
