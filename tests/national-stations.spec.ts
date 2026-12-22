@@ -120,7 +120,7 @@ test('Hamamatsucho and nationwide map/list searches, pagination, filtering, deta
       .map((station) => station.name),
   )
   expect(titles.every((title) => toyotaNames.has(title))).toBe(true)
-  await page.getByRole('button', { name: '地図で見る', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: '地図で見る', exact: true }).click()
   await page.reload()
   await expect(page.getByRole('button', { name: '車の事業者フィルター' })).toHaveClass(/has-filter/)
 })

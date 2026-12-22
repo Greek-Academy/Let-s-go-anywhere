@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { createInitialState } from '../../src/state/model'
 import type { WebSpot } from '../../src/domain/webSearch'
+import { webDestination } from '../../src/domain/visitedPlaces'
+import { position } from '../../tests/helpers/savedMap'
 
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8086'
@@ -197,7 +199,7 @@ test('two accounts and a guest: private -> publish -> search/save/like -> update
   }
 })
 
-test('publishing a saved place preserves its local reservation and exports only the public snapshot', async ({
+test('publishing a saved place preserves its local reservation, map and rating and exports only the public snapshot', async ({
   page,
   request,
 }) => {
@@ -221,6 +223,9 @@ test('publishing a saved place preserves its local reservation and exports only 
   const state = createInitialState()
   state.onboarded = true
   state.savedWebSpots = [spot]
+  state.visitedPlaces = [{ ...webDestination(spot), recordedAt: spot.retrievedAt, rating: 5 }]
+  state.placeLocations = [{ recordKey: `web_${spot.id}`, location: position(1) }]
+  state.savedMap = { ...state.savedMap, filter: 'visited', ratings: [5], zoom: 16 }
   await page.addInitScript((initial) => {
     if (!localStorage.getItem('driveplus.mock.v1'))
       localStorage.setItem('driveplus.mock.v1', JSON.stringify(initial))
@@ -268,6 +273,9 @@ test('publishing a saved place preserves its local reservation and exports only 
   )
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!))
   expect(stored.savedWebSpots[0].reservation).toEqual(spot.reservation)
+  expect(stored.visitedPlaces).toEqual(state.visitedPlaces)
+  expect(stored.placeLocations).toEqual(state.placeLocations)
+  expect(stored.savedMap).toEqual(state.savedMap)
   expect(routeRequests).toEqual([])
 })
 

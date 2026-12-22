@@ -15,8 +15,8 @@ test('retired URLs lead to home without a referral form or a back loop', async (
     '見つける',
     '行きたい',
     '行ったところ',
+    '地図で見る',
     '車を探す',
-    'マイページ',
   ])
   for (const path of [
     '/schools',
