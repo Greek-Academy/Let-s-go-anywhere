@@ -8,6 +8,7 @@ type Entry = {
   pending?: Promise<RestStopResult>
   controller: AbortController
   timer?: ReturnType<typeof setTimeout>
+  originExpiresAt?: number
 }
 const cache = new Map<string, Entry>()
 function discard(key: string) {
@@ -27,13 +28,21 @@ if (typeof window !== 'undefined') {
 export function cachedRestStops(query: RouteQuery): Entry | undefined {
   const key = JSON.stringify(query)
   const entry = cache.get(key)
-  if (entry?.result && !restStopsAreFresh(entry.result)) {
+  if (
+    entry &&
+    ((entry.result && !restStopsAreFresh(entry.result)) ||
+      (entry.originExpiresAt !== undefined && entry.originExpiresAt <= Date.now()))
+  ) {
     discard(key)
     return
   }
   return entry
 }
-export function requestRestStops(query: RouteQuery, refresh = false): Promise<RestStopResult> {
+export function requestRestStops(
+  query: RouteQuery,
+  refresh = false,
+  originExpiresAt?: number,
+): Promise<RestStopResult> {
   const key = JSON.stringify(query)
   const existing = cachedRestStops(query)
   if (existing?.pending) return existing.pending
@@ -44,8 +53,16 @@ export function requestRestStops(query: RouteQuery, refresh = false): Promise<Re
     discard(oldest)
   }
   const controller = new AbortController()
-  const entry: Entry = { controller }
+  const entry: Entry = { controller, originExpiresAt }
   cache.set(key, entry)
+  // A late lookup must not extend the original GPS fix's ten-minute lifetime.
+  if (originExpiresAt !== undefined)
+    entry.timer = setTimeout(
+      () => {
+        if (cache.get(key) === entry) discard(key)
+      },
+      Math.max(0, originExpiresAt - Date.now()),
+    )
   entry.pending = (async () => {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(100000)])
     try {
@@ -86,11 +103,15 @@ export function requestRestStops(query: RouteQuery, refresh = false): Promise<Re
       controller.signal.throwIfAborted()
       entry.result = result
       entry.pending = undefined
+      clearTimeout(entry.timer)
       entry.timer = setTimeout(
         () => {
           if (cache.get(key) === entry) discard(key)
         },
-        Math.max(0, Date.parse(result.expiresAt) - Date.now()),
+        Math.max(
+          0,
+          Math.min(Date.parse(result.expiresAt), originExpiresAt ?? Infinity) - Date.now(),
+        ),
       )
       return result
     } catch (error) {

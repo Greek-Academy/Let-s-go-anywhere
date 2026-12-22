@@ -268,3 +268,32 @@ test('a saved place without its search origin offers origin selection without sp
   await expect(page).toHaveURL(/#\/discover$/)
   expect(calls).toBe(0)
 })
+
+test('a late lookup never extends GPS retention and reacquiring the same location cannot revive it', async ({
+  page,
+}) => {
+  let calls = 0
+  await page.clock.install()
+  await page.route('**/api/spot-search/rest-stops', async (r) => {
+    calls++
+    return r.fulfill({ json: result(7200, await page.evaluate(() => Date.now())) })
+  })
+  await enter(page)
+  await page.clock.fastForward(240000)
+  await panel(page).getByRole('button', { name: '道中の休憩候補を探す' }).click()
+  await expect(panel(page).getByRole('listitem')).toHaveCount(3)
+  await page.clock.fastForward(360001)
+  await expect(panel(page).getByText(/検索に使った出発地を確認できません/)).toBeVisible()
+  await panel(page).getByRole('button', { name: '出発地を選ぶ', exact: true }).click()
+  await page.getByRole('button', { name: '現在地からドライブ先を探す', exact: true }).click()
+  await page.getByRole('button', { name: '現在地を取得して検索', exact: true }).click()
+  await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
+  await cards(page)
+    .first()
+    .getByRole('button', { name: /の詳細を見る/ })
+    .click()
+  await expect(panel(page).getByRole('listitem')).toHaveCount(0)
+  await panel(page).getByRole('button', { name: '道中の休憩候補を探す' }).click()
+  await expect(panel(page).getByRole('listitem')).toHaveCount(3)
+  expect(calls).toBe(2)
+})

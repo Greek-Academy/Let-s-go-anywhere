@@ -8,6 +8,7 @@ import { restStopLabels, restStopsAreFresh } from '../domain/restStops'
 import type { RestStop, RestStopResult } from '../domain/restStops'
 import { railStation, stationLabel } from '../domain/railStations'
 import { sameCenter } from '../domain/discoveryLocation'
+import { locationLifetime } from '../domain/nearbyStations'
 import { travelTimeLabel } from '../domain/driveSearch'
 import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
 import { cachedRestStops, requestRestStops } from '../state/restStopCache'
@@ -36,6 +37,7 @@ export function RestStops({ spot, query }: { spot: WebSpot; query?: WebSearchRes
     <RestStopPanel
       key={JSON.stringify(request)}
       query={request}
+      originExpiresAt={fix ? fix.timestamp + locationLifetime : undefined}
       originLabel={station ? stationLabel(station) : '検索に使った現在地の周辺'}
     />
   )
@@ -69,7 +71,15 @@ function RestStopArtwork({ stop }: { stop: RestStop }) {
     </span>
   )
 }
-function RestStopPanel({ query, originLabel }: { query: RouteQuery | null; originLabel: string }) {
+function RestStopPanel({
+  query,
+  originLabel,
+  originExpiresAt,
+}: {
+  query: RouteQuery | null
+  originLabel: string
+  originExpiresAt?: number
+}) {
   const navigate = useNavigate()
   const [result, setResult] = useState<RestStopResult | null>(() =>
     query ? (cachedRestStops(query)?.result ?? null) : null,
@@ -137,7 +147,7 @@ function RestStopPanel({ query, originLabel }: { query: RouteQuery | null; origi
     if (!query || pending) return
     setError('')
     setResult(null)
-    setPending(requestRestStops(query, incomplete))
+    setPending(requestRestStops(query, incomplete, originExpiresAt))
   }
   return (
     <section className="rest-stops" aria-label="道中のひと休み" aria-busy={Boolean(pending)}>
