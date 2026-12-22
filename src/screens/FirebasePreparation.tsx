@@ -38,7 +38,7 @@ export default function FirebasePreparation({
   children,
 }: {
   shared?: boolean
-  purpose?: 'sharing' | 'search'
+  purpose?: 'sharing' | 'search' | 'lists'
   children?: (uid: string, busy: boolean) => ReactNode
 }) {
   const [{ auth }] = useState(getFirebaseClient)
@@ -141,7 +141,13 @@ export default function FirebasePreparation({
       <Header
         back
         title={
-          purpose === 'search' ? 'AI検索の参加・ログイン' : shared ? '行きたいを共有' : '共有の準備'
+          purpose === 'lists'
+            ? 'リストのログイン'
+            : purpose === 'search'
+              ? 'AI検索の参加・ログイン'
+              : shared
+                ? '行きたいを共有'
+                : '共有の準備'
         }
       />
       <div className="page-pad">
@@ -172,11 +178,13 @@ export default function FirebasePreparation({
                     : 'Firebase接続の検証版'}
               </strong>
               <p>
-                {purpose === 'search'
-                  ? '招待された方のAI検索テストです。メール確認と参加コードで利用できます。'
-                  : shared
-                    ? '招待した相手と、選んだ候補だけを共有します。参加にはメール確認と作成者の承認が必要です。'
-                    : '自分だけの準備リストです。共有に使う場合は、共有リスト画面で名前と色を選んでコピーできます。'}
+                {purpose === 'lists'
+                  ? 'リストの保存・いいね・公開には、メール確認済みのアカウントでログインしてください。検索・閲覧はログインせず利用できます。'
+                  : purpose === 'search'
+                    ? '招待された方のAI検索テストです。メール確認と参加コードで利用できます。'
+                    : shared
+                      ? '招待した相手と、選んだ候補だけを共有します。参加にはメール確認と作成者の承認が必要です。'
+                      : '自分だけの準備リストです。共有に使う場合は、共有リスト画面で名前と色を選んでコピーできます。'}
               </p>
             </aside>
           </>

@@ -155,6 +155,50 @@ test('coincident pins offer every place and visit deletion preserves the wishlis
   expect((await stored(page)).visitedPlaces).toHaveLength(3)
 })
 
+test('saved link details coexist with the places and public lists entrance without losing map data', async ({
+  page,
+}) => {
+  const state = data()
+  state.links = [
+    {
+      id: 'map-link',
+      title: '地図から開く保存リンク',
+      url: 'https://example.com/map-link',
+      source: 'web',
+      addedAt: '2026-12-08T03:00:00.000Z',
+    },
+  ]
+  state.placeLocations.push({ recordKey: 'link_map-link', location: position(5) })
+  await seed(page, state)
+  await target(page, '行きたい').click()
+  await count(page, 3)
+  await selectFromList(page, '地図から開く保存リンク')
+  await page.getByRole('button', { name: '詳細を見る', exact: true }).click()
+  await expect(page).toHaveURL(/#\/saved\?link=map-link$/)
+  await expect(page.getByRole('dialog')).toContainText('地図から開く保存リンク')
+  await expect(page.getByRole('link', { name: '元のページを開く', exact: true })).toHaveAttribute(
+    'href',
+    'https://example.com/map-link',
+  )
+  await page.getByRole('button', { name: 'アプリに戻る', exact: true }).click()
+  await page.getByRole('button', { name: '場所・リストを探す', exact: true }).click()
+  await expect(page.getByRole('dialog').getByLabel('場所の名前')).toBeVisible()
+  await page.getByRole('dialog').getByRole('tab', { name: 'みんなのリスト' }).click()
+  await expect(
+    page.getByText('この確認用画面では公開リストに接続していません。', { exact: false }),
+  ).toBeVisible()
+  await page.getByRole('navigation').getByRole('button', { name: '地図で見る' }).click()
+  await count(page, 3)
+  await page.reload()
+  await count(page, 3)
+  const after = await stored(page)
+  expect(after.savedMap.filter).toBe('saved')
+  expect(after.links).toEqual(state.links)
+  expect(after.savedWebSpots).toEqual(state.savedWebSpots)
+  expect(after.visitedPlaces).toEqual(state.visitedPlaces)
+  expect(after.placeLocations).toEqual(state.placeLocations)
+})
+
 test.afterEach(async ({ page }, info) => {
   if (info.status === 'passed' && page.url() !== 'about:blank')
     await info.attach('操作後の画面', {

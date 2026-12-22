@@ -12,7 +12,11 @@ import {
 } from 'firebase/firestore'
 import type { APIRequestContext, Page, BrowserContext } from '@playwright/test'
 const password = 'Sharing-only-test-123!'
-const endpoint = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/'
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
+const firestorePort = Number(
+  (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8086').split(':')[1],
+)
+const endpoint = `http://${authHost}/identitytoolkit.googleapis.com/v1/`
 async function account(request: APIRequestContext) {
   const email = `shared-${crypto.randomUUID()}@example.test`
   const made = await request.post(`${endpoint}accounts:signUp?key=demo`, {
@@ -216,8 +220,8 @@ test('duplicate additions converge, stale edits retain input, reload and logout 
     )
     const auth = getAuth(app),
       db = getFirestore(app)
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-    connectFirestoreEmulator(db, '127.0.0.1', 8086)
+    connectAuthEmulator(auth, `http://${authHost}`, { disableWarnings: true })
+    connectFirestoreEmulator(db, '127.0.0.1', firestorePort)
     try {
       await signInWithEmailAndPassword(auth, a, password)
       const match = page.url().match(/list\/([a-f0-9]+)\/item\/([a-f0-9]+)/)!

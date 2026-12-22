@@ -27,9 +27,11 @@ import { PrimaryButton, BottomSheet } from './ui'
 export function PlaceSearch({
   onClose,
   purpose,
+  onFindLists,
 }: {
   onClose: () => void
   purpose: 'visited' | 'saved'
+  onFindLists?: () => void
 }) {
   const { state, update, toast, storageProtected, memoryOnly } = useApp()
   const navigate = useNavigate()
@@ -143,6 +145,16 @@ export function PlaceSearch({
       title={purpose === 'visited' ? '行った場所を検索' : '行きたい場所を検索'}
       onClose={onClose}
     >
+      {onFindLists && (
+        <div className="segmented public-search-tabs" role="tablist" aria-label="検索対象">
+          <button type="button" role="tab" aria-selected="true">
+            場所
+          </button>
+          <button type="button" role="tab" aria-selected="false" onClick={onFindLists}>
+            みんなのリスト
+          </button>
+        </div>
+      )}
       <p className="body-copy">
         {purpose === 'visited'
           ? '場所の名前で探して、所在地を確かめて追加できます。「いいね」していない場所も選べます。'
