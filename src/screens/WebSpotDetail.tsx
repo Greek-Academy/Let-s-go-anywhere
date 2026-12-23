@@ -14,7 +14,7 @@ import { RecommendationBadges, RecommendationFeatures } from '../components/Reco
 import { providerNames } from '../domain/recommendations'
 import { ShareCandidateButton } from '../sharing/components'
 import { fromWebSpot } from '../sharing/candidates'
-import { ArrowLeft, ArrowRight, CarFront, Heart } from 'lucide-react'
+import { ArrowLeft, Heart } from 'lucide-react'
 import { useRef } from 'react'
 import type { WebSpot } from '../domain/webSearch'
 import { sameWebSpot } from '../domain/webSearch'
@@ -43,7 +43,7 @@ import {
 
 export function WebSpotDetail() {
   const { id } = useParams()
-  const { state, update, storageProtected } = useApp()
+  const { state, storageProtected } = useApp()
   const { result, personal, toggleSaved, savedSpots } = useWebSearch()
   const navigate = useNavigate()
   const location = useLocation()
@@ -179,33 +179,6 @@ export function WebSpotDetail() {
           この端末に保存します。保存しても確認済み情報には変わりません。
         </p>
         <ShareCandidateButton candidate={fromWebSpot(spot)} />
-        <div className="divider" />
-        <SectionHeading
-          title="このお出かけに向けて"
-          subtitle="知識や気になることを、自分のペースで整理しましょう。"
-        />
-        <PrimaryButton
-          icon={ArrowRight}
-          onClick={() => {
-            update((s) => ({ ...s, memo: { ...s.memo, goal: spot.name } }))
-            navigate('/check', { state: { tab: location.state?.tab || 'discover' } })
-          }}
-        >
-          運転の準備を確認
-        </PrimaryButton>
-        <PrimaryButton
-          icon={CarFront}
-          variant="secondary"
-          onClick={() => {
-            update((s) => ({
-              ...s,
-              map: { ...s.map, area: s.profile.area, query: '', selected: null },
-            }))
-            navigate('/cars')
-          }}
-        >
-          出発地で車を探す
-        </PrimaryButton>
       </div>
     </div>
   )
