@@ -57,21 +57,22 @@ test('GPS starts one search, ten time-labelled cards; modes are independent and 
   const layout = await page.evaluate(() => {
     const feed = document.querySelector('.drive-home-feed')!.getBoundingClientRect()
     const intro = document.querySelector('.drive-results-intro')!.getBoundingClientRect()
+    const tabs = document.querySelector('.discover-tabs')!.getBoundingClientRect()
     const firstCard = document.querySelector('.web-spot-card')!.getBoundingClientRect()
     const controls = document.querySelector('.drive-home-controls')!
     const cards = document.querySelectorAll('.web-spot-card')
     const last = cards[cards.length - 1]
     const bottom = document.querySelector('.bottom-nav')?.getBoundingClientRect().top ?? innerHeight
     return {
-      afterFeedStart: intro.top >= feed.top && firstCard.top >= intro.bottom,
-      gap: firstCard.top - intro.bottom,
+      ordered: intro.bottom <= tabs.top && tabs.bottom <= feed.top && firstCard.top >= feed.top,
+      gap: firstCard.top - tabs.bottom,
       visible: firstCard.top < bottom,
       controlsAfterCards: !!(
         last.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING
       ),
     }
   })
-  expect(layout.afterFeedStart).toBe(true)
+  expect(layout.ordered).toBe(true)
   expect(layout.gap).toBeLessThan(32)
   expect(layout.visible).toBe(true)
   expect(layout.controlsAfterCards).toBe(true)
