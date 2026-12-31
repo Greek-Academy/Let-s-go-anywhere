@@ -59,6 +59,35 @@ const switchTab = (page: Page, name = 'あなたへのおすすめ') =>
   page.getByRole('tab', { name, exact: true }).click()
 const completed = (page: Page) =>
   expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
+async function expectIntroAboveTabs(page: Page, personal = false) {
+  await expect(page.getByRole('heading', { name: /^次のドライブ、\s*ここから。$/ })).toBeVisible()
+  await expect(page.locator('.drive-results-intro')).toHaveCount(1)
+  await expect(page.locator('.drive-results-kicker')).toHaveText(
+    personal ? 'あなたの「好き」から' : '選んだ趣味から',
+  )
+  if (personal) {
+    await expect(page.locator('.drive-results-caption')).toContainText(
+      '「行きたい」と行った場所・評価',
+    )
+    await expect(page.locator('.drive-results-distance')).toHaveCount(0)
+  }
+  const layout = await page.evaluate(() => {
+    const intro = document.querySelector('.drive-results-intro')!.getBoundingClientRect()
+    const tabs = document.querySelector('[role="tablist"]')!.getBoundingClientRect()
+    const content = document
+      .querySelector('[role="tabpanel"]:not([hidden])')!
+      .getBoundingClientRect()
+    const buttons = [...document.querySelectorAll('[role="tab"]')].map((el) =>
+      el.getBoundingClientRect(),
+    )
+    return {
+      ordered: intro.bottom <= tabs.top && tabs.bottom <= content.top,
+      horizontal: buttons[0].top === buttons[1].top && buttons[0].right <= buttons[1].left,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    }
+  })
+  expect(layout).toEqual({ ordered: true, horizontal: true, fits: true })
+}
 test.afterEach(async ({ page }, info) => {
   if (info.status === 'passed')
     await info.attach('通常検索と好みのおすすめ', {
@@ -82,6 +111,7 @@ test('tabs separate ordinary search from balanced personal results and retain de
     'true',
   )
   await expect(panel(page)).toBeHidden()
+  await expectIntroAboveTabs(page)
   await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('海を眺めたい')
   const titles = await normalCards(page).locator('h3').allTextContents()
   if (process.env.DRIVEPLUS_CAPTURE_TABS && info.project.name === 'mobile') {
@@ -95,6 +125,7 @@ test('tabs separate ordinary search from balanced personal results and retain de
   await expect(page.getByRole('tabpanel', { name: '通常検索', exact: true })).toBeHidden()
   await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toBeHidden()
   await expect(panel(page).locator('.web-spot-card')).toHaveCount(6)
+  await expectIntroAboveTabs(page, true)
   for (const group of ['ご飯・カフェ', 'お出かけスポット'])
     await expect(
       panel(page).getByRole('region', { name: group, exact: true }).locator('.web-spot-card'),
@@ -109,6 +140,7 @@ test('tabs separate ordinary search from balanced personal results and retain de
   await switchTab(page, '通常検索')
   await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toHaveValue('海を眺めたい')
   expect(await normalCards(page).locator('h3').allTextContents()).toEqual(titles)
+  await expectIntroAboveTabs(page)
   await page.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
   await page.getByRole('button', { name: '海を見たい', exact: true }).click()
   await switchTab(page)
@@ -131,6 +163,7 @@ test('tabs separate ordinary search from balanced personal results and retain de
   )
   await expect(panel(page).locator('.personal-recommendation-label')).toHaveCount(6)
   await page.setViewportSize({ width: 320, height: 568 })
+  await expectIntroAboveTabs(page, true)
   expect(await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   for (const tab of await page.getByRole('tab').all()) {
     const box = await tab.boundingBox()
@@ -174,6 +207,7 @@ test('no history sends only ordinary search; liking or editing hobbies waits unt
   await completed(page)
   await switchTab(page)
   await expect(panel(page)).toContainText('おすすめが育ちます')
+  await expectIntroAboveTabs(page, true)
   expect(queries).toHaveLength(1)
   await switchTab(page, '通常検索')
   await normalCards(page)
@@ -221,6 +255,7 @@ test('delayed or failed personal search leaves normal cards usable and never ret
   await expect(normalCards(page)).toHaveCount(10)
   await switchTab(page)
   await expect(panel(page)).toContainText('先に届いた結果')
+  await expectIntroAboveTabs(page, true)
   await switchTab(page, '通常検索')
   await expect(normalCards(page).first()).toBeVisible()
   await switchTab(page)
@@ -228,6 +263,7 @@ test('delayed or failed personal search leaves normal cards usable and never ret
   release!()
   await completed(page)
   await expect(panel(page).getByRole('alert')).toContainText('おすすめの接続を確認できませんでした')
+  await expectIntroAboveTabs(page, true)
   await expect(normalCards(page)).toHaveCount(10)
   await page.getByRole('navigation').getByRole('button', { name: '行きたい', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name: '見つける', exact: true }).click()
@@ -257,6 +293,7 @@ test('zero or duplicate-only personal results show no fabricated recommendations
   await completed(page)
   await switchTab(page)
   await expect(panel(page)).toContainText('別の候補が見つかりませんでした')
+  await expectIntroAboveTabs(page, true)
   await expect(panel(page).locator('.web-spot-card')).toHaveCount(0)
   await expect(normalCards(page)).toHaveCount(10)
   expect(await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)

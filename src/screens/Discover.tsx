@@ -54,6 +54,7 @@ import { ArrivalTeaser } from './Arrival'
 import { EventCard } from '../components/Cards'
 import { useWebSearch } from '../state/WebSearchState'
 import { WebSearchResults } from '../components/WebSearchResults'
+import { DiscoverIntro } from '../components/DiscoverIntro'
 import { PersonalRecommendations } from '../components/PersonalRecommendations'
 import { DriveGuideEntry } from './DriveGuide'
 import {
@@ -347,6 +348,7 @@ export function Discover() {
       <Header />
       <div className="page-pad">
         <h1 className="sr-only">見つける</h1>
+        <DiscoverIntro />
         <div className="discover-tabs" role="tablist" aria-label="見つけるの表示">
           {(
             [

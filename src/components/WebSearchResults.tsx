@@ -6,7 +6,6 @@ import { useWebSearch } from '../state/WebSearchState'
 import { useApp } from '../state/AppState'
 import { WebSpotCard } from './WebSpotCard'
 import { EmptyState } from './ui'
-import { CarFront, Compass } from 'lucide-react'
 import { PromotedSpotResults, PromotedSpotStatus } from './PromotedSpotResults'
 import { excludePromotedDuplicates } from '../domain/promotedSpots'
 import type { matchingPromotedSpots, PromotedSpot } from '../domain/promotedSpots'
@@ -39,9 +38,6 @@ export function WebSearchResults({
   const result = rawResult
     ? { ...rawResult, spots: visibleWebSpots(ordinaryCandidates, state.hiddenWebSpots) }
     : null
-  // Describe the displayed result, even when the user has since edited the next search.
-  const query = result?.query ?? submittedQuery
-  const drive = query?.drive
   // Reveal the whole list when ordinary results arrive. `loading` also covers
   // the optional personal search, which must not delay these cards.
   const leadingCards =
@@ -50,41 +46,8 @@ export function WebSearchResults({
     ) : undefined
   const hasCards = Boolean(result?.spots.length || leadingCards)
   const allHidden = Boolean(result && !hasCards && (ordinaryCandidates.length || promotedHidden))
-  const fromHobbies = drive?.mode === 'default' && drive.hobbies.length > 0
-  const basis = fromHobbies
-    ? '選んだ趣味から'
-    : drive?.mode === 'conditions'
-      ? '選んだ気分・条件から'
-      : drive?.mode === 'default'
-        ? '出発地から'
-        : 'あなたの希望から'
   return (
     <section className="web-search-results" aria-label="Web検索の結果" aria-busy={loading}>
-      {hasCards && query?.purpose !== 'events' && drive?.mode !== 'events' && (
-        <header className="drive-results-intro">
-          <p className="drive-results-kicker">
-            <span className="drive-results-symbol" aria-hidden="true">
-              <Compass size={14} strokeWidth={1.7} />
-            </span>
-            {basis}
-            <span className="drive-results-rule" aria-hidden="true" />
-          </p>
-          <h2>
-            <span>次のドライブ、</span>
-            <span className="drive-results-accent">ここから。</span>
-          </h2>
-          {drive ? (
-            <p className="drive-results-distance">
-              <CarFront size={15} strokeWidth={1.7} aria-hidden="true" />
-              <span>
-                片道 <strong>{drive.duration}</strong> を目安に
-              </span>
-            </p>
-          ) : (
-            <p className="drive-results-caption">立ち寄りたいスポットを集めました。</p>
-          )}
-        </header>
-      )}
       {result && promotedSearch && <PromotedSpotStatus />}
       {result?.kind === 'comparison' ? (
         <ComparisonResults result={result} leadingCards={leadingCards} allHidden={allHidden} />

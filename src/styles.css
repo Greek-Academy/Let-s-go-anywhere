@@ -2175,15 +2175,6 @@ small {
   margin-bottom: 12px;
   font-size: 17px;
 }
-.personal-recommendation-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--teal);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  margin-bottom: 10px;
-}
 .personal-recommendation-label {
   display: inline-flex;
   align-items: center;
@@ -4986,7 +4977,6 @@ small {
 }
 
 .drive-home-feed {
-  padding-top: 12px;
   scroll-margin-top: 12px;
 }
 .drive-home-controls {

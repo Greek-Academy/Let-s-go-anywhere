@@ -1,6 +1,5 @@
 import { visibleWebSpots } from '../domain/hiddenSpots'
 import { seasonalEmptyMessage } from '../domain/seasonalSearch'
-import { Sparkles } from 'lucide-react'
 import { useApp } from '../state/AppState'
 import { useWebSearch } from '../state/WebSearchState'
 import { newPreferenceCandidates } from '../domain/placePreferences'
@@ -35,13 +34,6 @@ export function PersonalRecommendations({
       aria-label={PREFERENCE_CARD_LABEL}
       aria-busy={loading}
     >
-      <header className="drive-results-intro">
-        <span className="personal-recommendation-eyebrow">
-          <Sparkles size={16} aria-hidden="true" /> FOR YOU
-        </span>
-        <h2>あなたの「好き」から、次の行き先へ。</h2>
-        <p>「行きたい」と行った場所・評価をもとに、ご飯や次のお出かけ先を探します。</p>
-      </header>
       {loading && !personal?.result ? (
         <p className="personal-recommendation-note" role="status">
           好みに合いそうな場所を探しています。「通常検索」では先に届いた結果をご覧いただけます。
