@@ -43,6 +43,7 @@ PCの既存プレビュー枠でも同じ順序で表示されます。
 - `npm run format:check`: 成功。
 - `npm run build`: 型チェックとビルド成功。既存の大きなチャンクについての警告は継続しています。
 - 次の関連ブラウザテスト: 66件成功（PC Chromium、モバイル幅Chromium、モバイル幅WebKit）。通信は既存のサンプル・モックを使用しています。
+- 紹介スポットの関連ブラウザテスト: 9件成功（同じ3ブラウザ構成）。既存DBと異なるポートの一時Auth / Firestore Emulatorで実行し、通常結果との同時表示、検索待機・失敗・通常候補なしでも導入がタブの上にあることを確認しました。既存のローカルDBは初期化していません。
 
 ```sh
 CI=true PLAYWRIGHT_DISCOVERY_PORT=5278 PLAYWRIGHT_DISCOVERY_BACKEND_PORT=4283 \

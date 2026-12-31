@@ -84,6 +84,16 @@ async function searchCafe(page: Page) {
   if ((await cafe.getAttribute('aria-pressed')) !== 'true') await cafe.click()
   await page.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
 }
+async function expectDiscoveryIntro(page: Page) {
+  const intro = page.locator('.drive-results-intro')
+  await expect(intro).toHaveCount(1)
+  await expect(intro).toBeVisible()
+  await expect(intro).toContainText('次のドライブ、ここから。')
+  const introBox = (await intro.boundingBox())!
+  const tabsBox = (await page.getByRole('tablist', { name: '見つけるの表示' }).boundingBox())!
+  expect(introBox.y + introBox.height).toBeLessThanOrEqual(tabsBox.y)
+  return intro
+}
 
 test.beforeEach(async ({ context, request }) => {
   await blockExternal(context)
@@ -143,9 +153,7 @@ test('registration survives reload; independent visitor sees only published in-r
       visitor.getByText('架空サンプルで接続を確認中です。実検索・API費用は発生しません。'),
     ).toBeVisible()
     const results = visitor.getByRole('region', { name: 'Web検索の結果', exact: true })
-    const intro = results.locator(':scope > .drive-results-intro')
-    await expect(intro).toHaveCount(1)
-    await expect(intro).toContainText('次のドライブ、ここから。')
+    const intro = await expectDiscoveryIntro(visitor)
     await expect(intro).toContainText(/片道\s*1〜5時間\s*を目安に/)
     const cards = results.locator('.comparison-results > .event-list > article')
     await expect(cards).toHaveCount(11)
@@ -270,7 +278,7 @@ test('introductions wait for ordinary results, including retries, without waitin
     await expect(results.getByRole('status')).toContainText('候補を探しています。')
     await expect(results.locator('.promoted-spot-card')).toHaveCount(0)
     await expect(results.locator('.web-spot-card')).toHaveCount(0)
-    await expect(results.locator('.drive-results-intro')).toHaveCount(0)
+    await expectDiscoveryIntro(visitor)
   }
   const deliverSample = async () => {
     const route = pending.shift()!
@@ -288,7 +296,7 @@ test('introductions wait for ordinary results, including retries, without waitin
     await expect(cards.first()).toHaveClass(/promoted-spot-card/)
     await expect(cards.nth(1)).toHaveClass(/web-spot-card/)
     await expect(results).toHaveAttribute('aria-busy', 'false')
-    // A new search clears both kinds of card; a failure cannot reveal only an introduction.
+    // A new search clears both kinds of card; a failure cannot reveal a registered venue alone.
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expectWaiting()
     await pending.shift()!.fulfill({
@@ -300,7 +308,7 @@ test('introductions wait for ordinary results, including retries, without waitin
       '検索結果を受け取れませんでした',
     )
     await expect(results.locator('.promoted-spot-card')).toHaveCount(0)
-    await expect(results.locator('.drive-results-intro')).toHaveCount(0)
+    await expectDiscoveryIntro(visitor)
 
     // Results appear together even while background status work keeps `loading` true.
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
@@ -312,7 +320,7 @@ test('introductions wait for ordinary results, including retries, without waitin
     await expect(cards).toHaveCount(11)
     await expect(cards.first()).toHaveClass(/promoted-spot-card/)
     await expect(cards.nth(1)).toHaveClass(/web-spot-card/)
-    await expect(results.locator(':scope > .drive-results-intro')).toHaveCount(1)
+    await expectDiscoveryIntro(visitor)
     holdStatus = false
     await pendingStatus.shift()!.continue()
     await expect(results).toHaveAttribute('aria-busy', 'false')
@@ -363,8 +371,7 @@ test('nearby introductions remain visible when ordinary search has no results', 
     await searchCafe(visitor)
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(visitor.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
-    const intro = visitor.locator('.web-search-results > .drive-results-intro')
-    await expect(intro).toContainText('次のドライブ、ここから。')
+    const intro = await expectDiscoveryIntro(visitor)
     await expect(visitor.locator('.comparison-results > .event-list > article')).toHaveCount(1)
     expect((await intro.boundingBox())!.y).toBeLessThan(
       (await visitor.locator('.promoted-spot-card').boundingBox())!.y,
