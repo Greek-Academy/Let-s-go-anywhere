@@ -1,4 +1,4 @@
-import { retainPlaceLocations } from '../domain/savedMap'
+import { retainPlaceLocations, restoreLocation } from '../domain/savedMap'
 import { clearRestStopCache } from './restStopCache'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -131,7 +131,19 @@ export function AppStateProvider({
       ...s,
       savedEvents: saved ? s.savedEvents.filter((v) => v !== id) : [...s.savedEvents, id],
     }))
-    toast(saved ? '行きたいから外しました' : '行きたいに保存しました')
+    const location = state.placeLocations.find((b) => b.recordKey === 'outing_' + id)
+    if (!saved) return toast('行きたいに保存しました')
+    toast('行きたいから外しました', {
+      label: '元に戻す',
+      run: () => {
+        update((s) =>
+          s.savedEvents.includes(id)
+            ? s
+            : restoreLocation({ ...s, savedEvents: [...s.savedEvents, id] }, location),
+        )
+        toast('行きたいに戻しました')
+      },
+    })
   }
   const toggleStation = (id: string) => {
     const saved = state.savedStations.includes(id)
@@ -139,7 +151,16 @@ export function AppStateProvider({
       ...s,
       savedStations: saved ? s.savedStations.filter((v) => v !== id) : [...s.savedStations, id],
     }))
-    toast(saved ? '車候補から外しました' : '車候補に保存しました')
+    if (!saved) return toast('車候補に保存しました')
+    toast('車候補から外しました', {
+      label: '元に戻す',
+      run: () => {
+        update((s) =>
+          s.savedStations.includes(id) ? s : { ...s, savedStations: [...s.savedStations, id] },
+        )
+        toast('車候補に戻しました')
+      },
+    })
   }
   const reset = async () => {
     if (memoryOnly) {

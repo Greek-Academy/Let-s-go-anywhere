@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { onIdTokenChanged } from 'firebase/auth'
 import { AppStateContext, useApp } from '../../state/AppState'
 import type { AppState, StateContext } from '../../state/AppState'
+import { restoreLocation } from '../../domain/savedMap'
 import { firebasePilot } from '../config'
 import { getFirebaseClient } from '../client'
 import { PersonalSyncController } from './controller'
@@ -58,15 +59,27 @@ function Connected({ device, children }: { device: StateContext; children: React
     auth.currentUser?.uid === controller.uid &&
     !!auth.currentUser?.emailVerified
   const view = enabled ? projectState(device.state, controller!.cache) : device.state
-  const latest = useRef({ device, view, controller, enabled })
-  latest.current = { device, view, controller, enabled }
+  // A persistent Undo belongs to the account and storage mode that created it.
+  // Login and enabling sync are separate transitions. Never replay a command across either.
+  const uid = auth.currentUser?.uid
+  const previousScope = useRef({ uid, controller, enabled })
+  useLayoutEffect(() => {
+    const old = previousScope.current
+    if (old.uid === uid && old.controller === controller && old.enabled === enabled) return
+    previousScope.current = { uid, controller, enabled }
+    if (device.messageAction) device.toast('')
+  }, [uid, controller, enabled, device.messageAction, device.toast])
+  const sameScope = () =>
+    auth.currentUser?.uid === uid &&
+    current.current === controller &&
+    enabled === Boolean(controller?.enabled && auth.currentUser?.emailVerified)
+  const latest = useRef(device)
+  latest.current = device
   const apply = (fn: (s: AppState) => AppState, durable: boolean) => {
-    const { device: local, controller: sync, enabled: active } = latest.current
-    if (!active || !sync || auth.currentUser?.uid !== sync.uid) {
-      if (durable) return local.updateAndSave(fn)
-      local.update(fn)
-      return Promise.resolve(true)
-    }
+    // A stale account callback must never fall back to writing to the guest key.
+    const local = latest.current
+    const sync = controller
+    if (!enabled || !sync || !sameScope()) return Promise.resolve(false)
     const before = projectState(local.state, sync.cache)
     let next: AppState
     try {
@@ -109,16 +122,35 @@ function Connected({ device, children }: { device: StateContext; children: React
         },
         updateAndSave: (fn) => apply(fn, true),
         toggleEvent: (id) => {
+          if (!sameScope() || device.storageProtected || controller?.readOnly) return
+          const saved = view.savedEvents.includes(id)
+          const binding = view.placeLocations.find((b) => b.recordKey === 'outing_' + id)
           void apply(
             (s) => ({
               ...s,
-              savedEvents: s.savedEvents.includes(id)
-                ? s.savedEvents.filter((v) => v !== id)
-                : [...s.savedEvents, id],
+              savedEvents: saved ? s.savedEvents.filter((v) => v !== id) : [...s.savedEvents, id],
             }),
             false,
           )
-          device.toast('保存状態を変更しました。同期状況は「個人データの同期」で確認できます。')
+          if (!saved) return device.toast('行きたいに保存しました')
+          device.toast('行きたいから外しました', {
+            label: '元に戻す',
+            run: async () => {
+              const ok = await apply(
+                (s) =>
+                  s.savedEvents.includes(id)
+                    ? s
+                    : restoreLocation({ ...s, savedEvents: [...s.savedEvents, id] }, binding),
+                true,
+              )
+              if (sameScope())
+                device.toast(
+                  ok
+                    ? '行きたいに戻しました'
+                    : '保存できませんでした。同期の状態を確認してください。',
+                )
+            },
+          })
         },
         reset: async () => {
           try {
@@ -131,9 +163,24 @@ function Connected({ device, children }: { device: StateContext; children: React
         },
       }
     : device
+  // Check the live auth state too, including the interval before React handles a user change.
+  const action = account.messageAction
+  const guarded = action
+    ? {
+        ...account,
+        messageAction: {
+          ...action,
+          run: () => {
+            if (!sameScope() || account.storageProtected || controller?.readOnly)
+              return device.toast('')
+            action.run()
+          },
+        },
+      }
+    : account
   return (
     <Context.Provider value={{ controller, enabled, email, guest: device.state }}>
-      <AppStateContext.Provider value={account}>{children}</AppStateContext.Provider>
+      <AppStateContext.Provider value={guarded}>{children}</AppStateContext.Provider>
     </Context.Provider>
   )
 }

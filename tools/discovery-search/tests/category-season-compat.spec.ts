@@ -173,6 +173,10 @@ test('category edits preserve seasonal snapshots while midnight filters both sea
   await page.addInitScript((value) => {
     if (!localStorage.getItem('driveplus.mock.v1'))
       localStorage.setItem('driveplus.mock.v1', JSON.stringify(value))
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'granted' }) },
+    })
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {

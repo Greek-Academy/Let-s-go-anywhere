@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Sparkles, X } from 'lucide-react'
 import { Brand } from '../components/ui'
 import { driveGuidePages } from '../data/driveGuide'
 import { useApp } from '../state/AppState'
+import { useWebSearch } from '../state/WebSearchState'
 import './driveGuide.css'
 
 const count = driveGuidePages.length
@@ -13,6 +14,7 @@ const number = (index: number) => String(index + 1).padStart(2, '0')
 export function DriveGuide({ introductory = false }: { introductory?: boolean }) {
   const { state } = useApp()
   const navigate = useNavigate()
+  const { needsParticipation } = useWebSearch()
   const location = useLocation()
   const initial =
     introductory && Number.isInteger(location.state?.guidePage)
@@ -22,6 +24,10 @@ export function DriveGuide({ introductory = false }: { introductory?: boolean })
   const pageRef = useRef(initial)
   const requestedPage = useRef<number | null>(null)
   const carousel = useRef<HTMLDivElement>(null)
+  const start = () =>
+    navigate(needsParticipation ? '/search/access' : '/onboarding/1', {
+      state: { fromGuide: true, guidePage: pageRef.current },
+    })
   const close = () => {
     if (location.state?.fromDiscover && window.history.state?.idx > 0) navigate(-1)
     else navigate('/discover', { replace: true })
@@ -157,6 +163,7 @@ export function DriveGuide({ introductory = false }: { introductory?: boolean })
             <p className="guide-caption">{item.caption}</p>
             {item.chips && (
               <div className="guide-chips">
+                <strong>例</strong>
                 {item.chips.map(({ icon: Icon, label }) => (
                   <span key={label}>
                     {Icon && <Icon size={14} aria-hidden="true" />}
@@ -168,7 +175,7 @@ export function DriveGuide({ introductory = false }: { introductory?: boolean })
             {item.query && (
               <p className="guide-query">
                 <Sparkles size={16} aria-hidden="true" />
-                {item.query}
+                入力例　{item.query}
               </p>
             )}
             {item.note && <p className="guide-footnote">{item.note}</p>}
@@ -191,34 +198,53 @@ export function DriveGuide({ introductory = false }: { introductory?: boolean })
             <b>{number(page)}</b> / {number(count - 1)}
           </span>
         </div>
-        <div className="guide-navigation">
-          <button
-            className="guide-back"
-            aria-label="前のページ"
-            disabled={page === 0}
-            onClick={() => go(pageRef.current - 1)}
-          >
-            <ArrowLeft size={19} />
-          </button>
-          <button
-            className="guide-next"
-            onClick={() => {
-              if (pageRef.current < count - 1) go(pageRef.current + 1)
-              else if (introductory) navigate('/onboarding/1', { state: { fromGuide: true } })
-              else close()
-            }}
-          >
-            <span>
-              {page === count - 1
-                ? introductory
-                  ? 'さっそく、趣味を選ぶ'
-                  : 'ホームへ戻る'
-                : '次へ'}
-            </span>
-            <ArrowRight size={18} />
-          </button>
-        </div>
-        <p className="guide-hint">左右にスワイプして読めます</p>
+        {introductory && page === 0 ? (
+          <div className="guide-shortcuts">
+            <button className="guide-next" onClick={start}>
+              <ArrowRight size={18} aria-hidden="true" />
+              {needsParticipation ? 'ログインに進む' : 'すぐに趣味を選ぶ'}
+            </button>
+            <button className="guide-next guide-continue" onClick={() => go(1)}>
+              <BookOpen size={18} aria-hidden="true" />
+              漫画の続きを見る
+            </button>
+          </div>
+        ) : (
+          <div className="guide-navigation">
+            <button
+              className="guide-back"
+              aria-label="前のページ"
+              disabled={page === 0}
+              onClick={() => go(pageRef.current - 1)}
+            >
+              <ArrowLeft size={19} />
+            </button>
+            <button
+              className="guide-next"
+              onClick={() => {
+                if (pageRef.current < count - 1) go(pageRef.current + 1)
+                else if (introductory) start()
+                else close()
+              }}
+            >
+              <span>
+                {page === count - 1
+                  ? introductory
+                    ? needsParticipation
+                      ? 'ログインに進む'
+                      : 'さっそく、趣味を選ぶ'
+                    : 'ホームへ戻る'
+                  : '次へ'}
+              </span>
+              <ArrowRight size={18} />
+            </button>
+          </div>
+        )}
+        <p className="guide-hint">
+          {introductory && page === 0
+            ? '漫画は「見つける」から、あとでも読めます。'
+            : '左右にスワイプして読めます'}
+        </p>
       </footer>
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {page + 1} / {count}。{driveGuidePages[page].label}

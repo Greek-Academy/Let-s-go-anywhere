@@ -63,7 +63,7 @@ export function ComparisonResults({
           }
           description={
             searchFailed
-              ? '少し時間をおいて、下の検索ボタンからもう一度お試しください。'
+              ? '少し時間をおいて、上の検索ボタンからもう一度お試しください。'
               : seasonalEmpty
                 ? 'シーズン外、または期間を確認できない候補は表示していません。別の楽しみ方でも探せます。'
                 : '希望の言葉や出発地を変えて探せます。'

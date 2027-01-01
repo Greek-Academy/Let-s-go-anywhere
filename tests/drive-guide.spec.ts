@@ -31,12 +31,14 @@ test('first run reads all six scenes before hobbies without locating, searching 
   await page.getByRole('button', { name: 'はじめる', exact: true }).click()
   await expect(page).toHaveURL(/#\/onboarding\/guide$/)
   await expect(page.getByRole('navigation')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '前のページ', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'すぐに趣味を選ぶ', exact: true })).toBeVisible()
   await expect(
     page.getByRole('heading', { name: /目的地はない。\s*でも、走りたい。/ }),
   ).toBeVisible()
   for (let index = 1; index < 6; index++) {
-    await page.getByRole('button', { name: '次へ', exact: true }).click()
+    await page
+      .getByRole('button', { name: index === 1 ? '漫画の続きを見る' : '次へ', exact: true })
+      .click()
     await expect(page.locator('.guide-counter b')).toHaveText(String(index + 1).padStart(2, '0'))
     await expect
       .poll(() =>

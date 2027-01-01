@@ -1,10 +1,11 @@
+import { setParticipation } from '../state/participation'
 import { onAuthStateChanged } from 'firebase/auth'
 import { getFirebaseClient } from './client'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
 
 let grant: { uid: string; code: string } | null = null
 let observing = false
-export const searchSessionEvent = 'driveplus-search-session-change'
+export { searchSessionEvent } from '../state/participation'
 
 function client() {
   const { auth } = getFirebaseClient()
@@ -15,7 +16,7 @@ function client() {
       if ((user?.uid ?? null) !== previous) {
         previous = user?.uid ?? null
         grant = null
-        window.dispatchEvent(new Event(searchSessionEvent))
+        setParticipation(false)
       }
     })
   }
@@ -71,6 +72,7 @@ export async function joinPublicSearch(code: string) {
     })
     const data = await response.json()
     if (!response.ok) throw new Error(data.error ?? '参加状態を確認できません。')
+    setParticipation(true)
     return data as {
       globalRemaining: null
       attemptCount: number
@@ -79,6 +81,7 @@ export async function joinPublicSearch(code: string) {
     }
   } catch (error) {
     grant = null
+    setParticipation(false)
     throw error
   }
 }

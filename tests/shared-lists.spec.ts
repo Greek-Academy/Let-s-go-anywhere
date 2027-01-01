@@ -17,7 +17,7 @@ async function enter(page: Page) {
   await page.evaluate((s) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(s)), personal)
   await page.goto('/#/saved')
   await page.reload()
-  await btn(page, 'リストを切り替える').click()
+  await btn(page, '共有を試す（この端末のみ）').click()
 }
 async function create(page: Page) {
   await btn(page, '新しいリストを作る').click()
@@ -195,7 +195,7 @@ test('corrupt shared data is preserved, private list works, and explicit reset c
   await page.getByRole('navigation').getByRole('button', { name: '行きたい', exact: true }).click()
   await expect(page.locator('.saved-outing')).toContainText('富士山と、湖畔の小さな旅')
   await page.goto('/#/settings')
-  await btn(page, 'モックの保存データを削除').click()
+  await btn(page, 'この端末の保存データを削除').click()
   await expect(page.getByRole('dialog')).toContainText('共有リストの端末内デモ')
   await btn(page, '削除して最初から始める').click()
   await expect(page).toHaveURL(/welcome$/)

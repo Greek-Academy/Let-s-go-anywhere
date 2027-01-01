@@ -1,6 +1,13 @@
 import { PersonalSyncStatus } from '../components/PersonalSyncStatus'
 import { firebasePilot } from '../firebase/config'
 import './publicLists.css'
+import './savedSpots.css'
+import { useCarDeparture } from '../hooks/useCarDeparture'
+import { SpotDirections } from '../components/SpotDirections'
+import { normalizePlaceText } from '../domain/placeIdentity'
+import { matchingSearch } from '../domain/savedSearch'
+import { restoreLocation } from '../domain/savedMap'
+import { savedUrlKey } from '../domain/savedUrls'
 import { PrivateListSelector } from '../sharing/components'
 import { realStations } from '../domain/realStations'
 import { RealStationCard } from './RealCars'
@@ -30,52 +37,74 @@ import { WebSpotImage, WebSpotStatus, WebSpotSource } from '../components/WebSpo
 
 export function Saved() {
   const { outings, stations } = useContent()
-  const { state, update, toggleEvent, toast, storageProtected } = useApp()
-  const { toggleSaved, savedSpots } = useWebSearch()
+  const { state, update, toggleEvent, toggleStation, toast, storageProtected } = useApp()
+  const { toggleSaved, savedSpots, recentResults } = useWebSearch()
+  const cars = useCarDeparture('行きたい')
+  const [filter, setFilter] = useState('')
+  const [newest, setNewest] = useState(true)
+  const term = normalizePlaceText(filter)
+  const matches = (...fields: string[]) =>
+    !term || fields.some((field) => normalizePlaceText(field).includes(term))
+  const order = <T,>(items: T[]) => (newest ? [...items].reverse() : items)
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const current = params.get('type') === 'cars' ? 'cars' : 'events'
   const [sns, setSns] = useState(false)
   const [external, setExternal] = useState<string | null>(() => params.get('link'))
   const externalLink = state.links.find((link) => link.id === external)
-  const eventList = outings.filter((o) => state.savedEvents.includes(o.id))
-  const realStationList = realStations.filter((station) => state.savedStations.includes(station.id))
+  const eventList = state.savedEvents.flatMap((id) => {
+    const outing = outings.find((o) => o.id === id)
+    return outing ? [outing] : []
+  })
+  const total = eventList.length + state.links.length + savedSpots.length
+  const events = order(eventList).filter((o) => matches(o.title, o.area, ...o.tags))
+  const spots = order(savedSpots).filter((spot) =>
+    matches(
+      spot.name,
+      spot.area,
+      ...(spot.manualCategories?.values ?? []),
+      ...(spot.tags ?? []),
+      ...(spot.matchedHobbies ?? []),
+      ...(spot.matchedActivities ?? []),
+    ),
+  )
+  const links = order(state.links).filter((link) => matches(link.title, link.source, link.url))
+  const count = spots.length + events.length + links.length
+  const realStationList = state.savedStations.flatMap((id) => {
+    const station = realStations.find((s) => s.id === id)
+    return station ? [station] : []
+  })
   const missingStations = state.savedStations.filter(
     (id) => id.startsWith('osm-') && !realStations.some((station) => station.id === id),
   )
-  const stationList = stations.filter((s) => state.savedStations.includes(s.id))
+  const stationList = state.savedStations.flatMap((id) => {
+    const station = stations.find((s) => s.id === id)
+    return station ? [station] : []
+  })
   return (
-    <div className="screen">
+    <div className="screen wishlist-screen">
       <Header />
       <div className="page-pad">
         <PersonalSyncStatus />
-        <p className="eyebrow teal">YOUR LITTLE WISHLIST</p>
-        <div className="title-with-icon">
-          <h1>
-            楽しみを、
-            <br />
-            とっておこう。
-          </h1>
-          <Heart size={35} strokeWidth={1.2} />
+        <div className="wishlist-heading">
+          <h1>行きたい</h1>
+          {(current === 'events' ? total : state.savedStations.length) > 0 && (
+            <select
+              aria-label="種類ごとの並び順"
+              value={newest ? 'newest' : 'oldest'}
+              onChange={(e) => setNewest(e.target.value === 'newest')}
+            >
+              <option value="newest">新しい順</option>
+              <option value="oldest">古い順</option>
+            </select>
+          )}
         </div>
-        <p className="body-copy">「行きたい」が増えると、休日が楽しみになる。</p>
-        <PrivateListSelector />
-        {firebasePilot && (
-          <div className="public-list-actions">
-            <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/mine')}>
-              自分のリスト
-            </PrimaryButton>
-            <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/bookmarks')}>
-              保存したリスト
-            </PrimaryButton>
-          </div>
-        )}
         <div className="segmented">
           <Chip
             selected={current === 'events'}
             onClick={() => setParams({ type: 'events' }, { replace: true })}
           >
-            お出かけ <span>{eventList.length + state.links.length + savedSpots.length}</span>
+            お出かけ <span>{total}</span>
           </Chip>
           <Chip
             selected={current === 'cars'}
@@ -87,81 +116,108 @@ export function Saved() {
         </div>
         {current === 'events' ? (
           <>
-            <PrimaryButton icon={Search} onClick={() => navigate('/saved/explore')}>
-              場所・リストを探す
-            </PrimaryButton>
-            <div className="saved-list">
-              {eventList.map((o) => (
-                <article className="saved-outing" key={o.id}>
-                  <button
-                    data-focus-key={`saved-event:${o.id}`}
-                    onClick={() => navigate(`/events/${o.id}`, { state: { tab: 'saved' } })}
-                  >
-                    <OutingImage outing={o} decorative />
-                    <span>
-                      <OutingStatus outing={o} />
-                      <strong>{o.title}</strong>
-                      <small>{o.area}</small>
-                      <OutingPhotoCredit outing={o} />
-                      {state.goals[o.id]?.when && <small>{state.goals[o.id].when}</small>}
-                    </span>
-                    <ChevronRight size={16} />
-                  </button>
-                  <IconButton
-                    icon={Heart}
-                    label={`${o.title}を保存解除`}
-                    className="heart-active"
-                    onClick={() => toggleEvent(o.id)}
+            {total > 0 && (
+              <>
+                <label className="wishlist-filter">
+                  <Search size={18} aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label="保存した場所を絞り込む"
+                    placeholder="保存した場所を絞り込む"
+                    maxLength={100}
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
                   />
-                </article>
-              ))}
-            </div>
-            {savedSpots.length > 0 && (
+                </label>
+                <p className="small muted" role="status">
+                  {term ? count + '件が一致しました' : '名前・地域・カテゴリーで絞り込めます。'}
+                </p>
+                {term && (
+                  <button type="button" className="text-button" onClick={() => setFilter('')}>
+                    絞り込みを解除
+                  </button>
+                )}
+              </>
+            )}
+            {spots.length > 0 && (
               <>
                 <h2 className="saved-subheading">Webで見つけた候補</h2>
-                <p className="small muted">保存した、内容未確認の候補です。</p>
                 <div className="saved-list">
-                  {savedSpots.map((spot) => (
-                    <div key={spot.id} className="saved-web-spot">
-                      <article className="saved-outing">
-                        <button
-                          data-focus-key={`saved-web:${spot.id}`}
-                          onClick={() =>
-                            navigate(`/web-spots/${spot.id}`, { state: { tab: 'saved' } })
-                          }
-                        >
-                          <WebSpotImage spot={spot} compact />
-                          <span>
-                            <WebSpotStatus spot={spot} />
-                            <strong>{spot.name}</strong>
-                            <small>{spot.area}</small>
-                            <PlaceCategorySummary spot={spot} />
-                            {spot.event && (
-                              <small>
-                                開催予定：{spot.event.startDate}〜{spot.event.endDate}（未確認）
-                              </small>
-                            )}
-                          </span>
-                          <ChevronRight size={16} />
-                        </button>
-                        <IconButton
-                          icon={Heart}
-                          label={`${spot.name}を保存解除`}
-                          disabled={storageProtected}
-                          className="heart-active"
-                          onClick={() => toggleSaved(spot)}
-                        />
-                      </article>
-                      <WebSpotSource spot={spot} />
-                    </div>
-                  ))}
+                  {spots.map((spot) => {
+                    const match = matchingSearch(recentResults, spot)
+                    const open = () =>
+                      navigate('/web-spots/' + spot.id, { state: { tab: 'saved' } })
+                    return (
+                      <div key={spot.id} className="saved-web-spot">
+                        {match?.spot.googlePhoto && (
+                          <WebSpotImage spot={match.spot} onOpen={open} />
+                        )}
+                        <article className="saved-outing">
+                          <button data-focus-key={'saved-web:' + spot.id} onClick={open}>
+                            {!match?.spot.googlePhoto && <WebSpotImage spot={spot} compact />}
+                            <span>
+                              <strong>{spot.name}</strong>
+                              <small>{spot.area}</small>
+                              <PlaceCategorySummary spot={spot} />
+                              {spot.event && (
+                                <small>
+                                  開催予定：{spot.event.startDate}〜{spot.event.endDate}（未確認）
+                                </small>
+                              )}
+                            </span>
+                          </button>
+                          <IconButton
+                            icon={Heart}
+                            label={spot.name + 'を保存解除'}
+                            disabled={storageProtected}
+                            className="heart-active"
+                            onClick={() => toggleSaved(spot)}
+                          />
+                        </article>
+                        <SpotDirections spot={spot} query={match?.result.query} compact />
+                        <div className="saved-spot-sources">
+                          <WebSpotStatus spot={spot} />
+                          <WebSpotSource spot={spot} />
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </>
             )}
-            {state.links.length > 0 && (
+            {events.length > 0 && (
+              <div className="saved-list">
+                {events.map((o) => (
+                  <article className="saved-outing" key={o.id}>
+                    <button
+                      data-focus-key={`saved-event:${o.id}`}
+                      onClick={() => navigate(`/events/${o.id}`, { state: { tab: 'saved' } })}
+                    >
+                      <OutingImage outing={o} decorative />
+                      <span>
+                        <OutingStatus outing={o} />
+                        <strong>{o.title}</strong>
+                        <small>{o.area}</small>
+                        <OutingPhotoCredit outing={o} />
+                        {state.goals[o.id]?.when && <small>{state.goals[o.id].when}</small>}
+                      </span>
+                      <ChevronRight size={16} />
+                    </button>
+                    <IconButton
+                      icon={Heart}
+                      label={`${o.title}を保存解除`}
+                      className="heart-active"
+                      disabled={storageProtected}
+                      onClick={() => toggleEvent(o.id)}
+                    />
+                  </article>
+                ))}
+              </div>
+            )}
+            {links.length > 0 && (
               <>
                 <h2 className="saved-subheading">SNSからの「行きたい」</h2>
-                {state.links.map((link) => (
+                {links.map((link) => (
                   <article className="saved-link" key={link.id}>
                     <div className="saved-link-top">
                       <span className="round-icon small-round">
@@ -174,9 +230,32 @@ export function Saved() {
                       <IconButton
                         icon={Trash2}
                         label={`${link.title}を削除`}
+                        disabled={storageProtected}
                         onClick={() => {
+                          const location = state.placeLocations.find(
+                            (b) => b.recordKey === 'link_' + link.id,
+                          )
+                          const index = state.links.indexOf(link)
                           update((s) => ({ ...s, links: s.links.filter((l) => l.id !== link.id) }))
-                          toast('保存リンクを削除しました')
+                          toast('保存リンクを削除しました', {
+                            label: '元に戻す',
+                            run: () => {
+                              update((s) => {
+                                if (
+                                  s.links.some(
+                                    (l) =>
+                                      l.id === link.id ||
+                                      savedUrlKey(l.url) === savedUrlKey(link.url),
+                                  )
+                                )
+                                  return s
+                                const restored = [...s.links]
+                                restored.splice(index, 0, link)
+                                return restoreLocation({ ...s, links: restored }, location)
+                              })
+                              toast('行きたいに戻しました')
+                            },
+                          })
                         }}
                       />
                     </div>
@@ -188,7 +267,7 @@ export function Saved() {
                 ))}
               </>
             )}
-            {eventList.length + state.links.length + savedSpots.length === 0 && (
+            {total === 0 && (
               <EmptyState
                 icon={Heart}
                 title="最初の「行きたい」を見つけよう"
@@ -197,6 +276,10 @@ export function Saved() {
                 onAction={() => navigate('/discover')}
               />
             )}
+            <h2 className="saved-subheading">別の場所を追加</h2>
+            <PrimaryButton icon={Search} onClick={() => navigate('/saved/explore')}>
+              場所・リストを探す
+            </PrimaryButton>
             <PrimaryButton variant="secondary" icon={Plus} onClick={() => setSns(true)}>
               SNSで見つけた場所を追加
             </PrimaryButton>
@@ -204,7 +287,7 @@ export function Saved() {
         ) : (
           <>
             <div className="station-list">
-              {realStationList.map((station) => (
+              {order(realStationList).map((station) => (
                 <RealStationCard
                   key={station.id}
                   station={station}
@@ -213,7 +296,7 @@ export function Saved() {
                   }
                 />
               ))}
-              {missingStations.map((id) => (
+              {order(missingStations).map((id) => (
                 <article className="real-source-card" key={id}>
                   <h3>保存した拠点の情報を確認できません</h3>
                   <p className="small muted">
@@ -222,18 +305,13 @@ export function Saved() {
                   <button
                     className="text-button"
                     disabled={storageProtected}
-                    onClick={() =>
-                      update((s) => ({
-                        ...s,
-                        savedStations: s.savedStations.filter((savedId) => savedId !== id),
-                      }))
-                    }
+                    onClick={() => toggleStation(id)}
                   >
                     この車候補の保存を解除
                   </button>
                 </article>
               ))}
-              {stationList.map((s) => (
+              {order(stationList).map((s) => (
                 <StationCard
                   key={s.id}
                   station={s}
@@ -247,33 +325,29 @@ export function Saved() {
                 icon={CarFront}
                 title="借りる場所も、保存できます"
                 description="車を探す地図から、気になる拠点を車候補に保存してみましょう。保存は予約ではありません。"
-                action="出発地で車を探す"
-                onAction={() => {
-                  update((s) => ({
-                    ...s,
-                    map: { ...s.map, area: s.profile.area, query: '', selected: null },
-                  }))
-                  navigate('/cars')
-                }}
+                action={cars.label}
+                onAction={cars.open}
               />
             )}
             <p className="muted small">空き状況・料金・予約は公式サービスで確認します。</p>
           </>
         )}
-        <button
-          className="car-banner"
-          onClick={() => {
-            update((s) => ({
-              ...s,
-              map: { ...s.map, area: s.profile.area, query: '', selected: null },
-            }))
-            navigate('/cars')
-          }}
-        >
+        <PrivateListSelector />
+        {firebasePilot && (
+          <div className="public-list-actions">
+            <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/mine')}>
+              自分のリスト
+            </PrimaryButton>
+            <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/bookmarks')}>
+              保存したリスト
+            </PrimaryButton>
+          </div>
+        )}
+        <button className="car-banner" onClick={cars.open}>
           <CarFront size={27} />
           <span>
-            <strong>出発地で車を探す</strong>
-            <small>{state.profile.area}</small>
+            <strong>{cars.label}</strong>
+            <small>レンタカー・カーシェアの場所を確認</small>
           </span>
           <ArrowRight size={17} />
         </button>

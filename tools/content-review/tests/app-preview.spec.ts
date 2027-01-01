@@ -64,7 +64,7 @@ test('edited candidate uses the real list, detail and saved flows without readin
     preview.getByRole('heading', { level: 1, name: '架空の湖畔ピクニック' }),
   ).toBeVisible()
   await expect(
-    preview.getByRole('button', { name: '行きたいに保存済み', exact: true }),
+    preview.getByRole('button', { name: '行きたいに保存済み・一覧を見る', exact: true }),
   ).toBeVisible()
   await preview.getByRole('button', { name: '戻る', exact: true }).click()
   await expect(preview.locator('.event-card')).toHaveCount(1)
@@ -166,7 +166,7 @@ test('identity errors and invalid JSON retain the editor; all tabs and reset sta
   await preview.getByRole('button', { name: 'マイページを開く', exact: true }).click()
   await preview.getByRole('button', { name: '設定', exact: true }).click()
   await expect(preview.getByRole('heading', { name: '確認画面での保存' })).toBeVisible()
-  await preview.getByRole('button', { name: 'モックの保存データを削除' }).click()
+  await preview.getByRole('button', { name: 'この端末の保存データを削除' }).click()
   await preview.getByRole('button', { name: '削除して最初から始める' }).click()
   await expect(preview.getByRole('button', { name: 'はじめる', exact: true })).toBeVisible()
   const child = page.frames().find((f) => f.url().includes('/app.html'))!

@@ -96,7 +96,7 @@ test('実サーバーの無料モードを経由し、出典・保存・詳細�
     page.locator('.web-search-results > .comparison-results .web-spot-card'),
   ).toHaveCount(10)
   await expect(
-    page.getByText('架空サンプルで接続を確認中です。実検索・API費用は発生しません。', {
+    page.getByText('動作確認用の架空の候補です。', {
       exact: true,
     }),
   ).toBeVisible()
@@ -153,7 +153,7 @@ test('駅未指定・空欄を拒否し、終了したイベント検索を表�
   await expect(page.getByRole('dialog')).toContainText('現在地')
   await page.getByRole('button', { name: '現在地を使わず、駅から探す', exact: true }).click()
   await page.getByRole('button', { name: /^駅を出発地にする/ }).click()
-  await page.getByRole('combobox', { name: '探したい駅' }).fill('きょうと')
+  await page.getByRole('combobox', { name: '出発する駅' }).fill('きょうと')
   await page.getByRole('option').filter({ hasText: '京都駅（京都府）' }).first().click()
   await page.getByRole('button', { name: 'この駅を出発地にする', exact: true }).click()
   await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('')
@@ -202,7 +202,7 @@ test('キーなし・上限ではPOSTしない', async ({ page }) => {
   })
   await enter(page)
   for (const [patch, message] of [
-    [{ configured: false }, '両方のAPIキー'],
+    [{ configured: false }, '検索サービスの接続準備中'],
     [{ attempts: [{}] }, '1回まで'],
   ] as const) {
     await page.route('**/api/spot-search/comparison-status', (r) =>
@@ -269,7 +269,7 @@ test('入力を変えても取得済みの候補を維持し、連打で追加�
   expect(posts).toBe(1)
 })
 
-test('趣味の結果へ移った後に遅延応答で画面を差し替えず、不正なOriginをブリッジで拒否する', async ({
+test('おすすめタブに移った後に遅延応答で画面を差し替えず、不正なOriginをブリッジで拒否する', async ({
   page,
   request,
 }) => {
@@ -284,9 +284,15 @@ test('趣味の結果へ移った後に遅延応答で画面を差し替えず�
   })
   await enter(page)
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
-  await page.getByRole('button', { name: '趣味のおすすめ', exact: true }).click()
+  await expect(page.getByRole('button', { name: '趣味のおすすめ', exact: true })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'あなたへのおすすめ' }).click()
   release()
-  await expect(page.locator('.web-search-results')).toHaveCount(0)
+  await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('.web-search-results')).toBeHidden()
+  await expect(page.getByRole('tab', { name: 'あなたへのおすすめ' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
   const rejected = await request.post('/api/spot-search/compare', {
     headers: { Origin: 'https://untrusted.example' },
     data: query,

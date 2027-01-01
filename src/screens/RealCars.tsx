@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
+  ArrowLeft,
   CarFront,
   ChevronRight,
   ExternalLink,
@@ -35,6 +36,9 @@ import leafletLicense from '../data/leaflet-license.txt?raw'
 import { ExternalModal } from '../components/ExternalLinkModal'
 import type { ExternalRequest } from '../domain/externalLinks'
 import {
+  areaAroundStation,
+  exactRailStations,
+  findPilotArea,
   createRealMapState,
   filterRealStations,
   searchStationArea,
@@ -49,7 +53,8 @@ import { mapTileCache } from '../domain/mapTiles'
 import vectorLicense from '../data/vector-tile-licenses.txt?raw'
 import { useLocationSearch } from '../state/LocationSearchState'
 import { distanceMetres, nearbyStations, nearbyBounds } from '../domain/nearbyStations'
-import type { LocationFix } from '../domain/nearbyStations'
+import { railStation, stationRegion, stationLabel, type RailStation } from '../domain/railStations'
+import './realCars.css'
 
 function SourceLink({ href, children }: { href: string; children: React.ReactNode }) {
   const { toast } = useApp()
@@ -92,7 +97,7 @@ export function RealStationCard({
 }: {
   station: RealStation
   onClick: () => void
-  origin?: LocationFix
+  origin?: { lat: number; lng: number; name?: string }
 }) {
   const { state, toggleStation, storageProtected } = useApp()
   const saved = state.savedStations.includes(station.id)
@@ -109,10 +114,10 @@ export function RealStationCard({
         <span>
           <Tag>{station.type}</Tag>
           <strong>{station.name}</strong>
-          <small>OSM掲載情報 · 営業状況は未確認</small>
+          <small>営業状況は公式サイトでご確認ください</small>
           {origin && (
             <small>
-              取得した位置から直線約
+              {origin.name ? `${origin.name}駅` : '取得した位置'}から直線約
               {(
                 distanceMetres(origin, { lat: station.latitude, lng: station.longitude }) / 1000
               ).toFixed(1)}
@@ -136,16 +141,13 @@ function StationFacts({ station }: { station: RealStation }) {
   return (
     <>
       <p className="body-copy">
-        公開地図に登録された名称と位置です。現在の営業状況、正確な車の入口は事業者に確認してください。
+        公開地図の情報です。営業時間や車の出入り口、登録・返却の条件は事業者にご確認ください。
       </p>
       <InfoRows
         rows={[
-          ['所在地', `${station.locality}・公開地図上の位置（住所未確認）`],
-          ['営業時間・入出庫', '未確認 · 公式で確認'],
-          ['登録・返却・車両条件', '未確認 · 公式で確認'],
-          ['空き状況・料金', '取得していません'],
+          ['所在地の目安', station.locality],
+          ['空き状況・料金', '公式サイトでご確認ください'],
           ['データ取得日', station.retrievedAt],
-          ['運営による確認日', '未確認'],
         ]}
       />
     </>
@@ -155,10 +157,23 @@ export function RealCars() {
   const { update } = useApp()
   const navigate = useNavigate()
   const location = useLocationSearch()
+  const returnTitle = useLocation().state?.returnTitle
+  const back = useBack()
   const { map, patch, session, cancel } = location
+  const departure = railStation(map.departureStationId)
+  // Older devices may still have the original default, with no search ever submitted.
+  const [legacyDefault, setLegacyDefault] = useState(!map.query && map.appliedArea === '京都中心部')
+  const choosing =
+    !map.appliedArea || (legacyDefault && !map.query && map.appliedArea === '京都中心部')
+  const [railChoices, setRailChoices] = useState<RailStation[]>([])
   const filtered = useMemo(
-    () => (session?.nearby ? nearbyStations(map, session.point) : filterRealStations(map)),
-    [map, session],
+    () =>
+      choosing
+        ? []
+        : session?.nearby
+          ? nearbyStations(map, session.point)
+          : filterRealStations(map),
+    [map, session, choosing],
   )
   useEffect(() => () => cancel(), [cancel])
   const [fit, setFit] = useState<{ bounds: Bounds; key: number } | null>(null)
@@ -185,13 +200,17 @@ export function RealCars() {
   const selected = filtered.find((station) => station.id === map.selected)
   const preview = selected || filtered[0]
   const providers = [
-    ...new Set([
-      ...(session?.nearby
-        ? nearbyStations({ ...map, providers: [], type: 'すべて' }, session.point)
-        : filterRealStations({ ...map, providers: [], type: 'すべて' })
-      ).map((station) => station.provider),
-      ...map.providers,
-    ]),
+    ...new Set(
+      choosing
+        ? []
+        : [
+            ...(session?.nearby
+              ? nearbyStations({ ...map, providers: [], type: 'すべて' }, session.point)
+              : filterRealStations({ ...map, providers: [], type: 'すべて' })
+            ).map((station) => station.provider),
+            ...map.providers,
+          ],
+    ),
   ].sort((a, b) => {
     const common = [
       'タイムズカー',
@@ -212,11 +231,33 @@ export function RealCars() {
     patch({ selected: station.id })
     setSheet('station')
   }
+  const chooseRail = (station: RailStation) => {
+    const area = areaAroundStation(station)
+    setLegacyDefault(false)
+    location.reset()
+    update((s) => ({ ...s, realMap: { ...s.realMap, ...area } }))
+    setRailChoices([])
+    setFit({ bounds: area.bounds, key: Date.now() })
+    setMoved(false)
+  }
   const search = (query = map.query) => {
+    setLegacyDefault(false)
+    // A shared station name can refer to different cities. Let the passenger choose.
+    if (!findPilotArea(query) || query.trim().endsWith('駅')) {
+      const candidates = exactRailStations(query)
+      if (candidates.length > 1) {
+        setRailChoices(candidates)
+        return
+      }
+      if (candidates.length === 1) {
+        chooseRail(candidates[0])
+        return
+      }
+    }
     location.reset()
     const manualPatch = (values: Partial<RealMapState>) =>
-      update((s) => ({ ...s, realMap: { ...s.realMap, ...values } }))
-    const area = searchStationArea(query || '全国')
+      update((s) => ({ ...s, realMap: { ...s.realMap, departureStationId: null, ...values } }))
+    const area = searchStationArea(query.trim() || '全国')
     if (!area) {
       manualPatch({ query, unsupported: true, appliedArea: query.trim(), selected: null })
       return
@@ -236,7 +277,11 @@ export function RealCars() {
       ...s,
       carSearch: {
         ...s.carSearch,
-        area: session ? '' : map.query.trim() || map.appliedArea,
+        area: session
+          ? ''
+          : departure && map.query === `${departure.name}駅`
+            ? stationRegion(departure)
+            : map.query.trim() || (choosing ? '' : map.appliedArea),
         type: map.type,
         provider: null,
       },
@@ -275,9 +320,36 @@ export function RealCars() {
     </div>
   )
   return (
-    <div className={`real-cars-screen ${map.mode === 'list' ? 'real-cars-list' : ''}`}>
-      <h1 className="sr-only">{map.mode === 'map' ? '車を探す・実地図' : '借りる場所を探す'}</h1>
+    <div
+      className={`real-cars-screen ${choosing ? 'real-cars-start' : map.mode === 'list' ? 'real-cars-list' : ''}`}
+    >
       <div className="real-map-header">
+        {returnTitle && (
+          <button className="real-car-return" aria-label={`${returnTitle}に戻る`} onClick={back}>
+            <ArrowLeft size={18} />
+            <span>{returnTitle}</span>に戻る
+          </button>
+        )}
+        <h1 className={choosing ? '' : 'sr-only'}>
+          {choosing
+            ? 'どこで車を借りますか？'
+            : map.mode === 'map'
+              ? '車を探す・地図'
+              : '借りる場所を探す'}
+        </h1>
+        {choosing && (
+          <>
+            <p className="body-copy">
+              出発する場所の近くで、レンタカーやカーシェアの拠点を探せます。
+            </p>
+            <PrimaryButton icon={LocateFixed} onClick={() => setSheet('location')}>
+              現在地から探す
+            </PrimaryButton>
+            <label htmlFor="car-map-area" className="car-area-label">
+              駅名・地域から探す
+            </label>
+          </>
+        )}
         <form
           className="map-search"
           onSubmit={(e) => {
@@ -289,10 +361,14 @@ export function RealCars() {
           <Search size={18} />
           <input
             aria-label="駅名・地域から車を探す"
-            placeholder="浜松町・札幌・拠点名など"
+            placeholder="例：渋谷駅、札幌、拠点名"
+            id="car-map-area"
+            enterKeyHint="search"
             value={map.query}
             maxLength={80}
-            onChange={(e) => patch({ query: e.target.value })}
+            onChange={(e) =>
+              patch({ query: e.target.value, ...(choosing ? { appliedArea: '' } : {}) })
+            }
           />
           <IconButton icon={Search} label="地域を検索" type="submit" />
           <IconButton
@@ -302,29 +378,33 @@ export function RealCars() {
             onClick={() => navigate('/profile', { state: { tab: 'cars' } })}
           />
         </form>
-        <div className="chips real-type-chips">
-          {(['すべて', 'レンタカー', 'カーシェア'] as const).map((type) => (
-            <Chip
-              key={type}
-              selected={map.type === type}
-              onClick={() => patch({ type, selected: null })}
-            >
-              {type}
-            </Chip>
-          ))}
-          <IconButton
-            icon={SlidersHorizontal}
-            label="車の事業者フィルター"
-            className={map.providers.length ? 'has-filter' : ''}
-            onClick={() => {
-              setProviderQuery('')
-              setProviderLimit(40)
-              setDraftProviders(map.providers)
-              setDraftType(map.type)
-              setSheet('filters')
-            }}
-          />
-        </div>
+        {choosing ? (
+          <p className="small muted">駅はひらがな・カタカナでも探せます。</p>
+        ) : (
+          <div className="chips real-type-chips">
+            {(['すべて', 'レンタカー', 'カーシェア'] as const).map((type) => (
+              <Chip
+                key={type}
+                selected={map.type === type}
+                onClick={() => patch({ type, selected: null })}
+              >
+                {type}
+              </Chip>
+            ))}
+            <IconButton
+              icon={SlidersHorizontal}
+              label="車の事業者フィルター"
+              className={map.providers.length ? 'has-filter' : ''}
+              onClick={() => {
+                setProviderQuery('')
+                setProviderLimit(40)
+                setDraftProviders(map.providers)
+                setDraftType(map.type)
+                setSheet('filters')
+              }}
+            />
+          </div>
+        )}
         <div className="real-region-chips" aria-label="地域のショートカット">
           {[
             '浜松町',
@@ -350,16 +430,23 @@ export function RealCars() {
           ))}
         </div>
         <div className="real-map-heading">
-          <span>
-            <MapPin size={13} />
-            {map.appliedArea || '京都中心部'} · {filtered.length}件
-          </span>
+          {!choosing && (
+            <span>
+              <MapPin size={13} />
+              {map.appliedArea} · {filtered.length}件
+            </span>
+          )}
           <button className="text-button" onClick={() => navigate('/cars/sources')}>
             <Info size={13} /> 出典・掲載範囲
           </button>
         </div>
+        {choosing && (
+          <PrimaryButton variant="secondary" icon={ExternalLink} onClick={externalSearch}>
+            掲載外の地域・拠点を探す
+          </PrimaryButton>
+        )}
       </div>
-      {map.mode === 'map' ? (
+      {choosing ? null : map.mode === 'map' ? (
         <>
           <div className="real-map-area">
             <Suspense
@@ -406,6 +493,7 @@ export function RealCars() {
                   bounds: visibleBounds.current,
                   query: '',
                   appliedArea: '表示中の地図範囲',
+                  departureStationId: null,
                   unsupported: false,
                   selected: null,
                 })
@@ -424,14 +512,16 @@ export function RealCars() {
             <span className="real-map-pilot">
               {session
                 ? `取得時の位置 · 誤差の目安${Math.ceil(session.point.accuracy)}m`
-                : '全国のOSM登録拠点 · 未登録・営業状況は未確認'}
+                : '公開地図に登録された拠点のみ'}
             </span>
           </div>
           <MapCredits />
           <div className="real-map-preview">
             <span className="sheet-handle" />
             <div className="real-preview-heading">
-              <h2>{session?.nearby ? '近くの候補・直線距離順' : '借りる場所の候補'}</h2>
+              <h2>
+                {session?.nearby || departure ? '近くの候補・直線距離順' : '借りる場所の候補'}
+              </h2>
               <button className="text-button" onClick={() => patch({ mode: 'list' })}>
                 <List size={16} /> 一覧で見る
               </button>
@@ -439,7 +529,7 @@ export function RealCars() {
             {preview ? (
               <RealStationCard
                 station={preview}
-                origin={session?.point}
+                origin={session?.point ?? departure ?? undefined}
                 onClick={() => select(preview)}
               />
             ) : (
@@ -465,6 +555,11 @@ export function RealCars() {
               誤差の目安{Math.ceil(session.point.accuracy)}m。移動後は再取得してください。
             </p>
           )}
+          {departure && (
+            <p className="small muted">
+              {departure.name}駅から約2km以内の掲載拠点を、直線距離の近い順に表示しています。
+            </p>
+          )}
           <p className="small muted">
             名称・位置は公開データです。空き状況・料金・営業状況は公式で確認してください。
           </p>
@@ -476,7 +571,7 @@ export function RealCars() {
               <RealStationCard
                 key={station.id}
                 station={station}
-                origin={session?.point}
+                origin={session?.point ?? departure ?? undefined}
                 onClick={() => {
                   patch({ selected: station.id })
                   navigate(`/cars/places/${station.id}`)
@@ -495,6 +590,21 @@ export function RealCars() {
           </PrimaryButton>
           <MapCredits />
         </div>
+      )}
+      {railChoices.length > 0 && (
+        <BottomSheet title="出発する駅を選ぶ" onClose={() => setRailChoices([])}>
+          {railChoices.map((station) => (
+            <PrimaryButton
+              key={station.id}
+              variant="secondary"
+              className="real-rail-choice"
+              onClick={() => chooseRail(station)}
+            >
+              {stationLabel(station)}
+              <small>{station.lines.join('・')}</small>
+            </PrimaryButton>
+          ))}
+        </BottomSheet>
       )}
       {cluster && (
         <BottomSheet title="重なっている拠点" onClose={() => setCluster(null)}>
@@ -540,15 +650,8 @@ export function RealCars() {
               <details className="location-help">
                 <summary>現在地を取得できないとき</summary>
                 <p className="small muted">
-                  位置情報の許可・端末の日時設定を確認してください。古い位置が返った場合は、一度だけ取り直しています。地域名からも探せます。
+                  位置情報の許可と端末の日時設定をご確認ください。古い位置が返った場合は、一度だけ取り直しています。駅名や地域からも探せます。
                 </p>
-                {isNativeApp && (
-                  <p className="small muted">
-                    Macのシミュレーターは実際のGPSを使いません。SimulatorのFeatures → Location →
-                    Custom
-                    Locationでテスト位置を設定し直し、「現在地を取得」を押してください。Xcode側で位置をシミュレーションしている場合は、その設定も確認してください。
-                  </p>
-                )}
               </details>
             </>
           )}
@@ -574,7 +677,7 @@ export function RealCars() {
               setFit(null)
             }}
           >
-            地域名から探す
+            駅名・地域から探す
           </PrimaryButton>
           <p className="small muted">
             アプリを閉じる・再起動する・10分経過すると位置表示を終了します。近さは直線距離の目安で、営業状況や空き状況は未確認です。
@@ -700,7 +803,7 @@ export function RealStationDetail() {
       <div className="page-pad real-station-detail">
         <div className="chips">
           <Tag>{station.type}</Tag>
-          <Tag tone="peach">営業状況は未確認</Tag>
+          <Tag tone="peach">営業状況は公式サイトで確認</Tag>
         </div>
         <h1>{station.name}</h1>
         <div className="real-station-illustration">
@@ -800,7 +903,7 @@ export function CarMapSources() {
         <section>
           <h2>全国の公開地図に登録された拠点</h2>
           <p>
-            全国のOpenStreetMap登録から取得した拠点を表示しています。すべての事業者・店舗の網羅や、現在の営業を保証しません。表示がない地域でも店舗が存在する場合があります。地名検索は主要地域と登録済みの名称・住所が対象です。
+            全国のOpenStreetMap登録から取得した拠点を表示しています。すべての事業者・店舗の網羅や、現在の営業を保証しません。表示がない地域でも店舗が存在する場合があります。駅名・地域の検索は、駅周辺や主要地域、登録された拠点名・住所が対象です。
           </p>
           {stationRegions.map((region) => (
             <p key={region.name}>
@@ -850,7 +953,7 @@ export function CarMapSources() {
             最近見た地図は一時的に再利用します。新しい場所や再起動後の背景地図には通信が必要です。通信できない場合も、取得済みの拠点一覧と保存は利用できます。
           </p>
           <details>
-            <summary tabIndex={0}>今回の地図読み込み（検証用）</summary>
+            <summary tabIndex={0}>今回の地図の読み込み状況</summary>
             <p>
               この起動中の端末内計測です。外部送信しません。画面描画時間や請求額を表す値ではありません。
             </p>

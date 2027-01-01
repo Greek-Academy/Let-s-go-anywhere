@@ -32,7 +32,7 @@ for (const category of ['イベント', '今週末']) {
         localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
     }, state)
     await page.goto('/#/discover')
-    await expect(page.getByRole('heading', { name: '出発地と趣味・気分から探す' })).toBeVisible()
+    await expect(page.getByRole('region', { name: '出発地と趣味・気分から探す' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'イベント', exact: true })).toHaveCount(0)
     await expect(page.locator('.discovery-chips, .event-date-picker')).toHaveCount(0)
     await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toHaveValue('カフェ')
@@ -51,11 +51,14 @@ for (const category of ['イベント', '今週末']) {
       introBottom: el.querySelector('.drive-results-intro')!.getBoundingClientRect().bottom,
       tabsTop: el.querySelector('.discover-tabs')!.getBoundingClientRect().top,
       tabsBottom: el.querySelector('.discover-tabs')!.getBoundingClientRect().bottom,
+      controls: el.querySelector('.drive-home-controls')!.getBoundingClientRect().bottom,
+      summary: el.querySelector('.drive-query-summary')!.getBoundingClientRect().bottom,
       card: el.querySelector('.web-spot-card')!.getBoundingClientRect().top,
     }))
     expect(positions.introBottom).toBeLessThanOrEqual(positions.tabsTop)
     expect(positions.card).toBeGreaterThanOrEqual(positions.tabsBottom)
-    expect(positions.card - positions.tabsBottom).toBeLessThan(40)
+    expect(positions.controls).toBeGreaterThan(positions.tabsBottom)
+    expect(positions.card - positions.summary).toBeLessThan(40)
     await info.attach('導入・タブ・おすすめの順に並ぶ画面', {
       body: await page.screenshot(),
       contentType: 'image/png',

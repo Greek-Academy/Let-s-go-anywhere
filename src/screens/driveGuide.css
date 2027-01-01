@@ -403,3 +403,42 @@
     font-size: 12px;
   }
 }
+.drive-guide .guide-shortcuts {
+  display: grid;
+  gap: 10px;
+}
+.drive-guide .guide-shortcuts .guide-next {
+  gap: 9px;
+  font-size: max(15px, var(--body-size));
+}
+.drive-guide .guide-continue {
+  background: #fff;
+  color: var(--teal-dark);
+  border-color: #88b5ad;
+}
+.drive-guide .guide-continue:hover {
+  background: var(--mint);
+}
+.drive-guide .guide-chips {
+  align-items: center;
+  color: #46675e;
+  font-size: 12px;
+}
+.drive-guide .guide-chips span {
+  border-radius: 5px;
+  border: 0;
+  padding: 5px 7px;
+  font-size: 12px;
+}
+.drive-guide .guide-hint {
+  font-size: 12px;
+}
+.large-text .drive-guide .guide-next,
+.large-text .drive-guide .guide-speech,
+.large-text .drive-guide .guide-caption {
+  font-size: 17px;
+}
+.large-text .drive-guide .guide-chips span,
+.large-text .drive-guide .guide-hint {
+  font-size: 14px;
+}

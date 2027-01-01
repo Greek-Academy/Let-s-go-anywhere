@@ -107,7 +107,7 @@ async function bridge(
 const nativeRaw = (page: Page) =>
   page.evaluate(() => localStorage.getItem('test.native.preferences'))
 
-test('native stale locations retry once, explain simulator settings, and recover after a fresh fix', async ({
+test('native stale locations retry once, explain fallback options, and recover after a fresh fix', async ({
   page,
 }) => {
   const state = { ...createInitialState(), onboarded: true }
@@ -118,8 +118,8 @@ test('native stale locations retry once, explain simulator settings, and recover
   await expect(page.getByRole('alert')).toContainText('古い位置情報')
   await expect(page.getByRole('img', { name: '取得した現在地' })).toHaveCount(0)
   await page.getByText('現在地を取得できないとき', { exact: true }).click()
-  await expect(page.getByRole('dialog')).toContainText('Custom Location')
-  await test.info().attach('古い位置の案内とシミュレーターの設定手順', {
+  await expect(page.getByRole('dialog')).toContainText('駅名や地域からも探せます')
+  await test.info().attach('古い位置の案内と駅名から探す方法', {
     body: await page.screenshot(),
     contentType: 'image/png',
   })
@@ -153,10 +153,10 @@ test('native pause clears the GPS session without putting its position in Prefer
     (window as unknown as { nativeTest: { pause: () => void } }).nativeTest.pause(),
   )
   await expect(page.getByRole('img', { name: '取得した現在地' })).toHaveCount(0)
-  await expectMapStationCount(page, 10)
+  await expect(page.getByRole('heading', { name: 'どこで車を借りますか？' })).toBeVisible()
+  await expect(page.locator('.real-map-canvas')).toHaveCount(0)
   const saved = JSON.parse((await nativeRaw(page))!)
-  expect(saved.realMap.center.lat).toBeCloseTo(35, 3)
-  expect(saved.realMap.bounds).toEqual(state.realMap.bounds)
+  expect(saved.realMap).toEqual(state.realMap)
   expect(await nativeRaw(page)).not.toContain('35.690921')
 })
 
@@ -180,10 +180,10 @@ test('native startup waits for saved data, serializes rapid edits, survives relo
   expect(JSON.parse((await nativeRaw(page))!).savedEvents).toEqual(['fuji'])
   expect(await page.evaluate(() => localStorage.getItem('driveplus.mock.v1'))).toBeNull()
   await page.goto('/#/settings')
-  await page.getByRole('button', { name: 'モックの保存データを削除' }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除' }).click()
   await page.getByRole('button', { name: 'キャンセル', exact: true }).click()
   expect(JSON.parse((await nativeRaw(page))!).profile.interests).toEqual(['音楽', '自然'])
-  await page.getByRole('button', { name: 'モックの保存データを削除' }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除' }).click()
   await page.getByRole('button', { name: '削除して最初から始める' }).click()
   await expect(page).toHaveURL(/#\/welcome$/)
   await expect

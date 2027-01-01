@@ -1,0 +1,257 @@
+.welcome .welcome-bottom > p {
+  color: white;
+  font-size: var(--body-size);
+  line-height: 1.7;
+  opacity: 1;
+  text-shadow: 0 1px 4px #102e27;
+}
+.participation-guide {
+  padding: 15px 21px 26px;
+  background: #fffdf8;
+  color: #415f58;
+  font-size: max(15px, var(--body-size));
+  line-height: 1.7;
+}
+.participation-guide header,
+.participation-guide li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 650;
+  color: var(--teal-dark);
+}
+.participation-guide header > span:last-child {
+  margin-left: auto;
+  font-size: var(--body-size);
+}
+.participation-guide .participation-art {
+  margin: 22px 0;
+  aspect-ratio: 1.55;
+  border-radius: 18px;
+  background: #dceee5 url('/images/guide/story-comic.png') no-repeat 100% 14% / 300% auto;
+}
+.participation-guide h1 {
+  color: var(--ink);
+  font-size: 1.55em;
+  margin: 0 0 12px;
+}
+.participation-guide ol {
+  background: #edf6f3;
+  border-radius: 16px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+.participation-guide .small {
+  font-size: var(--body-size);
+  margin-bottom: 22px;
+}
+.participation-guide > div:last-child {
+  margin-top: auto;
+}
+.participation-guide .text-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: inherit;
+  color: var(--teal-dark);
+}
+.hobbies-onboarding {
+  --onboarding-text: #44645b;
+}
+.compact-hobbies {
+  --onboarding-accent: #00776b;
+}
+.hobbies-onboarding .onboarding-header {
+  color: var(--teal-dark);
+  gap: 5px;
+  padding: 0 15px;
+}
+.hobbies-onboarding .onboarding-label {
+  color: inherit;
+  font-size: max(var(--body-size), 15px);
+  font-weight: 650;
+}
+.hobbies-onboarding .onboarding-content {
+  padding: 7px 21px 8px;
+}
+.hobbies-onboarding .onboarding-content h1 {
+  font-size: 24px;
+  margin: 0;
+  line-height: 1.45;
+}
+.hobby-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--onboarding-text);
+  font-size: var(--body-size);
+  margin: 9px 0 16px;
+}
+.hobby-status strong,
+.onboarding-mood summary span {
+  margin-left: auto;
+  color: var(--teal-dark);
+  font-size: 1.08em;
+}
+.compact-hobbies .hobby-choice {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 56px;
+  scroll-margin-block: 8px;
+  padding: 11px 9px;
+  font-size: max(14px, var(--body-size));
+  line-height: 1.55;
+  border-color: #cdded7;
+  color: #32554d;
+}
+.compact-hobbies .hobby-choice.selected {
+  border-color: var(--onboarding-accent);
+  color: var(--teal-dark);
+  background: #e3f5ef;
+}
+.compact-hobbies .hobby-choice span {
+  padding: 0;
+}
+.compact-hobbies .hobby-choice strong {
+  font-size: inherit;
+}
+.compact-hobbies .hobby-choice > .hobby-symbol {
+  position: static;
+  background: none;
+  padding: 0;
+  color: inherit;
+  flex-shrink: 0;
+}
+.compact-hobbies .hobby-choice > svg:not(.hobby-symbol) {
+  right: 5px;
+  top: 4px;
+  width: 11px;
+  height: 11px;
+  padding: 1px;
+  background: var(--onboarding-accent);
+}
+.onboarding-mood summary {
+  min-height: 42px;
+  padding: 12px 0;
+  color: var(--teal-dark);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: var(--body-size);
+}
+.onboarding-mood summary span {
+  margin-left: 8px;
+}
+.onboarding-mood .drive-mood-choices {
+  margin: 0;
+}
+.hobbies-onboarding .onboarding-footer {
+  padding: 10px 21px 4px;
+  color: var(--onboarding-text);
+  font-size: var(--body-size);
+}
+.hobbies-onboarding .onboarding-footer h2 {
+  color: var(--ink);
+  margin: 0;
+  font-size: 19px;
+}
+.onboarding-purpose,
+.onboarding-privacy {
+  line-height: 1.55;
+  margin: 7px 0;
+}
+.hobbies-onboarding .onboarding-footer .button {
+  font-size: max(var(--body-size), 16px);
+  min-height: 49px;
+  line-height: 1.5;
+  margin-top: 10px;
+  border-radius: 14px;
+  gap: 8px;
+}
+.hobbies-onboarding .onboarding-footer .button > svg {
+  order: 0;
+}
+.hobbies-onboarding .onboarding-footer .button-primary,
+.participation-guide .button-primary {
+  background: #00776b;
+}
+.hobbies-onboarding .onboarding-footer .button-secondary {
+  border-color: #88b5ad;
+  color: var(--teal-dark);
+  background: white;
+}
+.hobbies-onboarding .onboarding-footer .text-button {
+  font-size: inherit;
+  min-height: 36px;
+  color: var(--teal-dark);
+}
+.large-text .hobbies-onboarding .onboarding-content h1 {
+  font-size: 27px;
+}
+.large-text .hobbies-onboarding .onboarding-footer h2 {
+  font-size: 22px;
+}
+.large-text .compact-hobbies .hobby-choice {
+  padding-block: 16px;
+  font-size: 17px;
+}
+@media (max-width: 355px) {
+  .hobbies-onboarding .onboarding-content,
+  .hobbies-onboarding .onboarding-footer {
+    padding-inline: 15px;
+  }
+  .compact-hobbies .hobby-choice {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .hobbies-onboarding .onboarding-content h1 {
+    font-size: 21px;
+  }
+}
+@media (max-height: 750px) {
+  .hobbies-onboarding .onboarding-header {
+    height: 42px;
+  }
+  .hobbies-onboarding .hobby-status {
+    margin: 6px 0 10px;
+  }
+  .hobbies-onboarding .compact-hobbies {
+    gap: 7px;
+  }
+  .hobbies-onboarding .compact-hobbies .hobby-choice {
+    min-height: 46px;
+    padding-block: 8px;
+  }
+  .hobbies-onboarding .onboarding-footer {
+    padding-block: 5px 0;
+  }
+  .hobbies-onboarding .onboarding-footer .button {
+    min-height: 44px;
+    padding-block: 9px;
+    margin-top: 7px;
+  }
+  .onboarding-purpose,
+  .onboarding-privacy {
+    margin: 5px 0;
+  }
+}
+@media (max-height: 580px) {
+  .hobbies-onboarding .onboarding-footer {
+    padding-block: 5px;
+  }
+  .hobbies-onboarding .onboarding-header {
+    height: 40px;
+  }
+}
+@media (max-height: 470px) {
+  .hobbies-onboarding {
+    flex: 1 0 auto;
+  }
+  .hobbies-onboarding .onboarding-content {
+    flex: auto;
+    overflow: visible;
+  }
+}

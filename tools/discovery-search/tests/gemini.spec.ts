@@ -123,7 +123,7 @@ test('キー不足とクレジットエラーを表示し他社へ切り替え�
     r.fulfill({ json: { ...status, configured: false } }),
   )
   await page.getByRole('button', { name: 'この出発地からドライブ先を探す', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Geminiの接続準備中')
+  await expect(page.getByRole('alert')).toContainText('検索サービスの接続準備中')
   expect(requests).toBe(0)
   await page.route('**/api/spot-search/comparison-status', (r) => r.fulfill({ json: status }))
   await page.getByRole('button', { name: 'この出発地からドライブ先を探す', exact: true }).click()

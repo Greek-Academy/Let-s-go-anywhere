@@ -1,3 +1,4 @@
+import { railStation } from './railStations'
 import { realStationDestination } from './realStations'
 import { evidenceState, today } from './evidence'
 import type { Evidence } from './evidence'
@@ -27,6 +28,7 @@ export interface ListingLinks {
 }
 export type ExternalRequest =
   | { type: 'station-snapshot'; id: string; target: 'source' | 'map' }
+  | { type: 'directions'; stationId?: string; name: string; area: string; mode: 'live' | 'sample' }
   | CarSearchRequest
   | { type: 'personal'; url: string }
   | { type: 'research'; url: string; comparison?: boolean }
@@ -140,6 +142,30 @@ function mapDestination(
 }
 
 export function evaluateExternalRequest(request: ExternalRequest, at = today()): LinkDecision {
+  // Only pass the displayed public place and optional departure station.
+  // Google Maps handles a missing origin itself. Never pass GPS, preferences or notes.
+  if (request.type === 'directions') {
+    if (request.mode !== 'live') return { kind: 'map', block: 'sample' }
+    const station = railStation(request.stationId)
+    if (
+      (request.stationId && !station) ||
+      [request.name, request.area].some(
+        (field) =>
+          typeof field !== 'string' ||
+          !field.trim() ||
+          field.length > 300 ||
+          /[\u0000-\u001f\u007f]/u.test(field),
+      )
+    )
+      return { kind: 'map', block: 'invalid' }
+    const url = new URL('https://www.google.com/maps/dir/')
+    url.searchParams.set('api', '1')
+    if (station) url.searchParams.set('origin', station.prefecture + ' ' + station.name + '駅')
+    url.searchParams.set('destination', request.area + ' ' + request.name)
+    url.searchParams.set('travelmode', 'driving')
+    if (url.href.length > 2048) return { kind: 'map', block: 'invalid' }
+    return { kind: 'map', destination: { url: url.href, host: url.hostname } }
+  }
   const kind =
     request.type === 'station-snapshot'
       ? request.target === 'map'

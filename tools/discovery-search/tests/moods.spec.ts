@@ -18,6 +18,10 @@ async function setup(page: Page, denied = false, failFirst = false) {
     ({ initial, denied }) => {
       if (!localStorage.getItem('driveplus.mock.v1'))
         localStorage.setItem('driveplus.mock.v1', JSON.stringify(initial))
+      Object.defineProperty(navigator, 'permissions', {
+        configurable: true,
+        value: { query: async () => ({ state: 'granted' }) },
+      })
       Object.defineProperty(navigator, 'geolocation', {
         configurable: true,
         value: {
@@ -64,6 +68,7 @@ async function setup(page: Page, denied = false, failFirst = false) {
     await route.fulfill({ json: result })
   })
   await page.goto('/#/onboarding/1')
+  await page.getByText('今日の気分も選ぶ（任意）', { exact: true }).click()
   return queries
 }
 
@@ -97,11 +102,11 @@ test('a failed initial mood search stays on recovery and explicit retry keeps th
   const queries = await setup(page, false, true)
   await page.getByRole('button', { name: 'グルメ', exact: true }).click()
   await page.getByRole('button', { name: nature, exact: true }).click()
-  await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
+  await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(page).toHaveURL(/#\/search\/journey$/)
   expect(queries).toHaveLength(1)
-  await page.getByRole('button', { name: 'もう一度検索する', exact: true }).click()
+  await page.getByRole('button', { name: '同じ条件でもう一度探す', exact: true }).click()
   await settled(page, true)
   expect(queries).toHaveLength(2)
   expect(queries[1].drive).toEqual(queries[0].drive)
@@ -117,11 +122,12 @@ test('hobbies alone work initially; selecting and clearing a conflicting mood ch
   await page.getByRole('button', { name: 'グルメ', exact: true }).click()
   await expect(page.getByRole('group', { name: '今日の気分 任意・6つまで' })).toBeVisible()
   expect(queries).toHaveLength(0)
-  await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
+  await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
   await settled(page, false)
   expect(queries).toHaveLength(1)
   expect(queries[0].drive).toEqual(driveQuery('default', undefined, ['グルメ']))
 
+  await page.getByRole('button', { name: '趣味・気分を編集' }).click()
   await page.getByRole('button', { name: '気分を変更する', exact: true }).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('button', { name: nature, exact: true }).click()
@@ -141,10 +147,9 @@ test('hobbies alone work initially; selecting and clearing a conflicting mood ch
   expect(queries[1].drive).toEqual(
     driveQuery('conditions', { ...emptyDriveChoices(), activities: [nature, '星空を見たい'] }),
   )
-  await expect(page.getByRole('region', { name: 'おすすめに使う気分' })).toContainText(
-    `今日の気分を優先：${nature}`,
-  )
+  await expect(page.locator('.drive-active-choices')).toContainText(nature)
 
+  await page.getByRole('button', { name: '趣味・気分を編集' }).click()
   await page.getByRole('button', { name: '気分を解除', exact: true }).click()
   expect(queries).toHaveLength(2)
   await settled(page, true, [nature, '星空を見たい'])
@@ -182,10 +187,10 @@ for (const denied of [false, true]) {
       'true',
     )
     expect(queries).toHaveLength(0)
-    await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
+    await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
     if (denied) {
       await page.getByRole('button', { name: '駅を選んで探す', exact: true }).click()
-      await chooseStation(page, '探したい駅', '新宿', '新宿駅')
+      await chooseStation(page, '出発する駅', '新宿', '新宿駅')
       await page.getByRole('button', { name: 'この駅から探す', exact: true }).click()
     }
     await settled(page, true)
@@ -197,6 +202,7 @@ for (const denied of [false, true]) {
     else expect(queries[0].location).toEqual({ lat: 35.691, lng: 139.7 })
 
     // Unselecting the last chip also restores hobby search, without clearing the profile.
+    await page.getByRole('button', { name: '趣味・気分を編集' }).click()
     await page.getByRole('button', { name: '気分を変更する', exact: true }).click()
     const sheet = page.getByRole('dialog')
     await sheet.getByRole('button', { name: nature, exact: true }).click()

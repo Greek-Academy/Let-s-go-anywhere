@@ -185,7 +185,7 @@ test('new screens fit narrow phones and enlarged text, with usable sheet keyboar
 }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await enter(page, '/settings')
-  await page.getByRole('switch', { name: /文字を少し大きくする/ }).check()
+  await page.getByRole('radio', { name: '大きめ' }).check()
   for (const route of [
     '/events/fuji/arrival',
     '/events/forest/arrival',

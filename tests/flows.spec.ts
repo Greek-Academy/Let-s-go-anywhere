@@ -40,7 +40,7 @@ test('hobby onboarding supports back, completion, tabs and reload', async ({ pag
     'aria-pressed',
     'true',
   )
-  await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
+  await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText(
     /^(検索を完了できませんでした|出発地を選んで、旅をはじめよう)$/,
   )
@@ -65,7 +65,7 @@ test('hobby onboarding supports back, completion, tabs and reload', async ({ pag
   await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(5)
 })
 
-test('retired setup URLs return to the hobby setup and a single skip completes it', async ({
+test('retired setup URLs return to the hobby setup and it can be completed without a hobby', async ({
   page,
 }) => {
   for (const route of ['/onboarding/2', '/onboarding/3']) {
@@ -73,7 +73,7 @@ test('retired setup URLs return to the hobby setup and a single skip completes i
     await expect(page).toHaveURL(/#\/onboarding\/1$/)
     await expect(page.getByRole('group', { name: '趣味を選ぶ' })).toBeVisible()
   }
-  await page.getByRole('button', { name: 'スキップ', exact: true }).click()
+  await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText(
     /^(検索を完了できませんでした|出発地を選んで、旅をはじめよう)$/,
   )
@@ -262,12 +262,12 @@ test('profile, reflection and data reset preserve honest user outcomes', async (
   await expect(page.locator('.reflection-card')).toContainText('別の交通手段を選んだ')
   await page.goto('/#/settings')
   await expect(page).toHaveURL(/#\/settings$/)
-  await page.getByRole('switch', { name: /文字を少し大きくする/ }).check()
+  await page.getByRole('radio', { name: '大きめ' }).check()
   await expect(page.locator('.mobile-frame')).toHaveClass(/large-text/)
-  await page.getByRole('button', { name: 'モックの保存データを削除' }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除' }).click()
   await page.getByRole('button', { name: 'キャンセル', exact: true }).click()
   expect((await readState(page)).reflections).toHaveLength(1)
-  await page.getByRole('button', { name: 'モックの保存データを削除' }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除' }).click()
   await page.getByRole('button', { name: '削除して最初から始める' }).click()
   await expect(page).toHaveURL(/#\/welcome$/)
   // Reset removes the old record before the queued initial-state write completes.

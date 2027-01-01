@@ -11,6 +11,10 @@ async function enter(page: Page, start = '/#/discover') {
   await page.addInitScript((s) => {
     if (!localStorage.getItem('driveplus.mock.v1'))
       localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'granted' }) },
+    })
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
@@ -51,9 +55,7 @@ test('GPS starts one search, ten time-labelled cards; modes are independent and 
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
   expect(bodies).toHaveLength(1)
   expect(bodies[0].drive.duration).toBe('1〜5時間')
-  await expect(
-    page.getByText('選んだ趣味と出発地から、片道1〜5時間のドライブ先を10件を目安に探します。'),
-  ).toBeVisible()
+  await expect(page.getByText('現在地 ／ 音楽・自然 ／ 片道1〜5時間')).toBeVisible()
   const layout = await page.evaluate(() => {
     const feed = document.querySelector('.drive-home-feed')!.getBoundingClientRect()
     const intro = document.querySelector('.drive-results-intro')!.getBoundingClientRect()
@@ -61,21 +63,21 @@ test('GPS starts one search, ten time-labelled cards; modes are independent and 
     const firstCard = document.querySelector('.web-spot-card')!.getBoundingClientRect()
     const controls = document.querySelector('.drive-home-controls')!
     const cards = document.querySelectorAll('.web-spot-card')
-    const last = cards[cards.length - 1]
+    const first = cards[0]
     const bottom = document.querySelector('.bottom-nav')?.getBoundingClientRect().top ?? innerHeight
     return {
       ordered: intro.bottom <= tabs.top && tabs.bottom <= feed.top && firstCard.top >= feed.top,
-      gap: firstCard.top - tabs.bottom,
+      gap: firstCard.top - feed.top,
       visible: firstCard.top < bottom,
-      controlsAfterCards: !!(
-        last.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING
+      controlsBeforeCards: !!(
+        controls.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING
       ),
     }
   })
   expect(layout.ordered).toBe(true)
-  expect(layout.gap).toBeLessThan(32)
+  expect(layout.gap).toBeLessThan(170)
   expect(layout.visible).toBe(true)
-  expect(layout.controlsAfterCards).toBe(true)
+  expect(layout.controlsBeforeCards).toBe(true)
   await expect(
     page.locator(
       '.web-result-heading, .web-query-label, .web-hobby-query-label, .web-drive-query-label, .comparison-order',
@@ -182,10 +184,8 @@ test('onboarding hobbies feed the home search; editing hobbies does not change r
   await page.getByRole('button', { name: '音楽', exact: true }).click()
   await page.getByRole('button', { name: 'グルメ', exact: true }).click()
   await page.getByRole('button', { name: '温泉', exact: true }).click()
-  await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'おすすめに使う趣味' })).toContainText(
-    '自然・グルメ・温泉',
-  )
+  await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
+  await expect(page.locator('.drive-active-choices')).toContainText('自然・グルメ・温泉')
   await expect(
     page.locator('.web-search-results > .comparison-results .web-spot-card'),
   ).toHaveCount(10)
@@ -210,7 +210,7 @@ test('onboarding hobbies feed the home search; editing hobbies does not change r
     body: await page.screenshot(),
     contentType: 'image/png',
   })
-  // Home results are encountered before the alternative free-text form.
+  // The search fields stay above the first result.
   expect(
     await page
       .locator('.web-search-results')
@@ -218,14 +218,15 @@ test('onboarding hobbies feed the home search; editing hobbies does not change r
         (el) =>
           !!(
             el.compareDocumentPosition(document.querySelector('.drive-free-search')!) &
-            Node.DOCUMENT_POSITION_FOLLOWING
+            Node.DOCUMENT_POSITION_PRECEDING
           ),
       ),
   ).toBe(true)
+  await page.getByRole('button', { name: '趣味・気分を編集' }).click()
   await page.getByRole('button', { name: '趣味を変更する', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: '温泉', exact: true }).click()
   await page.getByRole('button', { name: 'この趣味にする', exact: true }).click()
-  await expect(page.getByText(/入力条件が変わっています/)).toHaveCount(0)
+  await expect(page.getByText('変更前の検索結果')).toBeVisible()
   await expect(
     page.locator('.web-search-results > .comparison-results .web-spot-card'),
   ).toHaveCount(10)
@@ -273,7 +274,7 @@ test('unlimited status with historical attempts allows an automatic search and a
   await expect(
     page.locator('.web-search-results > .comparison-results .web-spot-card'),
   ).toHaveCount(10)
-  expect(calls).toBe(2)
+  await expect.poll(() => calls).toBe(2)
 })
 test('failed route calculations retain candidates with unconfirmed labels and no invented duration', async ({
   page,
@@ -318,13 +319,13 @@ test('location denial ends startup without AI calls, permits station search, and
       },
     }),
   )
-  await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
+  await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('出発地を選んで')
   await page.getByText('詳しい状況', { exact: true }).click()
   await expect(page.getByText(/位置情報が許可されていません/)).toBeVisible()
   expect(calls).toBe(0)
   await page.getByRole('button', { name: '駅を選んで探す', exact: true }).click()
-  await page.getByRole('combobox', { name: '探したい駅' }).fill('しんじゅく')
+  await page.getByRole('combobox', { name: '出発する駅' }).fill('しんじゅく')
   await page.getByRole('option').filter({ hasText: '新宿駅（東京都）' }).first().click()
   await page.getByRole('button', { name: 'この駅から探す', exact: true }).click()
   await expect(page.locator('.drive-origin-card')).toContainText('新宿駅（東京都）')
@@ -339,7 +340,7 @@ test('location denial ends startup without AI calls, permits station search, and
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
   await page.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
   await page.getByRole('button', { name: '夜景を見たい', exact: true }).click()
-  expect(calls).toBe(2)
+  await expect.poll(() => calls).toBe(2)
   await page.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
   expect(bodies[1].drive).toEqual(driveQuery('free'))

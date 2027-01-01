@@ -1,5 +1,5 @@
-import { UserRound, Pencil } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { ArrowLeft, UserRound, Pencil } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Header, PrimaryButton, useBack } from '../components/ui'
 import { useApp } from '../state/AppState'
 
@@ -8,6 +8,7 @@ export function PersonalNotes() {
   const { state, update, storageProtected, memoryOnly } = useApp()
   const navigate = useNavigate()
   const goBack = useBack('/profile')
+  const returnTitle = useLocation().state?.returnTitle
   return (
     <div className="screen">
       <Header back={goBack} title="自分用メモ" />
@@ -20,7 +21,11 @@ export function PersonalNotes() {
           <br />
           自分の言葉で。
         </h1>
-        <p className="body-copy">行きたい場所や、ドライブで気づいたことを自由に残せます。</p>
+        <p className="body-copy">
+          {returnTitle
+            ? `「${returnTitle}」について、あとで確認したいことを残せます。ほかの行き先と共通のメモです。`
+            : '行きたい場所や、ドライブで気づいたことを自由に残せます。'}
+        </p>
         <label className="field-label">
           自分用メモ
           <textarea
@@ -45,9 +50,15 @@ export function PersonalNotes() {
               : '入力内容はこの端末に自動保存します。'}
           外部への送信はありません。
         </p>
-        <PrimaryButton icon={UserRound} onClick={() => navigate('/profile')}>
-          マイページに戻る
-        </PrimaryButton>
+        {returnTitle ? (
+          <PrimaryButton icon={ArrowLeft} onClick={goBack}>
+            {returnTitle}に戻る
+          </PrimaryButton>
+        ) : (
+          <PrimaryButton icon={UserRound} onClick={() => navigate('/profile')}>
+            マイページに戻る
+          </PrimaryButton>
+        )}
       </div>
     </div>
   )

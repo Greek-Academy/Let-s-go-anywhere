@@ -46,17 +46,21 @@ async function setup(page: Page, options: { gps?: boolean; invalid?: boolean } =
           }),
         )
       if (gps)
-        Object.defineProperty(navigator, 'geolocation', {
+        Object.defineProperty(navigator, 'permissions', {
           configurable: true,
-          value: {
-            getCurrentPosition(success: (v: unknown) => void) {
-              success({
-                timestamp: Date.now(),
-                coords: { latitude: 35.690921, longitude: 139.700258, accuracy: 20 },
-              })
-            },
-          },
+          value: { query: async () => ({ state: 'granted' }) },
         })
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition(success: (v: unknown) => void) {
+            success({
+              timestamp: Date.now(),
+              coords: { latitude: 35.690921, longitude: 139.700258, accuracy: 20 },
+            })
+          },
+        },
+      })
     },
     { state, key, ...options },
   )
@@ -236,7 +240,7 @@ test('保存失敗は成功と案内せず、再試行で保存できる。元�
   await page.getByRole('button', { name: '保存をもう一度試す', exact: true }).click()
   await expect.poll(async () => (await stored(page)).hiddenWebSpots.length).toBe(1)
   await expect(page.locator('.storage-notice')).toHaveCount(0)
-  await page.getByRole('button', { name: 'モックの保存データを削除', exact: true }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除', exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText('非表示にしたスポット')
   await page.getByRole('button', { name: '削除して最初から始める', exact: true }).click()
   await expect(page).toHaveURL(/#\/welcome$/)

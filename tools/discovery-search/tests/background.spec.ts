@@ -10,6 +10,10 @@ async function prepare(context: BrowserContext) {
   await context.addInitScript((initial) => {
     if (!localStorage.getItem('driveplus.mock.v1'))
       localStorage.setItem('driveplus.mock.v1', JSON.stringify(initial))
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'granted' }) },
+    })
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
@@ -76,7 +80,7 @@ test('reset then open a new tab: backgrounded search returns cards and times wit
 }, info) => {
   await prepare(context)
   await page.goto('/#/settings')
-  await page.getByRole('button', { name: 'モックの保存データを削除', exact: true }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除', exact: true }).click()
   await page.getByRole('button', { name: '削除して最初から始める', exact: true }).click()
   await expect(page).toHaveURL(/#\/welcome$/)
   const next = await context.newPage()
@@ -85,7 +89,7 @@ test('reset then open a new tab: backgrounded search returns cards and times wit
   await next.getByRole('button', { name: 'はじめる', exact: true }).click()
   await finishGuideForTest(next)
   await next.getByRole('button', { name: '買い物', exact: true }).click()
-  await next.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
+  await next.getByRole('button', { name: '現在地から探す', exact: true }).click()
   await expect.poll(request.calls).toBe(1)
   await background(next, true)
   await request.release()

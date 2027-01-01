@@ -16,6 +16,7 @@ async function enter(page: Page) {
   await page.goto('/#/welcome')
   await openHomeForTest(page)
   await page.getByRole('navigation').getByRole('button', { name: '車を探す', exact: true }).click()
+  await page.getByRole('button', { name: '京都中心部', exact: true }).click()
   await expectMapStationCount(page, 10)
 }
 async function mockLocation(
@@ -189,7 +190,7 @@ for (const [name, options, message] of [
       expect(await page.evaluate(() => (window as unknown as { calls: number }).calls)).toBe(
         name === 'stale' ? 2 : 1,
       )
-    await page.getByRole('button', { name: '地域名から探す', exact: true }).click()
+    await page.getByRole('button', { name: '駅名・地域から探す', exact: true }).click()
     await page.getByLabel('駅名・地域から車を探す', { exact: true }).fill('新宿')
     await page.getByRole('button', { name: '地域を検索', exact: true }).click()
     await expectMapStationCount(page, 27)
@@ -221,7 +222,7 @@ test('cancel during the stale retry ignores its late result and never retries ag
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { calls: number }).calls))
     .toBe(2)
-  await page.getByRole('button', { name: '地域名から探す', exact: true }).click()
+  await page.getByRole('button', { name: '駅名・地域から探す', exact: true }).click()
   await page.evaluate(() => (window as unknown as { deliver: () => void }).deliver())
   await expect(page.getByRole('img', { name: '取得した現在地' })).toHaveCount(0)
   await expectMapStationCount(page, 10)
@@ -272,7 +273,7 @@ test('cancel ignores a late result; a second explicit request can succeed', asyn
   await enter(page)
   await request(page)
   await expect(page.getByText('位置情報を取得しています…')).toBeVisible()
-  await page.getByRole('button', { name: '地域名から探す', exact: true }).click()
+  await page.getByRole('button', { name: '駅名・地域から探す', exact: true }).click()
   await page.getByRole('button', { name: '滋賀・草津', exact: true }).click()
   await page.evaluate(() => (window as unknown as { deliver: () => void }).deliver())
   await expectMapStationCount(page, 3)

@@ -5,6 +5,8 @@ import { decodePlaceRating } from './placeRating'
 import { PLACE_LOOKUP_PURPOSE, PLACE_LOOKUP_REGION } from './placeLookup'
 import { PREFERENCE_PURPOSE, decodePreferenceTags } from './preferenceQuery'
 import type { PlaceRating } from './placeRating'
+import { decodeSearchPlacePhoto } from './placePhoto'
+import type { SearchPlacePhoto } from './placePhoto'
 import { decodeEventDates, decodeEventSchedule, sameEventDates } from './eventSearch'
 import type { EventDates, EventSchedule } from './eventSearch'
 import { decodeDriveQuery, decodeDriveTravel, sameDriveQuery } from './driveSearch'
@@ -37,6 +39,8 @@ export interface WebSpot {
   travel?: DriveTravel
   /** Live Google Places rating; excluded from persistence and sharing. */
   googleRating?: PlaceRating
+  /** Live place photo; excluded from persistence and sharing. */
+  googlePhoto?: SearchPlacePhoto
   event?: EventSchedule
   id: string
   name: string
@@ -298,6 +302,7 @@ export async function parseWebSearchResult(
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity))
     const hash = [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
     const googleRating = mode === 'live' ? decodePlaceRating(s.googleRating) : undefined
+    const googlePhoto = mode === 'live' ? decodeSearchPlacePhoto(s.googlePhoto) : undefined
     const reservation = decodePlaceReservation(s.reservation)
     spots.push({
       id: `web_${mode}_${hash}`,
@@ -311,6 +316,7 @@ export async function parseWebSearchResult(
       mode,
       ...metadata,
       ...(googleRating ? { googleRating } : {}),
+      ...(googlePhoto ? { googlePhoto } : {}),
       ...(reservation ? { reservation } : {}),
       ...(drive
         ? {

@@ -16,8 +16,8 @@ for (const [name, viewport] of [
     const choices = page.getByRole('group', { name: '趣味を選ぶ' })
     const content = page.locator('.hobbies-onboarding .onboarding-content')
     const footer = page.locator('.hobbies-onboarding .onboarding-footer')
-    const next = page.getByRole('button', { name: 'ドライブ先を見つける', exact: true })
-    const skip = page.getByRole('button', { name: 'スキップ', exact: true })
+    const next = page.getByRole('button', { name: '現在地から探す', exact: true })
+    const station = page.getByRole('button', { name: '駅を選んで探す', exact: true })
     await expect(choices).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
 
@@ -29,7 +29,7 @@ for (const [name, viewport] of [
     expect(mainBox.y + mainBox.height - initialFooter.y - initialFooter.height).toBeLessThan(25)
     // The scaled frame produces fractional pixels in intersection and scroll geometry.
     await expect(next).toBeInViewport({ ratio: 0.99 })
-    await expect(skip).toBeInViewport({ ratio: 0.99 })
+    await expect(station).toBeInViewport({ ratio: 0.99 })
 
     for (const hobby of interests) {
       const card = choices.getByRole('button', { name: hobby.name, exact: true })
@@ -43,10 +43,8 @@ for (const [name, viewport] of [
       const footerBox = (await footer.boundingBox())!
       expect(Math.abs(footerBox.y - initialFooter.y)).toBeLessThanOrEqual(1)
     }
-    expect(await content.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-    await expect(
-      page.getByText(`${interests.length}個の趣味を選択中`, { exact: true }),
-    ).toBeVisible()
+    await page.getByText('今日の気分も選ぶ（任意）', { exact: true }).click()
+    await expect(page.getByText(`${interests.length}個選択中`, { exact: true })).toBeVisible()
     const moods = page.getByRole('group', { name: '今日の気分 任意・6つまで' })
     for (const activity of driveActivities.slice(0, 6)) {
       const chip = moods.getByRole('button', { name: activity, exact: true })

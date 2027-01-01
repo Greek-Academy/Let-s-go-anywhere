@@ -1,3 +1,6 @@
+import { useNeedsParticipation } from './participation'
+import { resolveDiscoveryRegion } from '../domain/discoveryRegion'
+import { restoreLocation } from '../domain/savedMap'
 import { filterSeasonalResult } from '../domain/seasonalSearch'
 import { useJapanDate } from '../hooks/useJapanDate'
 import { decodeDriveQuery, driveQuery, driveTheme, homeDriveMode } from '../domain/driveSearch'
@@ -58,6 +61,12 @@ export type SearchPhase =
   'idle' | 'connecting' | 'waiting' | 'searching' | 'preparing' | 'complete' | 'error'
 type HomeSearchOptions = { retry?: boolean; stationId?: string; interactive?: boolean }
 interface SearchContext {
+  needsParticipation: boolean
+  canRestore: boolean
+  recentResults: WebSearchResult[]
+  previous: boolean
+  restored: boolean
+
   discoverTab: 'search' | 'personal'
   setDiscoverTab: (tab: 'search' | 'personal') => void
   personal: PersonalSearch | null
@@ -87,12 +96,33 @@ interface PersonalSearch {
 }
 const Context = createContext<SearchContext | null>(null)
 const unavailable =
-  'Web検索はMacの開発画面で確認できます。このiPhone版・静的プレビューには検索サーバーをまだ接続していません。'
+  'この版では行き先の検索を利用できません。保存済みの場所は「行きたい」で確認できます。'
 const localSearchAvailable =
   !isNativeApp &&
   ['localhost', '127.0.0.1'].includes(location.hostname) &&
   (import.meta.env.DEV || firebasePilot?.mode === 'emulator')
 
+// This flag is a capability hint only. Never store the query, location or search response here.
+const restoreKey = 'driveplus.comparison.available'
+function hasComparison() {
+  try {
+    return sessionStorage.getItem(restoreKey) === 'yes'
+  } catch {
+    return false
+  }
+}
+function rememberComparison(available: boolean) {
+  try {
+    if (available) sessionStorage.setItem(restoreKey, 'yes')
+    else sessionStorage.removeItem(restoreKey)
+  } catch {
+    /* Optional storage. */
+  }
+}
+function failureText(error: unknown) {
+  if (error instanceof Error && /[ぁ-んァ-ン一-龠]/u.test(error.message)) return error.message
+  return '検索結果を受け取れませんでした。通信環境を確かめて、もう一度お試しください。'
+}
 async function requestApi(path: string, options: RequestInit = {}) {
   if (publicSearchOrigin) {
     const { publicSearchFetch } = await import('../firebase/publicSearch')
@@ -218,9 +248,10 @@ async function additionalComparison(
 }
 
 export function WebSearchProvider({ children }: { children: ReactNode }) {
-  const { state, update, toast, memoryOnly, storageProtected } = useApp()
+  const { state, update, updateAndSave, toast, memoryOnly, storageProtected } = useApp()
   const { outings, source } = useContent()
   const gps = useDiscoveryLocation()
+  const needsParticipation = useNeedsParticipation()
   const launchStarted = useRef(false)
   const launchSequence = useRef(0)
   const launchStation = useRef<string | undefined>(undefined)
@@ -237,6 +268,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
     active: boolean
     error: string
     result: WebSearchResult | null
+    restored?: boolean
     submittedQuery: WebSearchResult['query'] | null
     personal: PersonalSearch | null
   }
@@ -259,9 +291,22 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   const requestView = useRef<ViewKey>('places')
   const { active, error, result: rawResult, personal: rawPersonal, submittedQuery } = views[viewKey]
   const today = useJapanDate()
+  const recentResults = useMemo(
+    () =>
+      Object.values(views)
+        .flatMap((v) => [v.result, v.personal?.result])
+        .filter((v): v is WebSearchResult => Boolean(v))
+        .map((v) => filterSeasonalResult(v, today))
+        .sort((a, b) => Date.parse(b.retrievedAt) - Date.parse(a.retrievedAt)),
+    [views, today],
+  )
+  const previous = Boolean(active && (error || (loading && searchPhase !== 'preparing')))
+  const displayed =
+    rawResult ??
+    (previous ? (recentResults.find((v) => v.query.purpose !== 'preferences') ?? null) : null)
   const result = useMemo(
-    () => (rawResult ? filterSeasonalResult(rawResult, today) : null),
-    [rawResult, today],
+    () => (displayed ? filterSeasonalResult(displayed, today) : null),
+    [displayed, today],
   )
   const personal = useMemo(
     () =>
@@ -282,7 +327,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   const setError = (error: string) =>
     setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], error } }))
   const setResult = (result: WebSearchResult | null) =>
-    setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], result } }))
+    setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], result, restored: false } }))
   const setPersonal = (personal: PersonalSearch | null) =>
     setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], personal } }))
   const [status, setStatus] = useState<SearchStatus | null>(null)
@@ -302,13 +347,15 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
                 !sameCenter(view.submittedQuery.location, gps.fix?.center)
                   ? null
                   : view.submittedQuery,
-              result: view.result ? withoutSearchCoordinates(view.result) : null,
+              result: view.result?.query.location
+                ? withoutSearchCoordinates(view.result)
+                : view.result,
               personal: view.personal
                 ? {
                     ...view.personal,
-                    result: view.personal.result
+                    result: view.personal.result?.query.location
                       ? withoutSearchCoordinates(view.personal.result)
-                      : null,
+                      : view.personal.result,
                   }
                 : null,
             },
@@ -336,6 +383,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   }, [gps.fix])
   useEffect(() => {
     const clear = () => {
+      if (!memoryOnly && !publicSearchOrigin) rememberComparison(false)
       setDiscoverTab('search')
       launchStarted.current = false
       launchSequence.current++
@@ -378,11 +426,14 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   }
   const search = async (draft: SearchDraft, method: SearchMethod = 'comparison') => {
     if (running.current) return
+    if (needsParticipation) {
+      setError('検索にはメール確認と参加コードの入力が必要です。')
+      setSearchPhase('error')
+      return
+    }
     setActive(true)
     setViews((v) => ({ ...v, [viewKey]: { ...v[viewKey], submittedQuery: null } }))
     setError('')
-    setResult(null)
-    setPersonal(null)
     setStatus(null)
     setSearchPhase('error')
     if (publicSearchOrigin && method !== 'comparison') {
@@ -405,7 +456,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
           draft.region !== stationRegion(railStation(draft.stationId)!))
     ) {
       setError(
-        '探したい駅を入力して、候補から選んでください。現在地から探す場合は、位置を取得し直してください。',
+        '出発する駅を入力して、候補から選んでください。現在地から探す場合は、位置を取得し直してください。',
       )
       return
     }
@@ -466,7 +517,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       waitDeadline ??= Date.now() + 120_000
       if (Date.now() >= waitDeadline)
         throw new Error(
-          '検索が混み合っています。時間をおいて、下の検索ボタンからもう一度お試しください。',
+          '検索が混み合っています。時間をおいて、検索ボタンからもう一度お試しください。',
         )
       waitingForSlot = true
       setWaiting(true)
@@ -483,17 +534,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
         if (request !== sequence.current) return
         setStatus(config)
         if (!config.configured)
-          throw new Error(
-            publicSearchOrigin
-              ? '検索サービスの接続準備中です。案内した担当者にお知らせください。'
-              : config.searchProvider === 'brave'
-                ? 'Brave SearchとGeminiの接続準備中です。APIキーを保存したら検索サーバーを再起動してください。'
-                : config.searchProvider === 'gemini'
-                  ? 'Geminiの接続準備中です。APIキーを保存したら検索サーバーを再起動してください。'
-                  : method === 'comparison'
-                    ? '比較検索にはOpenAI・Anthropic両方のAPIキーが必要です。Macの .env.research.local を設定して検索サーバーを再起動してください。'
-                    : 'APIキーが未設定です。Macの .env.research.local を設定して検索サーバーを再起動してください。',
-          )
+          throw new Error('検索サービスの接続準備中です。時間をおいてもう一度お試しください。')
         if (publicSearchOrigin && config.enabled === false)
           throw new Error(
             '新しい検索は現在停止しています。保存した候補は「行きたい」で確認できます。',
@@ -510,7 +551,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
           throw new Error(
             publicSearchOrigin
               ? `この接続先の検索上限（${config.maxAttempts}回）に達しました。保存した候補は引き続き確認できます。`
-              : `今回の${method === 'comparison' ? '比較検索' : '実検索'}は累計${config.maxAttempts}回までです。取得済みの「行きたい」は引き続き確認できます。`,
+              : `今回の検索は累計${config.maxAttempts}回までです。取得済みの「行きたい」は引き続き確認できます。`,
           )
         waitingForSlot = false
         setWaiting(false)
@@ -552,8 +593,25 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
           throw new Error('検索方法と結果が一致しません。')
         if ((config.demo ? 'sample' : 'live') !== next.mode)
           throw new Error('検索モードと結果が一致しません。')
+        if (
+          !next.spots.length &&
+          next.reports?.some((report) => report.state === 'failed') &&
+          recentResults.some((entry) => !entry.query.purpose && entry.spots.length)
+        ) {
+          const message = next.reports.find((report) => report.state === 'failed')?.error
+          throw new Error(
+            message || '検索を完了できませんでした。時間をおいて、もう一度お試しください。',
+          )
+        }
         if (request === sequence.current) {
           setResult(next)
+          if (!publicSearchOrigin)
+            rememberComparison(
+              method === 'comparison' &&
+                config.searchProvider !== 'brave' &&
+                config.searchProvider !== 'gemini',
+            )
+          setPersonal(null)
         }
         if (request !== sequence.current) return
         const preference = inferPlacePreferences(state, outings, next.mode, source === 'sample')
@@ -582,9 +640,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
                 loading: false,
                 error: abort.signal.aborted
                   ? '好みのおすすめを受け取れませんでした。通常の検索結果は引き続き確認できます。'
-                  : error instanceof Error
-                    ? error.message
-                    : '好みのおすすめを取得できませんでした。',
+                  : failureText(error),
               })
           }
         }
@@ -596,11 +652,9 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
         setError(
           abort.signal.aborted
             ? waitingForSlot
-              ? '検索が混み合っています。時間をおいて、下の検索ボタンからもう一度お試しください。'
-              : '検索結果を受け取れませんでした。送信済みの処理には料金が発生する場合があります。自動では再検索しません。'
-            : e instanceof Error
-              ? e.message
-              : '検索を完了できませんでした。',
+              ? '検索が混み合っています。時間をおいて、検索ボタンからもう一度お試しください。'
+              : '検索に時間がかかっています。時間をおいてもう一度お試しください。自動では再検索しません。'
+            : failureText(e),
         )
       }
     } finally {
@@ -641,6 +695,14 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
     )
       return
     if (
+      needsParticipation ||
+      (!options.interactive &&
+        (resolveDiscoveryRegion(
+          state.discover.region,
+          state.profile.stationId,
+          state.discover.stationId,
+        ) ||
+          gps.enabled)) ||
       (launchStarted.current && !options.retry) ||
       !state.onboarded ||
       running.current ||
@@ -714,6 +776,11 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
   }, [startup, gps.fix, viewKey])
   const restoreComparison = async () => {
     if (running.current) return
+    if (needsParticipation) {
+      setError('検索にはメール確認と参加コードの入力が必要です。')
+      setSearchPhase('error')
+      return
+    }
     setActive(true)
     setError('')
     if (
@@ -782,6 +849,7 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
             active: true,
             error: '',
             result: next,
+            restored: true,
             submittedQuery: next.query,
             personal: null,
           },
@@ -797,7 +865,11 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       }
     } catch (e) {
       if (request === sequence.current)
-        setError(e instanceof Error ? e.message : '前回の結果を開けませんでした。')
+        setError(
+          e instanceof Error && !(e instanceof TypeError)
+            ? e.message
+            : '前回の結果を開けませんでした。通信環境を確認して、もう一度お試しください。',
+        )
     } finally {
       clearTimeout(timer)
       if (request === sequence.current) {
@@ -812,17 +884,39 @@ export function WebSearchProvider({ children }: { children: ReactNode }) {
       toast('元の保存データを保護しています。保存状態の案内を確認してください。')
       return
     }
-    const saved = state.savedWebSpots.some((s) => sameWebSpot(s, spot))
+    const saved = state.savedWebSpots.find((s) => sameWebSpot(s, spot))
     if (!saved && state.savedWebSpots.length >= 500) {
       toast('Web候補は500件までです。不要な候補を解除してから保存してください。')
       return
     }
     update((s) => (saved ? removeSavedWebPlace(s, spot) : saveWebPlace(s, spot)))
-    toast(saved ? '行きたいから外しました' : '未確認のWeb候補を行きたいに追加しました')
+    if (!saved) {
+      toast('行きたいに保存しました')
+      return
+    }
+    const location = state.placeLocations.find((item) => item.recordKey === 'web_' + saved.id)
+    toast('行きたいから外しました', {
+      label: '元に戻す',
+      run: async () => {
+        const ok = await updateAndSave((current) => {
+          const next = saveWebPlace(current, saved)
+          return next === current ? current : restoreLocation(next, location)
+        })
+        toast(ok ? '行きたいに戻しました' : '保存できませんでした。保存の状態を確認してください。')
+      },
+    })
   }
   return (
     <Context.Provider
       value={{
+        needsParticipation,
+        canRestore:
+          !memoryOnly &&
+          !needsParticipation &&
+          (Boolean(publicSearchOrigin) || (localSearchAvailable && hasComparison())),
+        recentResults,
+        previous,
+        restored: !!views[viewKey].restored,
         discoverTab,
         setDiscoverTab,
         personal,

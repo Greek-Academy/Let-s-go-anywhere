@@ -174,7 +174,7 @@ test('sample outing can be collected without wishlist changes and survives reloa
   const title = await page.getByRole('heading', { level: 1 }).innerText()
   await page.getByRole('button', { name: '行ったところに追加', exact: true }).click()
   await expect.poll(async () => (await stored(page)).visitedPlaces.length).toBe(1)
-  await page.getByRole('button', { name: '行きたいに保存済み', exact: true }).click()
+  await page.getByRole('button', { name: '行きたいから外す', exact: true }).click()
   await visitedTab(page).click()
   await expect(page.locator('.visited-list strong')).toHaveText([title])
   await page.reload()

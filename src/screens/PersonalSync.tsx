@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useApp } from '../state/AppState'
 import { PersonalSyncStatus } from '../components/PersonalSyncStatus'
 import { useNavigate } from 'react-router-dom'
 import FirebasePreparation from './FirebasePreparation'
@@ -13,6 +14,7 @@ export default function PersonalSync() {
 }
 function SyncPanel() {
   const sync = usePersonalSync()!
+  const { toast } = useApp()
   const c = sync.controller
   const [removing, setRemoving] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -121,6 +123,7 @@ function SyncPanel() {
           <PrimaryButton
             variant="danger"
             onClick={async () => {
+              toast('')
               await c?.deleteAll()
               setRemoving(false)
             }}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useApp } from '../state/AppState'
 import FirebasePreparation from './FirebasePreparation'
 import { joinPublicSearch } from '../firebase/publicSearch'
 import { PrimaryButton } from '../components/ui'
@@ -17,6 +18,10 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const { state } = useApp()
+  const location = useLocation()
+  const fromGuide = location.state?.fromGuide === true
+  const next = state.onboarded ? '/discover' : fromGuide ? '/onboarding/1' : '/onboarding/guide'
   return (
     <form
       onSubmit={async (event) => {
@@ -26,7 +31,10 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
         setError('')
         try {
           await joinPublicSearch(code.trim())
-          navigate('/discover', { replace: true })
+          navigate(next, {
+            replace: true,
+            state: fromGuide ? { fromGuide, guidePage: location.state.guidePage } : null,
+          })
         } catch (error) {
           setError(error instanceof Error ? error.message : '参加できませんでした。')
         } finally {
@@ -37,7 +45,7 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
     >
       <h2>AI検索の公開テストに参加</h2>
       <p className="body-copy">
-        案内された参加コードを入力してください。検索回数の上限はありません。ホームでは現在地を取得できるとおすすめを自動で検索します。新しい検索にはAPI料金がかかります。
+        案内された参加コードを入力してください。検索回数の上限はありません。検索は出発地と条件を選んでから始めます。
       </p>
       <label className="field-label">
         参加コード
@@ -58,7 +66,7 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
         Mapsへ送ります。保管する結果からは座標と経路計算の結果を除きます。自分用メモ・チェックの回答・共有相手の情報は自動送信しません。
       </p>
       <p className="small muted">
-        検索費用は運営側のAPI利用枠を使います。失敗時も料金が発生する場合があり、自動では再検索しません。結果の再表示・保存・並び替えには追加検索がありません。
+        検索費用は運営側の利用枠を使います。検索に失敗しても費用がかかることがあるため、自動では再検索しません。結果の再表示・保存・並び替えには追加検索がありません。
       </p>
       <label className="firebase-consent">
         <input
@@ -75,7 +83,13 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
         </p>
       )}
       <PrimaryButton type="submit" disabled={!agreed || busy || parentBusy}>
-        {busy ? '参加状態を確認中…' : '参加して見つけるへ'}
+        {busy
+          ? '参加状態を確認中…'
+          : state.onboarded
+            ? '参加して見つけるへ'
+            : fromGuide
+              ? '参加して趣味を選ぶ'
+              : '参加して使い方を見る'}
       </PrimaryButton>
       <p className="small muted">再読み込み後は、ログインと参加コードを入力し直してください。</p>
     </form>

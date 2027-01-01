@@ -1,4 +1,17 @@
-import { Check } from 'lucide-react'
+import {
+  Bath,
+  CalendarDays,
+  Camera,
+  CarFront,
+  Check,
+  Music,
+  Palette,
+  ShoppingBag,
+  Tent,
+  Trees,
+  Utensils,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { interests } from '../data/options'
 import {
   driveActivities,
@@ -11,36 +24,62 @@ import {
 import type { DriveChoices } from '../domain/driveSearch'
 import { Chip } from './ui'
 
+const hobbyIcons: Record<string, LucideIcon> = {
+  自然: Trees,
+  グルメ: Utensils,
+  温泉: Bath,
+  アウトドア: Tent,
+  季節イベント: CalendarDays,
+  買い物: ShoppingBag,
+  音楽: Music,
+  アート: Palette,
+  写真: Camera,
+  '車・ドライブ': CarFront,
+}
+
 export function HobbyChoices({
+  compact = false,
   value,
   onChange,
 }: {
+  compact?: boolean
   value: string[]
   onChange: (value: string[]) => void
 }) {
   return (
-    <div className="hobby-grid" role="group" aria-label="趣味を選ぶ">
-      {interests.map((h) => (
-        <button
-          key={h.name}
-          type="button"
-          aria-label={h.name}
-          className={`hobby-choice ${value.includes(h.name) ? 'selected' : ''}`}
-          aria-pressed={value.includes(h.name)}
-          onClick={() =>
-            onChange(
-              value.includes(h.name) ? value.filter((v) => v !== h.name) : [...value, h.name],
-            )
-          }
-        >
-          <img src={h.image} alt="" />
-          <span>
-            <strong>{h.name}</strong>
-            <small>{h.caption}</small>
-          </span>
-          {value.includes(h.name) && <Check size={16} aria-hidden="true" />}
-        </button>
-      ))}
+    <div
+      className={compact ? 'hobby-grid compact-hobbies' : 'hobby-grid'}
+      role="group"
+      aria-label="趣味を選ぶ"
+    >
+      {interests.map((h) => {
+        const Icon = hobbyIcons[h.name]
+        return (
+          <button
+            key={h.name}
+            type="button"
+            aria-label={h.name}
+            className={`hobby-choice ${value.includes(h.name) ? 'selected' : ''}`}
+            aria-pressed={value.includes(h.name)}
+            onClick={() =>
+              onChange(
+                value.includes(h.name) ? value.filter((v) => v !== h.name) : [...value, h.name],
+              )
+            }
+          >
+            {compact ? (
+              Icon && <Icon className="hobby-symbol" size={20} aria-hidden="true" />
+            ) : (
+              <img src={h.image} alt="" />
+            )}
+            <span>
+              <strong>{h.name}</strong>
+              {!compact && <small>{h.caption}</small>}
+            </span>
+            {value.includes(h.name) && <Check size={16} aria-hidden="true" />}
+          </button>
+        )
+      })}
     </div>
   )
 }

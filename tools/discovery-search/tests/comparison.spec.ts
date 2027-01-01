@@ -93,7 +93,7 @@ test('不足キー・1回上限・地域未指定で比較POSTせず、入力変
     return r.abort()
   })
   for (const [config, message] of [
-    [{ configured: false, attempts: [] }, '両方のAPIキー'],
+    [{ configured: false, attempts: [] }, '検索サービスの接続準備中'],
     [{ configured: true, attempts: [{}] }, '1回まで'],
   ] as const) {
     await page.route('**/api/spot-search/comparison-status', (r) =>
@@ -132,7 +132,9 @@ test('片方の失敗を明示し、残った候補で保存と詳細を使え�
   await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('違う条件')
   await expect(page.getByText('下は前回の検索結果です', { exact: false })).toHaveCount(0)
   await page.getByRole('button', { name: `${first}の詳細を見る`, exact: true }).click()
-  await expect(page.getByRole('button', { name: '行きたいに保存済み', exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: '行きたいに保存済み・一覧を見る', exact: true }),
+  ).toBeVisible()
 })
 
 test('位置を取得できない再起動では検索せず、前回結果ボタンを復活させない', async ({ page }) => {

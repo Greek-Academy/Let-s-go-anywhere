@@ -78,7 +78,7 @@ export interface AppState {
   }
   /** Retired filters retained only for v1 storage compatibility. */
   schoolFilters: { area: string; practice: string; budget: string; vehicle: string }
-  settings: { largeText: boolean; reducedMotion: boolean }
+  settings: { largeText: boolean; extraLargeText?: boolean; reducedMotion: boolean }
 }
 export const createInitialState = (): AppState => ({
   savedMap: createSavedMapState(),

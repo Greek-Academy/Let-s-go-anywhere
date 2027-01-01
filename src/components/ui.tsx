@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useCarDeparture } from '../hooks/useCarDeparture'
 import type { Tab } from '../data/types'
 
 export function useBack(fallback = '/discover') {
@@ -133,6 +134,7 @@ const tabs: { id: Tab; title: string; icon: LucideIcon }[] = [
   { id: 'cars', title: '車を探す', icon: CarFront },
 ]
 export function BottomNavigation() {
+  const cars = useCarDeparture()
   const navigate = useNavigate()
   const location = useLocation()
   const current = activeTab(location.pathname, location.state?.tab)
@@ -142,7 +144,7 @@ export function BottomNavigation() {
         <button
           key={id}
           className={`nav-item ${current === id ? 'active' : ''} ${id === 'cars' ? 'nav-map' : ''}`}
-          onClick={() => navigate(`/${id}`)}
+          onClick={id === 'cars' && current !== 'cars' ? cars.open : () => navigate(`/${id}`)}
           aria-current={current === id ? 'page' : undefined}
         >
           <span className="nav-icon">

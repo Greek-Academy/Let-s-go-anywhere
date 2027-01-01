@@ -36,6 +36,10 @@ async function enter(page: Page, personal = false, station = false) {
   ]
   await page.addInitScript((s) => {
     localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'granted' }) },
+    })
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {

@@ -3,6 +3,7 @@ import type { MouseEvent } from 'react'
 import { ArrowUpRight, Globe, ExternalLink } from 'lucide-react'
 import { Modal, PrimaryButton } from './ui'
 import { useContentTime } from '../content/ContentProvider'
+import { railStation, stationLabel } from '../domain/railStations'
 import { japanDate } from '../domain/dates'
 import { evaluateExternalRequest, linkBlockMessages } from '../domain/externalLinks'
 import type { Destination, ExternalKind, ExternalRequest } from '../domain/externalLinks'
@@ -32,22 +33,26 @@ export function ExternalModal({
   const [openError, setOpenError] = useState(false)
   const { storageError } = useApp()
   const decision = evaluateExternalRequest(effectiveRequest, japanDate(now))
+  const departure =
+    effectiveRequest.type === 'directions' ? railStation(effectiveRequest.stationId) : null
   const label =
-    effectiveRequest.type === 'station-snapshot'
-      ? effectiveRequest.target === 'source'
-        ? '拠点の出典を開く'
-        : '地図で公開データの位置を確認'
-      : effectiveRequest.type === 'car-search'
-        ? effectiveRequest.target === 'map'
-          ? 'Googleマップで検索する'
-          : '公式の検索ページを開く'
-        : effectiveRequest.type === 'research'
-          ? '出典ページを開く'
-          : decision.kind === 'map'
-            ? '地図で所在地を確認'
-            : decision.kind === 'sns'
-              ? '元のページを開く'
-              : '公式Webで確認する'
+    effectiveRequest.type === 'directions'
+      ? 'Google マップを開く'
+      : effectiveRequest.type === 'station-snapshot'
+        ? effectiveRequest.target === 'source'
+          ? '拠点の出典を開く'
+          : '地図で公開データの位置を確認'
+        : effectiveRequest.type === 'car-search'
+          ? effectiveRequest.target === 'map'
+            ? 'Googleマップで検索する'
+            : '公式の検索ページを開く'
+          : effectiveRequest.type === 'research'
+            ? '出典ページを開く'
+            : decision.kind === 'map'
+              ? '地図で所在地を確認'
+              : decision.kind === 'sns'
+                ? '元のページを開く'
+                : '公式Webで確認する'
   const guard = (event: MouseEvent<HTMLAnchorElement>, destination: Destination) => {
     // Check again on activation; a time/focus update may not have run yet.
     const current = evaluateExternalRequest(effectiveRequest)
@@ -86,19 +91,21 @@ export function ExternalModal({
   return (
     <Modal
       title={
-        effectiveRequest.type === 'station-snapshot'
-          ? '公開地図の情報を確認'
-          : effectiveRequest.type === 'car-search'
-            ? effectiveRequest.target === 'map'
-              ? '外部地図で車を検索'
-              : '公式サイトで車を検索'
-            : effectiveRequest.type === 'research'
-              ? '検索結果の出典を確認'
-              : decision.kind === 'map'
-                ? '外部地図へのご案内'
-                : decision.kind === 'sns'
-                  ? '元の投稿へのご案内'
-                  : '公式サービスへのご案内'
+        effectiveRequest.type === 'directions'
+          ? 'Google マップで経路を確認'
+          : effectiveRequest.type === 'station-snapshot'
+            ? '公開地図の情報を確認'
+            : effectiveRequest.type === 'car-search'
+              ? effectiveRequest.target === 'map'
+                ? '外部地図で車を検索'
+                : '公式サイトで車を検索'
+              : effectiveRequest.type === 'research'
+                ? '検索結果の出典を確認'
+                : decision.kind === 'map'
+                  ? '外部地図へのご案内'
+                  : decision.kind === 'sns'
+                    ? '元の投稿へのご案内'
+                    : '公式サービスへのご案内'
       }
       onClose={onClose}
     >
@@ -108,6 +115,18 @@ export function ExternalModal({
         <ArrowUpRight size={34} />
       </div>
       <h3 className="external-title">{title}</h3>
+      {effectiveRequest.type === 'directions' && (
+        <div className="route-confirmation">
+          <p>出発地　{departure ? stationLabel(departure) : 'Google マップで設定'}</p>
+          <p>
+            目的地　{effectiveRequest.name}（{effectiveRequest.area}）
+          </p>
+          <p className="small muted">
+            {departure ? '駅名と目的地' : '目的地'}をGoogle
+            マップに渡します。このアプリで取得した現在地は送りません。車の入口や目的地の位置を地図で確認してください。
+          </p>
+        </div>
+      )}
       {effectiveRequest.type === 'car-search' && (
         <p className="body-copy">
           {effectiveRequest.target === 'map'
@@ -136,7 +155,7 @@ export function ExternalModal({
               <Globe size={15} aria-hidden="true" />
               {decision.destination.host}
             </strong>
-            {effectiveRequest.type === 'car-search' ? (
+            {effectiveRequest.type === 'car-search' || effectiveRequest.type === 'directions' ? (
               <details className="car-search-url">
                 <summary tabIndex={0}>URLを確認</summary>
                 <p>{decision.destination.url}</p>
@@ -153,11 +172,13 @@ export function ExternalModal({
               ? 'ブラウザ画面で開きます。ブラウザ画面を閉じると、この画面の続きに戻れます。'
               : '別タブ、または対応するアプリで開きます。元のタブから続きに戻れます。'}
           </p>
-          {decision.kind === 'map' && effectiveRequest.type !== 'car-search' && (
-            <p className="small muted">
-              所在地を地図に渡します。車の入口や走りやすさを保証する案内ではありません。
-            </p>
-          )}
+          {decision.kind === 'map' &&
+            effectiveRequest.type !== 'car-search' &&
+            effectiveRequest.type !== 'directions' && (
+              <p className="small muted">
+                所在地を地図に渡します。車の入口や走りやすさを保証する案内ではありません。
+              </p>
+            )}
           {link(decision.destination, label)}
           {decision.app && !isNativeApp && (
             <>

@@ -38,6 +38,10 @@ async function enter(page: Page, history = true, path = '/#/discover') {
   await page.addInitScript((s) => {
     if (!localStorage.getItem('driveplus.mock.v1'))
       localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'granted' }) },
+    })
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
@@ -314,7 +318,8 @@ test('journey opens ordinary results while recommendations load; resetting disca
     if (query.purpose === 'preferences') await held
     await route.fulfill({ json: result }).catch(() => {})
   })
-  await enter(page, true, '/#/search/journey')
+  await enter(page, true, '/#/onboarding/1')
+  await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
   await expect.poll(() => posts).toBe(2)
   await expect(page).toHaveURL(/#\/discover$/)
   await expect(normalCards(page)).toHaveCount(10)
@@ -323,7 +328,7 @@ test('journey opens ordinary results while recommendations load; resetting disca
   await page.evaluate(() => {
     location.hash = '#/settings'
   })
-  await page.getByRole('button', { name: 'モックの保存データを削除', exact: true }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除', exact: true }).click()
   await page.getByRole('button', { name: '削除して最初から始める', exact: true }).click()
   await expect(page).toHaveURL(/#\/welcome$/)
   release()

@@ -8,7 +8,8 @@ import { runComparison } from '../../spot-comparison/providers.mjs'
 
 const code = 'T'.repeat(43)
 const password = 'Example-only-password-123!'
-const authEndpoint = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/'
+const authPort = Number(process.env.DRIVEPLUS_EMULATOR_AUTH_PORT ?? 9099)
+const authEndpoint = `http://127.0.0.1:${authPort}/identitytoolkit.googleapis.com/v1/`
 const normalCards = '.web-search-results > .comparison-results .web-spot-card'
 const personalCards = '.personal-recommendations .web-spot-card'
 async function account(request: APIRequestContext) {
@@ -111,7 +112,7 @@ async function start(page: Page, request: APIRequestContext, email?: string) {
   await participate(page)
   await page.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }).click()
   await page.getByRole('button', { name: /^駅を出発地にする/ }).click()
-  await page.getByRole('combobox', { name: '探したい駅' }).fill('しんじゅく')
+  await page.getByRole('combobox', { name: '出発する駅' }).fill('しんじゅく')
   await page.getByRole('option').filter({ hasText: '新宿駅（東京都）' }).first().click()
   await page.getByRole('button', { name: 'この駅を出発地にする', exact: true }).click()
   await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('自然とカフェ')
@@ -135,13 +136,15 @@ test('invited tester searches and saves; logout/reload isolate private results a
   await login(page, await account(request))
   await participate(page)
   await expect(page.locator('.web-spot-card')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '前回の比較結果を開く（無料）' })).toHaveCount(0)
+  await page.getByRole('button', { name: '前回の候補を見る', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('開ける結果がありません')
+  await expect(page.locator('.web-spot-card')).toHaveCount(0)
   expect(calls).toHaveLength(1)
   await page.reload()
-  await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('メール確認と参加コードの入力')
+  await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
+  await expect(page).toHaveURL(/#\/search\/access$/)
   expect(calls).toHaveLength(1)
-  await page.getByRole('button', { name: 'AI検索の参加・ログイン', exact: true }).click()
   await login(page, email)
   await page.getByLabel('参加コード', { exact: true }).fill('W'.repeat(43))
   await page.getByLabel('検索条件の送信・保存と、検索費用を確認しました').check()
@@ -184,6 +187,10 @@ test('free text and structured drive choices reach the public search independent
   expect(queries).toHaveLength(1)
   await page.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
   await expect(page.locator('.web-spot-card')).toHaveCount(10)
+  await expect(page.getByRole('button', { name: '条件の結果', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   expect(queries[1]).toMatchObject({
     theme: '気分や走り方に合うドライブの行き先',
     drive: { mode: 'conditions', activities: ['海を見たい'], road: '高速道路を走りたい' },
@@ -269,3 +276,38 @@ test('public search waits, then a logout cancels waiting without a request under
   await page.clock.fastForward(5000)
   expect(calls).toHaveLength(1)
 })
+
+for (const readFirst of [false, true]) {
+  test(`first-time participation ${readFirst ? 'after reading the guide' : 'before reading the guide'} resumes setup without a search`, async ({
+    page,
+    context,
+    request,
+  }) => {
+    const { calls } = await mockPublicSearch(context)
+    await page.goto('/')
+    await expect(page.getByText(/登録不要/)).toHaveCount(0)
+    await expect(page.getByText(/ログインと参加コードが必要/)).toBeVisible()
+    await page.getByRole('button', { name: 'はじめる', exact: true }).click()
+    await expect(page.getByText(/再読み込み後は/)).toBeVisible()
+    if (readFirst) {
+      await page.getByRole('button', { name: '先に使い方を見る' }).click()
+      await expect(page.locator('.guide-counter b')).toHaveText('01')
+      await page.getByRole('button', { name: /6ページ目/ }).click()
+    }
+    await page.getByRole('button', { name: 'ログインに進む' }).click()
+    await expect(page.getByRole('navigation')).toHaveCount(0)
+    await login(page, await account(request))
+    await page.getByLabel('参加コード', { exact: true }).fill(code)
+    await page.getByLabel('検索条件の送信・保存と、検索費用を確認しました').check()
+    await page
+      .getByRole('button', { name: readFirst ? '参加して趣味を選ぶ' : '参加して使い方を見る' })
+      .click()
+    if (!readFirst) {
+      await page.getByRole('button', { name: 'すぐに趣味を選ぶ' }).click()
+    }
+    await expect(page.getByRole('button', { name: '駅を選んで探す' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'ログインに進む' })).toBeVisible()
+    expect(calls).toHaveLength(0)
+  })
+}

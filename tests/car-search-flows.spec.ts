@@ -110,7 +110,7 @@ test('changing category clears incompatible provider; empty area and narrow enla
   await chooseStation(page, '出発する最寄駅', '新宿', '新宿駅（東京都）')
   await page.getByRole('button', { name: '変更を保存', exact: true }).click()
   await page.goto('/#/settings')
-  await page.getByRole('switch', { name: /文字を少し大きくする/ }).check()
+  await page.getByRole('radio', { name: '大きめ' }).check()
   await page.goto('/#/cars/search')
   await page.getByLabel('事業者', { exact: true }).selectOption('toyota')
   await page.getByRole('button', { name: 'カーシェア', exact: true }).click()

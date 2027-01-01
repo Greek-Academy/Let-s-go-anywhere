@@ -1,3 +1,4 @@
+import { usePersonalSync } from '../firebase/personal/PersonalSyncProvider'
 import { firebasePilot } from '../firebase/config'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -60,7 +61,18 @@ export function DemoNotice({ switcher = true }: { switcher?: boolean }) {
     </aside>
   )
 }
+function useSharingLabel(action: string) {
+  const { memoryOnly } = useApp()
+  const sync = usePersonalSync()
+  return !firebasePilot || memoryOnly
+    ? '共有を試す（この端末のみ）'
+    : sync?.email
+      ? action
+      : 'ログインして共有'
+}
+
 export function PrivateListSelector() {
+  const share = useSharingLabel('共有リストを見る')
   const navigate = useNavigate()
   const { setActor } = useSharing()
   return (
@@ -70,14 +82,14 @@ export function PrivateListSelector() {
         setActor('self')
         navigate(firebasePilot ? '/saved/cloud' : '/saved/lists')
       }}
-      aria-label="リストを切り替える"
+      aria-label={share}
     >
       <span className="round-icon">
         <Heart size={21} />
       </span>
       <span>
         <strong>私の行きたい</strong>
-        <small>自分だけの保存リスト</small>
+        <small>{share}</small>
       </span>
       <ChevronDown size={18} />
     </button>
@@ -111,6 +123,7 @@ export function CandidatePreview({
   )
 }
 export function ShareCandidateButton({ candidate }: { candidate: Candidate }) {
+  const share = useSharingLabel('共有リストに追加')
   const navigate = useNavigate()
   const { memoryOnly } = useApp()
   const [open, setOpen] = useState(false)
@@ -129,7 +142,7 @@ export function ShareCandidateButton({ candidate }: { candidate: Candidate }) {
           setOpen(true)
         }}
       >
-        共有リストに追加
+        {share}
       </PrimaryButton>
       {open && <ShareCandidateSheet candidate={candidate} onClose={() => setOpen(false)} />}
     </>

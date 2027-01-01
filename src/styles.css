@@ -3578,6 +3578,61 @@ small {
 .web-spot-card .card-title-button {
   margin-top: 10px;
 }
+.web-spot-photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #e8f1ec;
+}
+.web-spot-photo-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.web-spot-photo > img,
+.web-spot-photo-open > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.web-spot-photo-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 9px;
+  padding: 7px 12px;
+  background: #fffef5f2;
+  color: #30473e;
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.web-spot-photo-credit a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.web-spot-photo-google {
+  font:
+    500 12px/1.5 Arial,
+    sans-serif;
+  white-space: nowrap;
+}
+.detail-hero .web-spot-photo-credit {
+  bottom: 13px;
+}
+.web-spot-photo-open:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: -4px;
+}
 .web-spot-card .photo-category {
   color: #315f55;
   background: #ffffffdc;
@@ -5148,4 +5203,119 @@ small {
   font-size: 18px;
   font-weight: 700;
   line-height: 1.7;
+}
+
+/* Make sizing apply to the controls and captions that have their own font rules. */
+.mobile-frame.large-text {
+  --body-size: 17px;
+  --label-size: 15px;
+  --heading-size: 20px;
+}
+.mobile-frame.extra-large-text {
+  --body-size: 20px;
+  --label-size: 17px;
+  --heading-size: 23px;
+}
+.mobile-frame.large-text
+  :is(
+    .body-copy,
+    .detail-body .body-copy,
+    .event-card-body p,
+    .field-label,
+    .field-label input,
+    .field-label textarea,
+    .choice-text strong,
+    .menu-row > span,
+    .button,
+    .info-rows > div,
+    .drive-travel-info strong,
+    .drive-origin-label strong,
+    .drive-query-summary p,
+    .setting-toggle strong
+  ) {
+  font-size: var(--body-size);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.mobile-frame.large-text
+  :is(
+    .event-card-body h3,
+    .section-heading h2,
+    .card-title-button,
+    .drive-query-summary h2,
+    .detail-body h2
+  ) {
+  font-size: var(--heading-size);
+  line-height: 1.5;
+}
+.mobile-frame.large-text
+  :is(
+    .text-button,
+    .chip,
+    .small,
+    .setting-toggle small,
+    .drive-home-hobbies p,
+    .drive-active-choices,
+    .drive-origin-change,
+    .drive-quick-buttons button,
+    .drive-method-switch button,
+    .drive-query-summary .drive-time-notice,
+    .discover-tabs button,
+    .text-size-setting span,
+    .web-spot-hobby,
+    .drive-edited,
+    .drive-previous
+  ) {
+  font-size: var(--label-size);
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mobile-frame.large-text :is(.text-button, .chip, .button) {
+  height: auto;
+  min-height: 44px;
+}
+/* Reserve room for the tallest label when the text size makes tabs wrap. */
+.mobile-frame.large-text .bottom-nav {
+  height: auto;
+  flex: 0 0 auto;
+}
+.mobile-frame.large-text .nav-item {
+  font-size: 12px;
+  line-height: 1.4;
+  min-width: 0;
+  text-wrap: balance;
+}
+.mobile-frame.extra-large-text .nav-item {
+  font-size: 13px;
+}
+.mobile-frame .nav-item:not(.active) {
+  color: #577167;
+}
+@media (max-width: 480px) {
+  .mobile-frame .status-bar {
+    visibility: hidden;
+    flex-basis: env(safe-area-inset-top, 0px);
+    height: env(safe-area-inset-top, 0px);
+    min-height: 0;
+    padding: 0;
+  }
+  .home-indicator,
+  .onboarding-indicator {
+    display: none;
+  }
+}
+#overlay-root:not(:empty) + .toast {
+  visibility: hidden;
+}
+/* A persistent undo must not cover the last action in a scrollable screen. */
+.phone-screen > .toast.toast-action {
+  position: static;
+  flex-shrink: 0;
+  transform: none;
+  margin: 4px auto;
+  padding: 4px 10px;
+}
+.phone-screen > .bottom-nav {
+  order: 1;
 }

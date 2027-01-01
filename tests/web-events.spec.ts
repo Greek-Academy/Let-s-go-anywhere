@@ -69,5 +69,7 @@ test('legacy category migration preserves recommended input and saved data; old 
   await page.clock.install({ time: new Date(`${addDays(query.eventDates.end, 1)}T03:00:00Z`) })
   await page.goto(`/#/web-spots/${spots[0].id}`)
   await expect(page.locator('.web-event-schedule')).toContainText('開催期間は終了')
-  await expect(page.getByRole('button', { name: '行きたいに保存済み', exact: true })).toBeEnabled()
+  await expect(
+    page.getByRole('button', { name: '行きたいに保存済み・一覧を見る', exact: true }),
+  ).toBeEnabled()
 })

@@ -1,3 +1,11 @@
+import { useCarDeparture } from '../hooks/useCarDeparture'
+import { DrivePreparation } from '../components/DrivePreparation'
+import { QuickDriveEdit } from '../components/QuickDriveEdit'
+import { DriveResultSummary } from '../components/DriveResultSummary'
+import { queryLabel, sameSearch } from '../domain/driveSummary'
+import { seasonalEmptyMessage } from '../domain/seasonalSearch'
+import type { WebSearchResult } from '../domain/webSearch'
+import './discoverSearch.css'
 import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
 import { usePromotedSpots } from '../state/PromotedSpotsState'
 import {
@@ -180,18 +188,20 @@ export function Discover() {
   const now = useContentTime()
   const { state, update, memoryOnly } = useApp()
   const web = useWebSearch()
+  const cars = useCarDeparture('見つける')
+  const location = useLocation()
+  const [quickOpen, setQuickOpen] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
+  const [manualMode, setManualMode] = useState<DriveMode | null>(null)
   const promoted = usePromotedSpots()
   const today = useJapanDate()
   const gps = useDiscoveryLocation()
   const navigate = useNavigate()
-  const resultsRef = useRef<HTMLDivElement>(null)
   const [sns, setSns] = useState(false)
   const [regionOpen, setRegionOpen] = useState(false)
   const [hobbiesOpen, setHobbiesOpen] = useState(false)
   const [moodsOpen, setMoodsOpen] = useState(false)
-  const [searchMethod, setSearchMethod] = useState<'free' | 'conditions'>(
-    state.discover.driveMode === 'conditions' ? 'conditions' : 'free',
-  )
+  const [searchMethod, setSearchMethod] = useState<'free' | 'conditions'>('free')
   const searchMethodId = useId()
   const discoverTabsId = useId()
   const [locationOpen, setLocationOpen] = useState(false)
@@ -223,7 +233,7 @@ export function Discover() {
     : selected
       ? stationRegion(selected)
       : null
-  const promotedQuery = web.active ? web.submittedQuery : null
+  const promotedQuery = web.active ? (web.previous ? web.result?.query : web.submittedQuery) : null
   const promotedDrive = promotedQuery?.drive
   const promotedStation = railStation(promotedQuery?.stationId)
   const promotedCenter = promotedQuery?.location ?? promotedStation
@@ -254,10 +264,13 @@ export function Discover() {
   ]
   const patch = (value: Partial<typeof state.discover>) =>
     update((s) => ({ ...s, discover: { ...s.discover, ...value } }))
-  const requestSearch = (nextMode: DriveMode) => {
-    const searchMode = nextMode === 'default' ? homeDriveMode(state.driveChoices) : nextMode
-    const drive = driveQuery(searchMode, state.driveChoices, state.profile.interests)
-    const draft: SearchDraft = {
+  const draftFor = (
+    nextMode: DriveMode,
+    interests = state.profile.interests,
+    choices = state.driveChoices,
+  ): SearchDraft => {
+    const drive = driveQuery(nextMode, choices, interests)
+    return {
       drive,
       region,
       stationId: selected?.id,
@@ -266,24 +279,112 @@ export function Discover() {
       category: 'おすすめ',
       tag: '',
     }
-    if (nextMode === 'free' && !state.discover.search.trim()) {
-      patch({ driveMode: 'free' })
-      setPending(draft)
+  }
+  const begin = (draft: SearchDraft) => {
+    if (web.needsParticipation) {
+      navigate('/search/access')
       return
     }
-    if (!region) {
+    const nextMode = draft.drive!.mode as DriveMode
+    if (!draft.region && !(nextMode === 'free' && !draft.theme.trim())) {
       setLocationIntent(nextMode)
       setLocationOpen(true)
       return
     }
-    patch({ category: 'おすすめ', driveMode: searchMode })
-    setSamples(false)
+    patch({ category: 'おすすめ', driveMode: nextMode, usageSamples: false })
+    setManualMode(null)
+    setShowFilters(false)
+    setSearchMethod('free')
     setPending(draft)
   }
-  // Defer until the mount is committed, including React StrictMode's setup/cleanup cycle.
+  const requestSearch = (nextMode: DriveMode) =>
+    begin(draftFor(nextMode === 'default' ? homeDriveMode(state.driveChoices) : nextMode))
+  const retry = (query: WebSearchResult['query']) => {
+    const drive = query.drive
+    if (!drive || drive.mode === 'events' || query.purpose) return
+    const station = railStation(query.stationId)
+    if (
+      !station &&
+      (!gps.fix ||
+        !query.location ||
+        query.location.lat !== gps.fix.center.lat ||
+        query.location.lng !== gps.fix.center.lng)
+    ) {
+      setRegionOpen(true)
+      return
+    }
+    if (station) gps.reset()
+    const { duration, activities, road, timing, pace } = drive
+    update((s) => ({
+      ...s,
+      profile: drive.mode === 'default' ? { ...s.profile, interests: drive.hobbies } : s.profile,
+      driveChoices:
+        drive.mode === 'free' ? s.driveChoices : { duration, activities, road, timing, pace },
+      discover: {
+        ...s.discover,
+        ...(station ? { region: 'station' as const, stationId: station.id } : {}),
+        ...(drive.mode === 'free' ? { search: query.theme } : {}),
+      },
+    }))
+    begin({
+      drive,
+      region: query.region,
+      stationId: station?.id,
+      location: query.location,
+      theme: query.theme,
+      category: 'おすすめ',
+      tag: '',
+    })
+  }
+  const handled = useRef<string | null>(null)
   useEffect(() => {
-    const timer = setTimeout(web.startHomeSearch, 0)
-    return () => clearTimeout(timer)
+    if (handled.current === location.key) return
+    const action = location.state
+    if (!action?.repeatMode && !action?.editConditions) return
+    handled.current = location.key
+    navigate('/discover', { replace: true, state: null })
+    web.setDiscoverTab('search')
+    const query = web.recentResults.find(
+      (r) => !r.query.purpose && r.query.drive?.mode === action.repeatMode,
+    )?.query
+    if (action.repeatMode && query) retry(query)
+    else setQuickOpen(true)
+  }, [location.key])
+  // Do not prompt for location on launch. Use the last station until explicitly changed.
+  const triedAuto = useRef(false)
+  useEffect(() => {
+    if (
+      triedAuto.current ||
+      state.discover.region === 'all' ||
+      !state.onboarded ||
+      web.active ||
+      web.loading ||
+      web.homeSearchState !== 'idle' ||
+      gps.enabled ||
+      selected ||
+      web.needsParticipation ||
+      publicSearchOrigin ||
+      location.state?.editConditions ||
+      location.state?.repeatMode
+    )
+      return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      if (triedAuto.current) return
+      try {
+        const permission = await navigator.permissions?.query({ name: 'geolocation' })
+        if (!cancelled && permission?.state === 'granted') {
+          triedAuto.current = true
+          web.startHomeSearch()
+        }
+      } catch {
+        /* Browsers without a permission query require an explicit choice. */
+      }
+    }, 0)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [web.startHomeSearch])
   // Manual searches remain separate from the single automatic launch search.
   useEffect(() => {
@@ -291,18 +392,22 @@ export function Discover() {
     const expected = pending.drive?.mode
     if (expected !== mode) return
     setPending(null)
-    resultsRef.current?.scrollIntoView({ block: 'start' })
+    document.getElementById('app-scroll')?.scrollTo(0, 0)
     void web.search(pending)
   }, [pending, mode, web.loading])
   useEffect(() => {
     if (!acquired || !gps.fix) return
     setAcquired(false)
+    setManualMode(null)
+    setSearchMethod('free')
     const searchMode =
       locationIntent === 'default' ? homeDriveMode(state.driveChoices) : locationIntent
     const drive = driveQuery(searchMode, state.driveChoices, state.profile.interests)
     patch({
       category: 'おすすめ',
       driveMode: searchMode,
+      region: 'all',
+      stationId: null,
     })
     setSamples(false)
     setPending({
@@ -317,6 +422,21 @@ export function Discover() {
   const sampleOutings = outings.filter(
     (o) => evaluateOuting(o, now).recommendable && !state.hiddenEvents.includes(o.id),
   )
+  const query = web.result?.query
+  const intended = manualMode ?? (mode === 'default' ? homeDriveMode(state.driveChoices) : mode)
+  const edited = Boolean(query && !web.loading && !sameSearch(query, draftFor(intended)))
+  const available = web.recentResults.filter((r) => !r.query.purpose && r.query.drive)
+  const compact = Boolean(
+    mode !== 'free' &&
+    web.result &&
+    !edited &&
+    !showFilters &&
+    region &&
+    !web.error &&
+    !web.loading,
+  )
+  const seasonal =
+    query && !web.result?.spots.length && seasonalEmptyMessage(query, web.result?.seasonalOmitted)
   const searchResults = web.active ? (
     <WebSearchResults
       excludedPromoted={excludedPromoted}
@@ -324,27 +444,11 @@ export function Discover() {
       promotedSearch={promotedSearch}
       promotedHidden={promotedSearch && promotedMatches.length < matchingPromoted.length}
     />
-  ) : (
-    <section className="drive-empty" aria-label="おすすめの候補">
-      <EmptyState
-        icon={CarFront}
-        title={
-          gps.loading
-            ? '現在地を取得しています…'
-            : region
-              ? '行き先を探してみましょう'
-              : '出発地を選んで探せます'
-        }
-        description={
-          gps.loading
-            ? '位置情報の許可が表示されたら、許可するとおすすめを探します。'
-            : '下で出発地や希望を選んで検索できます。'
-        }
-      />
-    </section>
-  )
+  ) : null
   return (
-    <div className="screen discover-screen drive-home">
+    <div
+      className={`screen discover-screen drive-home ${web.result && web.discoverTab === 'search' ? 'with-results' : ''}`}
+    >
       <Header />
       <div className="page-pad">
         <h1 className="sr-only">見つける</h1>
@@ -390,30 +494,28 @@ export function Discover() {
           aria-labelledby={`${discoverTabsId}-search-tab`}
           hidden={web.discoverTab !== 'search'}
         >
-          <div className="drive-home-feed" ref={resultsRef}>
-            {searchResults}
-          </div>
+          {publicSearchOrigin && (
+            <div className="drive-search-access">
+              {web.needsParticipation && (
+                <p role="alert">検索にはログイン、メール確認と参加コードの入力が必要です。</p>
+              )}
+              <button className="text-button" onClick={() => navigate('/search/access')}>
+                AI検索の参加・ログイン
+              </button>
+            </div>
+          )}
           <div className="drive-home-controls">
-            <section
-              className="drive-search-card drive-origin-card"
-              aria-labelledby="drive-hobby-heading"
-            >
-              <h2 className="drive-search-heading" id="drive-hobby-heading">
-                <span aria-hidden="true">1</span>
-                出発地と趣味・気分から探す
-              </h2>
+            <section className="drive-origin-card" aria-label="出発地と趣味・気分から探す">
               <div className="drive-origin-row">
-                <MapPin size={22} aria-hidden="true" />
-                <div className="drive-origin-label">
-                  <span>ドライブの出発地</span>
+                <MapPin size={19} aria-hidden="true" />
+                <div className="drive-origin-label drive-shared-origin">
                   <strong>{originLabel}</strong>
-                  <small>
-                    {gps.enabled && gps.fix
-                      ? '現在地を出発地に設定中'
-                      : selected
-                        ? '駅を出発地に設定中'
-                        : '現在地または駅を選べます'}
-                  </small>
+                  <p className="drive-active-choices">
+                    {state.driveChoices.activities.length
+                      ? state.driveChoices.activities.join('・')
+                      : state.profile.interests.join('・') || '趣味は未選択'}{' '}
+                    ／ 片道{state.driveChoices.duration}
+                  </p>
                 </div>
                 <button
                   className="drive-origin-change"
@@ -421,105 +523,110 @@ export function Discover() {
                   data-focus-key="discover-region"
                   onClick={() => setRegionOpen(true)}
                 >
-                  変更
+                  出発地を変更
                 </button>
               </div>
-              <section className="drive-home-hobbies" aria-label="おすすめに使う趣味">
-                <Leaf size={20} aria-hidden="true" />
-                <p>
-                  {state.profile.interests.length
-                    ? `${state.profile.interests.join('・')}が好きなあなたへ`
-                    : '趣味を選んで、ドライブのきっかけに'}
-                </p>
-                <button className="text-button" onClick={() => setHobbiesOpen(true)}>
-                  趣味を変更する
+              <div className={`drive-quick-buttons ${compact ? 'compact' : ''}`}>
+                <button className="drive-quick-edit" onClick={() => setQuickOpen(true)}>
+                  <SlidersHorizontal size={17} />
+                  条件を変更する
                 </button>
-              </section>
-              <section aria-label="おすすめに使う気分">
-                <div className="drive-home-hobbies">
-                  <Sparkles size={20} aria-hidden="true" />
-                  <p aria-live="polite">
-                    {state.driveChoices.activities.length
-                      ? `今日の気分を優先：${state.driveChoices.activities.join('・')}`
-                      : '気分は未選択・趣味から検索'}
-                  </p>
-                  <button className="text-button" onClick={() => setMoodsOpen(true)}>
-                    気分を変更する
-                  </button>
-                </div>
-                {state.driveChoices.activities.length > 0 && (
+                <button
+                  type="button"
+                  className="drive-quick-more"
+                  aria-expanded={showFilters}
+                  onClick={() => setShowFilters(!showFilters)}
+                  aria-label="趣味・気分を編集"
+                >
+                  {compact ? '趣味・気分' : '趣味・気分を編集'}
+                </button>
+                {compact && (
                   <button
-                    className="text-button"
-                    onClick={() =>
-                      update((s) => ({ ...s, driveChoices: { ...s.driveChoices, activities: [] } }))
-                    }
+                    className="drive-repeat"
+                    disabled={gps.loading}
+                    aria-label="この出発地からドライブ先を探す"
+                    onClick={() => query && retry(query)}
                   >
-                    気分を解除
+                    もう一度探す
                   </button>
                 )}
-              </section>
-              <p className="small muted">
-                {state.driveChoices.activities.length
-                  ? `選んだ気分と出発地から、片道${state.driveChoices.duration}のドライブ先を10件を目安に探します。趣味は残したまま、気分を優先します。`
-                  : '選んだ趣味と出発地から、片道1〜5時間のドライブ先を10件を目安に探します。'}
-              </p>
-              <details className="small muted">
-                <summary>現在地の使い方</summary>
-                <p>
-                  起動時に一度取得し、約100m単位の位置と趣味・気分の検索条件を接続先のAI（OpenAI・Anthropic、またはGoogleのGemini）に、経路計算のためGoogle
-                  Mapsに送ります。Brave検索では、近くの駅・地域名と検索条件をBraveへ送ります。移動は追跡せず、位置は保存・共有しません。取得から10分間だけメモリ内で利用します。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。
-                </p>
-              </details>
+              </div>
+              {showFilters && (
+                <>
+                  <section className="drive-home-hobbies" aria-label="おすすめに使う趣味">
+                    <Leaf size={20} aria-hidden="true" />
+                    <p>{state.profile.interests.join('・') || '趣味は未選択'}</p>
+                    <button className="text-button" onClick={() => setHobbiesOpen(true)}>
+                      趣味を変更する
+                    </button>
+                  </section>
+                  <section aria-label="おすすめに使う気分">
+                    <div className="drive-home-hobbies">
+                      <Sparkles size={20} aria-hidden="true" />
+                      <p aria-live="polite">
+                        {state.driveChoices.activities.length
+                          ? `今日の気分を優先：${state.driveChoices.activities.join('・')}`
+                          : '気分は未選択・趣味から検索'}
+                      </p>
+                      <button className="text-button" onClick={() => setMoodsOpen(true)}>
+                        気分を変更する
+                      </button>
+                    </div>
+                    {state.driveChoices.activities.length > 0 && (
+                      <button
+                        className="text-button"
+                        onClick={() => {
+                          setManualMode('default')
+                          update((s) => ({
+                            ...s,
+                            driveChoices: { ...s.driveChoices, activities: [] },
+                          }))
+                        }}
+                      >
+                        気分を解除
+                      </button>
+                    )}
+                  </section>
+                </>
+              )}
               {gps.error && !locationOpen && !regionOpen && !web.active && (
                 <p className="field-error" role="alert">
                   {gps.error}
                 </p>
               )}
-              <PrimaryButton
-                icon={MapPin}
-                disabled={web.loading || gps.loading}
-                onClick={() => {
-                  if (region) {
-                    requestSearch('default')
-                    return
-                  }
-                  setLocationIntent('default')
-                  setLocationOpen(true)
-                }}
-              >
-                {gps.loading
-                  ? '現在地を取得中…'
-                  : web.loading
-                    ? 'おすすめを探しています…'
-                    : region
-                      ? 'この出発地からドライブ先を探す'
-                      : '現在地からドライブ先を探す'}
-              </PrimaryButton>
-              <p className="small muted web-search-hint">
-                起動時に現在地と趣味・気分から一度検索します。新しい実検索にはAPI料金がかかります。
-              </p>
-            </section>
-            {publicSearchOrigin && (
-              <p className="small muted drive-search-access">
-                AI検索はログイン・参加コードが必要です。
-                <button className="text-button" onClick={() => navigate('/search/access')}>
-                  AI検索の参加・ログイン
+              {edited && (
+                <p className="drive-edited" role="status">
+                  条件を変更しました。検索すると候補が更新されます。
+                </p>
+              )}
+              {!compact && (
+                <PrimaryButton
+                  icon={MapPin}
+                  disabled={web.loading || gps.loading}
+                  onClick={() => requestSearch('default')}
+                >
+                  {gps.loading
+                    ? '現在地を取得中…'
+                    : web.loading
+                      ? 'おすすめを探しています…'
+                      : region
+                        ? 'この出発地からドライブ先を探す'
+                        : '現在地からドライブ先を探す'}
+                </PrimaryButton>
+              )}
+              {!region && (
+                <button className="text-button centered" onClick={() => setRegionOpen(true)}>
+                  駅を選んで探す
                 </button>
-              </p>
-            )}
+              )}
+            </section>
             <section
               className="drive-search-card drive-request-card"
               aria-labelledby="drive-request-heading"
             >
-              <h2 className="drive-search-heading" id="drive-request-heading">
-                <span aria-hidden="true">2</span>
+              <h2 className="sr-only" id="drive-request-heading">
                 気分・希望から探す
               </h2>
-              <p className="small muted drive-shared-origin">
-                {region
-                  ? `出発地「${originLabel}」を起点に探します。`
-                  : '①で現在地または駅を選ぶと、同じ出発地から探せます。'}
-              </p>
               <div className="drive-method-switch" role="group" aria-label="気分・希望の入力方法">
                 <button
                   type="button"
@@ -549,18 +656,20 @@ export function Discover() {
                   }}
                 >
                   <label className="field-label">
-                    気になる場所や、したいこと
+                    <span className="sr-only">気になる場所や、したいこと</span>
                     <textarea
                       aria-label="お出かけを検索"
                       value={state.discover.search}
                       maxLength={80}
-                      placeholder="海を眺めながら走って、おいしい海鮮を食べたい"
-                      onChange={(e) => patch({ search: e.target.value })}
+                      rows={1}
+                      placeholder="例　海の見えるカフェ"
+                      onChange={(e) => {
+                        setManualMode('free')
+                        patch({ search: e.target.value })
+                      }}
                     />
                   </label>
-                  <p className="small muted">
-                    思いついたことを自由に。片道1〜5時間を目安に探します（80文字まで）。
-                  </p>
+
                   <PrimaryButton type="submit" icon={Search} disabled={web.loading}>
                     この希望で探す
                   </PrimaryButton>
@@ -576,7 +685,10 @@ export function Discover() {
                 >
                   <DriveConditions
                     value={state.driveChoices}
-                    onChange={(driveChoices) => update((s) => ({ ...s, driveChoices }))}
+                    onChange={(driveChoices) => {
+                      setManualMode('conditions')
+                      update((s) => ({ ...s, driveChoices }))
+                    }}
                   />
                   <PrimaryButton type="submit" icon={Search} disabled={web.loading}>
                     選んだ条件で探す
@@ -586,28 +698,109 @@ export function Discover() {
                   </p>
                 </form>
               </div>
-              <div className="chips wrap drive-results-switch" aria-label="表示する検索結果">
-                {(
-                  [
-                    ['default', '趣味のおすすめ'],
-                    ['free', '自由入力の結果'],
-                    ['conditions', '条件の結果'],
-                  ] as const
-                ).map(([driveMode, label]) => (
-                  <Chip
-                    key={driveMode}
-                    selected={mode === driveMode}
-                    onClick={() => {
-                      patch({ driveMode })
-                      if (driveMode !== 'default') setSearchMethod(driveMode)
-                      setSamples(false)
-                    }}
-                  >
-                    {label}
-                  </Chip>
-                ))}
-              </div>
+              {available.length > 1 && (
+                <div className="chips wrap drive-results-switch" aria-label="表示する検索結果">
+                  {(
+                    [
+                      ['default', '趣味のおすすめ'],
+                      ['free', '自由入力の結果'],
+                      ['conditions', '条件の結果'],
+                    ] as const
+                  )
+                    .filter(([driveMode]) =>
+                      available.some((r) => r.query.drive?.mode === driveMode),
+                    )
+                    .map(([driveMode, label]) => (
+                      <Chip
+                        key={driveMode}
+                        selected={mode === driveMode}
+                        onClick={() => {
+                          patch({ driveMode })
+                          setManualMode(null)
+                          document.getElementById('app-scroll')?.scrollTo(0, 0)
+                          setSearchMethod('free')
+                          setSamples(false)
+                        }}
+                      >
+                        {label}
+                      </Chip>
+                    ))}
+                </div>
+              )}
             </section>
+          </div>
+          <div className="drive-home-feed">
+            {web.result && !web.previous && (
+              <DriveResultSummary
+                result={web.result}
+                edited={edited}
+                restored={web.restored}
+                disabled={web.loading}
+                excluded={excludedPromoted}
+                promotedCount={promotedSearch ? promotedMatches.length : 0}
+                onRepeat={() => retry(web.result!.query)}
+              />
+            )}
+            {web.error && (
+              <p role="alert" className="notice web-search-error">
+                {web.error}
+              </p>
+            )}
+            {web.loading && web.searchPhase !== 'preparing' && (
+              <div className="notice" role="status">
+                {web.waiting
+                  ? '前の検索が終わるのを待っています。このままお待ちください。'
+                  : '候補を探しています。最大2分ほどかかる場合があります。'}
+                {web.waiting && (
+                  <button className="text-button" onClick={web.cancelSearch}>
+                    待機をやめる
+                  </button>
+                )}
+              </div>
+            )}
+            {!web.loading && (web.error || web.result?.spots.length === 0) && (
+              <div className="search-recovery">
+                {web.submittedQuery && !web.needsParticipation && (
+                  <button className="text-button" onClick={() => retry(web.submittedQuery!)}>
+                    同じ条件でもう一度探す
+                  </button>
+                )}
+                {seasonal &&
+                  query?.drive?.mode === 'default' &&
+                  !query.drive.hobbies.includes('自然') && (
+                    <button
+                      className="text-button"
+                      onClick={() =>
+                        retry({
+                          ...query,
+                          drive: { ...query.drive!, hobbies: [...query.drive!.hobbies, '自然'] },
+                        })
+                      }
+                    >
+                      「自然」も含めて探す
+                    </button>
+                  )}
+                <button className="text-button" onClick={() => setQuickOpen(true)}>
+                  条件を見直す
+                </button>
+              </div>
+            )}
+            {web.previous && query && (
+              <p className="drive-previous">前の検索結果　{queryLabel(query)}</p>
+            )}
+            {searchResults}
+            {!web.result && !web.loading && !web.error && web.canRestore && (
+              <button className="text-button centered" onClick={() => void web.restoreComparison()}>
+                前回の候補を見る
+              </button>
+            )}
+            <details className="drive-privacy small muted">
+              <summary>現在地の使い方</summary>
+              <p>
+                現在地は約100m単位に丸め、趣味・気分の検索条件とともに接続先のAI（OpenAI・Anthropic、またはGoogleのGemini）に、経路計算のためGoogle
+                Mapsに送ります。Brave検索では、近くの駅・地域名と検索条件をBraveへ送ります。車探しにも使います。地図を開くと、地図の配信元に表示する区画が伝わります。移動は追跡せず、位置は保存・共有しません。取得から10分経つか、再読み込みや終了で位置を破棄します。
+              </p>
+            </details>
           </div>
           {source === 'sample' && !web.active && (
             <>
@@ -638,10 +831,10 @@ export function Discover() {
             </span>
             <Plus size={18} />
           </button>
-          <button className="car-banner" onClick={() => navigate('/cars')}>
+          <button className="car-banner" onClick={cars.open}>
             <CarFront size={31} />
             <span>
-              <strong>ドライブの車を探す</strong>
+              <strong>{cars.label}</strong>
               <small>レンタカー・カーシェアの場所を確認</small>
             </span>
             <ArrowRight size={18} />
@@ -663,6 +856,26 @@ export function Discover() {
           />
         </div>
       </div>
+      {quickOpen && (
+        <QuickDriveEdit
+          origin={originLabel}
+          duration={state.driveChoices.duration}
+          hobbies={state.profile.interests}
+          mood={Boolean(state.driveChoices.activities.length)}
+          onClose={() => setQuickOpen(false)}
+          onSearch={(interests, duration, keepMood) => {
+            const driveChoices = {
+              ...state.driveChoices,
+              duration,
+              activities: keepMood ? state.driveChoices.activities : [],
+            }
+            update((s) => ({ ...s, profile: { ...s.profile, interests }, driveChoices }))
+            setQuickOpen(false)
+            setSearchMethod('free')
+            begin(draftFor(homeDriveMode(driveChoices), interests, driveChoices))
+          }}
+        />
+      )}
       {sns && <SnsSheet onClose={() => setSns(false)} />}
       {hobbiesOpen && (
         <BottomSheet title="趣味を変更する" onClose={() => setHobbiesOpen(false)}>
@@ -672,7 +885,14 @@ export function Discover() {
               update((s) => ({ ...s, profile: { ...s.profile, interests: values } }))
             }
           />
-          <PrimaryButton onClick={() => setHobbiesOpen(false)}>この趣味にする</PrimaryButton>
+          <PrimaryButton
+            onClick={() => {
+              setManualMode(homeDriveMode(state.driveChoices))
+              setHobbiesOpen(false)
+            }}
+          >
+            この趣味にする
+          </PrimaryButton>
         </BottomSheet>
       )}
       {moodsOpen && (
@@ -685,7 +905,14 @@ export function Discover() {
             }
           />
           <p className="small muted">変更後に出発地の検索ボタンを押すと、結果を更新します。</p>
-          <PrimaryButton onClick={() => setMoodsOpen(false)}>この気分にする</PrimaryButton>
+          <PrimaryButton
+            onClick={() => {
+              setManualMode(homeDriveMode(state.driveChoices))
+              setMoodsOpen(false)
+            }}
+          >
+            この気分にする
+          </PrimaryButton>
         </BottomSheet>
       )}
       {regionOpen && (
@@ -693,7 +920,10 @@ export function Discover() {
           value={state.discover.region}
           originId={state.profile.stationId}
           stationId={state.discover.stationId}
-          onSave={(region, stationId) => patch({ region, stationId })}
+          onSave={(region, stationId) => {
+            triedAuto.current = true
+            patch({ region, stationId })
+          }}
           onClose={() => setRegionOpen(false)}
         />
       )}
@@ -720,10 +950,10 @@ export function Discover() {
           )}
           <p className="small muted">
             約100m単位に丸めた位置と検索条件を接続先のAI（OpenAI・Anthropic、またはGoogleのGemini）へ、経路計算が有効な場合はGoogle
-            Mapsへ送ります。Brave検索を利用する場合は、近くの駅・地域名と検索条件をBraveへ送ります。位置は端末・検索履歴・共有リストに保存せず、移動を追跡しません。取得から10分間だけメモリ内で利用します。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。
+            Mapsへ送ります。Brave検索を利用する場合は、近くの駅・地域名と検索条件をBraveへ送ります。車探しにも使い、地図を開くと地図の配信元に表示する区画が伝わります。位置は端末・検索履歴・共有リストに保存せず、移動を追跡しません。取得から10分間だけメモリ内で利用します。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。
           </p>
           <p className="small muted">
-            新しい実検索にはAPI料金がかかります。記録から好みを見つけられる場合は、あなた向けの候補も追加で検索します。
+            記録から好みを見つけられる場合は、あなた向けの候補も追加で検索します。
           </p>
           {gps.error && (
             <p className="field-error" role="alert">
@@ -848,14 +1078,22 @@ export function EventDetail() {
           </p>
         </div>
         <p className="body-copy">{outing.description}</p>
-        <VisitButton destination={outingDestination(outing)} />
         <PrimaryButton
           icon={Heart}
           variant={saved ? 'secondary' : 'primary'}
-          onClick={() => toggleEvent(outing.id)}
+          onClick={() => (saved ? navigate('/saved') : toggleEvent(outing.id))}
         >
-          {saved ? '行きたいに保存済み' : '行きたいに保存'}
+          {saved ? '行きたいに保存済み・一覧を見る' : '行きたいに保存'}
         </PrimaryButton>
+        {saved && (
+          <button className="text-button" onClick={() => toggleEvent(outing.id)}>
+            外す
+          </button>
+        )}
+        <PrimaryButton variant="secondary" icon={MapPin} onClick={() => setExternal('map')}>
+          地図・アクセスを確認
+        </PrimaryButton>
+        <VisitButton destination={outingDestination(outing)} />
         <ShareCandidateButton candidate={fromOuting(outing, now)} />
         <button className="text-button goal-link" onClick={() => setGoalOpen(true)}>
           <Plus size={15} />
@@ -866,43 +1104,11 @@ export function EventDetail() {
           title="このお出かけに向けて"
           subtitle="楽しみが見つかったら、あなたのペースで。"
         />
-        <div className="preparation-card">
-          <span className="round-icon">
-            <BookSymbol />
-          </span>
-          <div>
-            <h3>運転の準備を、ひとつずつ。</h3>
-            <p>
-              知識や気になることを整理して、
-              <br />
-              出発前に確かめたいことを確認します。
-            </p>
-          </div>
-        </div>
-        <PrimaryButton
-          icon={ArrowRight}
-          onClick={() => {
-            update((s) => ({ ...s, memo: { ...s.memo, goal: goal.note || outing.title } }))
-            navigate('/check', {
-              state: { outingId: outing.id, tab: location.state?.tab || 'discover' },
-            })
-          }}
-        >
-          運転の準備を確認
-        </PrimaryButton>
-        <PrimaryButton
-          icon={CarFront}
-          variant="secondary"
-          onClick={() => {
-            update((s) => ({
-              ...s,
-              map: { ...s.map, area: s.profile.area, query: '', selected: null },
-            }))
-            navigate('/cars')
-          }}
-        >
-          出発地で車を探す
-        </PrimaryButton>
+        <DrivePreparation
+          destination={outing.title}
+          goal={goal.note || outing.title}
+          outingId={outing.id}
+        />
         <div className="divider" />
         <ArrivalTeaser outingId={outing.id} />
         <OutingConditions outingId={outing.id} />
@@ -929,9 +1135,6 @@ export function EventDetail() {
           onClick={() => setExternal('official')}
         >
           公式情報を見る
-        </PrimaryButton>
-        <PrimaryButton variant="secondary" icon={MapPin} onClick={() => setExternal('map')}>
-          地図・アクセスを確認
         </PrimaryButton>
         {['X', 'TikTok'].includes(outing.source) && (
           <PrimaryButton variant="ghost" icon={Link2} onClick={() => setExternal('sns')}>
@@ -993,7 +1196,4 @@ export function EventDetail() {
       )}
     </div>
   )
-}
-function BookSymbol() {
-  return <Sparkles size={24} strokeWidth={1.5} />
 }

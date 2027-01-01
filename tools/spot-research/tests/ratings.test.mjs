@@ -52,7 +52,7 @@ test('only unambiguous exact names and prefecture/municipality receive ratings; 
         assert.equal(options.redirect, 'error')
         assert.equal(options.headers['X-Goog-Api-Key'], 'secret')
         assert.ok(options.headers['X-Goog-FieldMask'].includes('places.userRatingCount'))
-        assert.ok(!options.headers['X-Goog-FieldMask'].includes('photos'))
+        assert.ok(options.headers['X-Goog-FieldMask'].includes('places.photos'))
         assert.equal(JSON.parse(options.body).textQuery, `${spot.name} ${spot.area}`)
         return Response.json({ places })
       },

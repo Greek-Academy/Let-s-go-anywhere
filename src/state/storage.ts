@@ -160,23 +160,28 @@ const schema: Record<keyof AppState, Rule> = {
       choices.duration === '2〜5時間' ? { ...choices, duration: '1〜5時間' } : choices,
     )
   },
-  realMap: shape({
-    mode: oneOf(['map', 'list']),
-    type: oneOf(['すべて', 'レンタカー', 'カーシェア']),
-    providers: list(text),
-    query: text,
-    appliedArea: text,
-    unsupported: bool,
-    bounds: shape({
-      south: number(-90, 90),
-      west: number(-180, 180),
-      north: number(-90, 90),
-      east: number(-180, 180),
-    }),
-    center: shape({ lat: number(-90, 90), lng: number(-180, 180) }),
-    zoom: number(3, 18),
-    selected: nullable(id),
-  }),
+  realMap: shape(
+    {
+      mode: oneOf(['map', 'list']),
+      type: oneOf(['すべて', 'レンタカー', 'カーシェア']),
+      providers: list(text),
+      query: text,
+      appliedArea: text,
+      departureStationId: nullable(id),
+      unsupported: bool,
+      bounds: shape({
+        south: number(-90, 90),
+        west: number(-180, 180),
+        north: number(-90, 90),
+        east: number(-180, 180),
+      }),
+      center: shape({ lat: number(-90, 90), lng: number(-180, 180) }),
+      zoom: number(3, 18),
+      selected: nullable(id),
+    },
+    {},
+    ['departureStationId'],
+  ),
   carSearch: shape({
     area: nullable(text),
     type: oneOf(['すべて', 'レンタカー', 'カーシェア']),
@@ -280,7 +285,11 @@ const schema: Record<keyof AppState, Rule> = {
     },
   ),
   schoolFilters: shape({ area: text, practice: text, budget: text, vehicle: text }),
-  settings: shape({ largeText: bool, reducedMotion: bool }, { ...initial.settings }),
+  settings: shape(
+    { largeText: bool, extraLargeText: bool, reducedMotion: bool },
+    { ...initial.settings },
+    ['extraLargeText'],
+  ),
 }
 
 /** Decode only known v1 fields; all raw input stays outside the React state tree. */
