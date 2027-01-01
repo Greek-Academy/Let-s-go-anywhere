@@ -1,3 +1,4 @@
+import { PersonalSyncProvider } from './firebase/personal/PersonalSyncProvider'
 import { SavedMap } from './screens/SavedMap'
 import { HiddenSpots } from './screens/HiddenSpots'
 import { SharingProvider } from './sharing/SharingProvider'
@@ -38,6 +39,8 @@ import { CarSearch } from './screens/CarSearch'
 import { CheckSetup, Quiz, Results } from './screens/DrivingCheck'
 import { PersonalNotes } from './screens/PersonalNotes'
 import { AppSettings, Profile, ProfileEdit, Reflection } from './screens/Profile'
+
+const PersonalSync = lazy(() => import('./screens/PersonalSync'))
 
 const PlacePhotoPilot = __PLACE_PHOTO_PILOT__
   ? lazy(() => import('./screens/PlacePhotoPilot'))
@@ -211,6 +214,18 @@ function AppRoutes() {
         <Route path="/consult/*" element={<Navigate to="/discover" replace />} />
         <Route path="/consultations/*" element={<Navigate to="/discover" replace />} />
         <Route path="/profile" element={<Profile />} />
+        <Route
+          path="/profile/sync"
+          element={
+            firebasePilot && !memoryOnly ? (
+              <Suspense fallback={<p role="status">読み込み中…</p>}>
+                <PersonalSync />
+              </Suspense>
+            ) : (
+              <Navigate to="/profile" replace />
+            )
+          }
+        />
         <Route path="/profile/hidden-spots" element={<HiddenSpots />} />
         <Route path="/profile/edit" element={<ProfileEdit />} />
         <Route path="/profile/notes" element={<PersonalNotes />} />
@@ -235,19 +250,21 @@ export default function App({
   return (
     <ContentProvider catalog={catalog}>
       <AppStateProvider persistenceMode={persistence} initialState={initialState}>
-        <DiscoveryLocationProvider>
-          <WebSearchProvider>
-            <LocationSearchProvider>
-              <SharingProvider>
-                <HashRouter>
-                  <PromotedSpotsProvider>
-                    <AppRoutes />
-                  </PromotedSpotsProvider>
-                </HashRouter>
-              </SharingProvider>
-            </LocationSearchProvider>
-          </WebSearchProvider>
-        </DiscoveryLocationProvider>
+        <PersonalSyncProvider>
+          <DiscoveryLocationProvider>
+            <WebSearchProvider>
+              <LocationSearchProvider>
+                <SharingProvider>
+                  <HashRouter>
+                    <PromotedSpotsProvider>
+                      <AppRoutes />
+                    </PromotedSpotsProvider>
+                  </HashRouter>
+                </SharingProvider>
+              </LocationSearchProvider>
+            </WebSearchProvider>
+          </DiscoveryLocationProvider>
+        </PersonalSyncProvider>
       </AppStateProvider>
     </ContentProvider>
   )

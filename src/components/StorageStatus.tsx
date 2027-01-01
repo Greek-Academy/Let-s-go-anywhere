@@ -1,3 +1,4 @@
+import { usePersonalSync } from '../firebase/personal/PersonalSyncProvider'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../state/AppState'
 import { PrimaryButton, SectionHeading } from './ui'
@@ -26,6 +27,7 @@ export function StorageNotice() {
 }
 
 export function StorageDetails() {
+  const sync = usePersonalSync()
   const { storageProblem, storageProtected, retryStorage, downloadStoredData, memoryOnly } =
     useApp()
   if (memoryOnly)
@@ -56,7 +58,11 @@ export function StorageDetails() {
   return (
     <section className="storage-details">
       <SectionHeading title="端末内の保存" />
-      <div className={storageProblem ? 'notice' : 'body-copy'}>{description}</div>
+      <div className={storageProblem ? 'notice' : 'body-copy'}>
+        {sync?.enabled && !storageProblem
+          ? '行きたい・訪問記録・評価はログイン中のアカウントに同期します。プロフィール・自分用メモなどはこの端末だけに保存します。'
+          : description}
+      </div>
       {storageProblem && (
         <>
           <p className="body-copy">

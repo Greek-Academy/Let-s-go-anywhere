@@ -13,7 +13,7 @@ export { createInitialState, STORAGE_KEY }
 export type { AppState }
 
 type ToastAction = { label: string; run: () => void }
-type StateContext = {
+export type StateContext = {
   memoryOnly: boolean
   state: AppState
   update: (fn: (current: AppState) => AppState) => void
@@ -31,7 +31,8 @@ type StateContext = {
   downloadStoredData: () => void
   storageError: boolean
 }
-const Context = createContext<StateContext | null>(null)
+export const AppStateContext = createContext<StateContext | null>(null)
+const Context = AppStateContext
 export function AppStateProvider({
   children,
   persistenceMode = 'device',

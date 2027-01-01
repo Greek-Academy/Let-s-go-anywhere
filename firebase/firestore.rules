@@ -6,6 +6,73 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.auth.token.email_verified == true;
     }
+    // Private records. A tombstone keeps the revision after deletion so an old device
+    // cannot recreate deleted data without resolving its stale-write conflict.
+    function syncText(v, max) { return v is string && v.size() <= max; }
+    function syncLocation(v) {
+      return v == null || (v is map
+        && v.keys().hasAll(['provider','sourceId','name','address','latitude','longitude','retrievedAt','confirmedAt'])
+        && v.keys().hasOnly(['provider','sourceId','name','address','latitude','longitude','retrievedAt','confirmedAt'])
+        && v.provider == 'openstreetmap' && v.sourceId.matches('^(node|way|relation)/[1-9][0-9]{0,15}$')
+        && syncText(v.name,200) && syncText(v.address,600)
+        && v.latitude is number && v.latitude >= 20 && v.latitude <= 46
+        && v.longitude is number && v.longitude >= 122 && v.longitude <= 154
+        && syncText(v.retrievedAt,40) && syncText(v.confirmedAt,40));
+    }
+    function syncCategories(c) {
+      return c is map && c.keys().hasAll(['values','updatedAt']) && c.keys().hasOnly(['values','updatedAt'])
+        && c.values is list && c.values.size() <= 50 && c.values.join('').size() <= 500 && syncText(c.updatedAt,40);
+    }
+    function syncSpot(s) {
+      return s is map
+        && s.keys().hasAll(['id','name','area','summary','matchReason','sourceUrl','retrievedAt','verification','mode'])
+        && s.keys().hasOnly(['id','name','area','summary','matchReason','sourceUrl','retrievedAt','verification','mode',
+          'recommendations','tags','likedFor','manualCategories','matchedHobbies','matchedActivities','hobby',
+          'reservation','event','season','seasonalVariants'])
+        && s.id.matches('^web_(live|sample)_[a-f0-9]{64}$')
+        && named(s.name,300) && syncText(s.area,300) && syncText(s.summary,300) && syncText(s.matchReason,300)
+        && syncText(s.sourceUrl,2048) && s.sourceUrl.matches('^https://[^\\s]+')
+        && syncText(s.retrievedAt,40) && s.verification == 'unconfirmed' && s.mode in ['live','sample']
+        && (!('manualCategories' in s) || syncCategories(s.manualCategories))
+        && (!('tags' in s) || (s.tags is list && s.tags.size() <= 3))
+        && (!('likedFor' in s) || (s.likedFor is list && s.likedFor.size() <= 3))
+        && (!('recommendations' in s) || (s.recommendations is list && s.recommendations.size() >= 1 && s.recommendations.size() <= 3))
+        && (!('reservation' in s) || (s.reservation is map && s.reservation.keys().hasOnly(['requirement','evidence','sourceUrl','checkedAt'])))
+        && (!('season' in s) || (s.season is map && s.season.keys().hasOnly(['topic','period','sourceUrl','checkedAt','current'])))
+        && (!('event' in s) || (s.event is map && s.event.keys().hasOnly(['startDate','endDate','occursOn','venue','timeText','status'])))
+        && (!('seasonalVariants' in s) || (s.seasonalVariants is list && s.seasonalVariants.size() <= 20));
+    }
+    function syncValue(v) {
+      return v == null || (v is map
+        && v.keys().hasAll(['kind','type','id','spot','title','area','recordedAt','rating','location'])
+        && v.keys().hasOnly(['kind','type','id','spot','title','area','recordedAt','rating','location'])
+        && v.kind in ['saved','visited'] && v.type in ['web','outing']
+        && v.id is string && v.id.matches('^[a-zA-Z0-9_-]{1,100}$')
+        && named(v.title,300) && syncText(v.area,300)
+        && (v.type == 'web' ? (syncSpot(v.spot) && v.id == v.spot.id) : v.spot == null)
+        && (v.kind == 'saved' ? (v.recordedAt == null && v.rating == null)
+          : (syncText(v.recordedAt,40) && (v.rating == null || (v.rating is int && v.rating >= 1 && v.rating <= 5))))
+        && syncLocation(v.location));
+    }
+    function syncRecord() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['schemaVersion','key','revision','mutationId','value','updatedAt'])
+        && d.keys().hasOnly(['schemaVersion','key','revision','mutationId','value','updatedAt'])
+        && d.schemaVersion == 1 && named(d.key,2000)
+        && d.revision is int && d.revision >= 1
+        && d.mutationId is string && d.mutationId.matches('^[a-f0-9-]{36}$')
+        && d.updatedAt == request.time && syncValue(d.value);
+    }
+    match /personalSync/{uid}/records/{key} {
+      allow read: if verifiedOwner(uid);
+      allow create: if verifiedOwner(uid) && key.matches('^[a-f0-9]{64}$') && syncRecord()
+        && request.resource.data.revision == 1;
+      allow update: if verifiedOwner(uid) && syncRecord()
+        && request.resource.data.key == resource.data.key
+        && request.resource.data.revision == resource.data.revision + 1;
+      allow delete: if false;
+    }
+
     function validList(uid, slot) {
       let d = request.resource.data;
       return slot in ['1', '2', '3']

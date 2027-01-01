@@ -1,3 +1,4 @@
+import { PersonalSyncNotice } from './PersonalSyncStatus'
 import { StorageNotice } from './StorageStatus'
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
@@ -82,6 +83,7 @@ export function MobileFrame({ children }: { children: ReactNode }) {
               </div>
             </div>
             <StorageNotice />
+            <PersonalSyncNotice />
             <main
               ref={scrollRef}
               className={`app-main ${map ? 'map-main' : ''} ${onboarding ? 'onboarding-main' : ''} ${journey ? 'search-journey-main' : ''} ${guide ? 'drive-guide-main' : ''}`}

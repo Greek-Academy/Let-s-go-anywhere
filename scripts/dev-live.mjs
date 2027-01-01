@@ -33,8 +33,8 @@ async function main() {
   const local = readSettings(resolve(project, '.env.live.local')) ?? {}
   const mode = values.mode ?? local.DRIVEPLUS_LIVE_MODE ?? 'development'
   const port = Number(values.port ?? local.DRIVEPLUS_LIVE_PORT ?? '5173')
-  if (!['development', 'emulator'].includes(mode))
-    throw new Error('実検索の確認モードは development または emulator を指定してください。')
+  if (!['development', 'emulator', 'firebase'].includes(mode))
+    throw new Error('実検索の確認モードは development / emulator / firebase を指定してください。')
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error('確認画面のポートは1〜65535で指定してください。')
 
@@ -52,6 +52,22 @@ async function main() {
     if (!value)
       throw new Error(`${file} の ${key} が未設定です。サンプル検索への切り替えは行いません。`)
     credentials[option] = value
+  }
+
+  if (mode === 'firebase') {
+    const settings =
+      readSettings(resolve(project, '.env.firebase.local')) ??
+      readSettings(resolve(original, '.env.firebase.local')) ??
+      {}
+    for (const key of [
+      'DRIVEPLUS_FIREBASE_API_KEY',
+      'DRIVEPLUS_FIREBASE_APP_ID',
+      'DRIVEPLUS_FIREBASE_PROJECT_ID',
+    ]) {
+      const value = (process.env[key] ?? settings[key] ?? '').trim()
+      if (!value) throw new Error(`Firebaseの接続設定がありません: ${key}`)
+      process.env[key] = value
+    }
   }
 
   if (mode === 'emulator') {
@@ -75,7 +91,7 @@ async function main() {
 
   console.log(`実検索の確認: ${project}`)
   console.log(
-    `Brave / Gemini / Routes / Places: 設定あり。保存先: ${mode === 'emulator' ? 'ローカルエミュレーター' : 'ブラウザ内'}`,
+    `Brave / Gemini / Routes / Places: 設定あり。保存先: ${mode === 'emulator' ? 'ローカルエミュレーター' : mode === 'firebase' ? 'クラウドFirebase（ログイン・同期開始後）' : 'ブラウザ内'}`,
   )
   if (values.check) {
     console.log('設定の読み込みを確認しました。API検索は実行していません。')
