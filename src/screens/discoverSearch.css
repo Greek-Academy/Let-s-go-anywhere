@@ -48,6 +48,15 @@
   padding: 8px 10px;
   font-size: 14px;
 }
+.drive-location-help {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff;
+  color: #305c50;
+  line-height: 1.65;
+  font-size: var(--body-size);
+}
 .drive-edited {
   padding: 6px 0 10px;
   font-weight: 700;

@@ -219,13 +219,17 @@ export function Discover() {
         state.profile.stationId,
         state.discover.stationId,
       )
-  const originLabel = gps.enabled
-    ? gps.fix
-      ? '取得した現在地'
-      : '現在地を再取得してください'
-    : selected
-      ? stationLabel(selected)
-      : '現在地から行き先を探そう'
+  const missingFix =
+    gps.stale && !gps.enabled && !selected && !web.active && !web.needsParticipation
+  const originLabel = missingFix
+    ? '出発地を選んでください'
+    : gps.enabled
+      ? gps.fix
+        ? '取得した現在地'
+        : '現在地を再取得してください'
+      : selected
+        ? stationLabel(selected)
+        : '現在地から行き先を探そう'
   const region = gps.enabled
     ? gps.fix
       ? LOCATION_REGION
@@ -386,6 +390,12 @@ export function Discover() {
       clearTimeout(timer)
     }
   }, [web.startHomeSearch])
+  const chooseOrigin = (start: true | 'station') => {
+    // Once the user chooses another departure, a pending retry must not start a search.
+    triedAuto.current = true
+    if (gps.loading) gps.cancel()
+    setRegionOpen(start)
+  }
   // Manual searches remain separate from the single automatic launch search.
   useEffect(() => {
     if (!pending || web.loading) return
@@ -519,7 +529,7 @@ export function Discover() {
                   className="drive-origin-change"
                   aria-label="出発地を選ぶ・変更する"
                   data-focus-key="discover-region"
-                  onClick={() => setRegionOpen(true)}
+                  onClick={() => chooseOrigin(true)}
                 >
                   出発地を変更
                 </button>
@@ -588,7 +598,7 @@ export function Discover() {
                 </>
               )}
               {gps.error && !locationOpen && !regionOpen && !web.active && (
-                <p className="field-error" role="alert">
+                <p className={missingFix ? 'drive-location-help' : 'field-error'} role="alert">
                   {gps.error}
                 </p>
               )}
@@ -601,19 +611,25 @@ export function Discover() {
                 <PrimaryButton
                   icon={MapPin}
                   disabled={web.loading || gps.loading}
-                  onClick={() => requestSearch('default')}
+                  onClick={() =>
+                    missingFix
+                      ? web.startHomeSearch({ retry: true, interactive: true })
+                      : requestSearch('default')
+                  }
                 >
                   {gps.loading
                     ? '現在地を取得中…'
                     : web.loading
                       ? 'おすすめを探しています…'
-                      : region
-                        ? 'この出発地からドライブ先を探す'
-                        : '現在地からドライブ先を探す'}
+                      : missingFix
+                        ? '現在地を再取得して探す'
+                        : region
+                          ? 'この出発地からドライブ先を探す'
+                          : '現在地からドライブ先を探す'}
                 </PrimaryButton>
               )}
               {!region && (
-                <button className="text-button centered" onClick={() => setRegionOpen('station')}>
+                <button className="text-button centered" onClick={() => chooseOrigin('station')}>
                   駅を選んで探す
                 </button>
               )}

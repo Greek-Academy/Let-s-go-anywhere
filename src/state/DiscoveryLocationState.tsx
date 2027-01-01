@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from 'react'
 import { App as NativeApp } from '@capacitor/app'
 import { isNativeApp } from '../platform/runtime'
-import { locateOnce } from '../platform/location'
+import { locateOnce, StalePositionError } from '../platform/location'
 import { locationLifetime } from '../domain/nearbyStations'
 import { coarseCenter } from '../domain/discoveryLocation'
 import type { DiscoveryCenter } from '../domain/discoveryLocation'
@@ -14,6 +14,7 @@ type LocationContext = {
   fix: Fix | null
   loading: boolean
   error: string
+  stale: boolean
   locate: () => Promise<boolean>
   cancel: () => void
   reset: () => void
@@ -26,7 +27,7 @@ export function DiscoveryLocationProvider({ children }: { children: ReactNode })
   const [enabled, setEnabled] = useState(false)
   const [fix, setFix] = useState<Fix | null>(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState<Error | null>(null)
   const sequence = useRef(0)
   const controller = useRef<AbortController | null>(null)
   const cancel = useCallback(() => {
@@ -38,7 +39,7 @@ export function DiscoveryLocationProvider({ children }: { children: ReactNode })
   const expire = useCallback(() => {
     cancel()
     setFix(null)
-    setError('')
+    setFailure(null)
   }, [cancel])
   const reset = useCallback(() => {
     expire()
@@ -83,7 +84,7 @@ export function DiscoveryLocationProvider({ children }: { children: ReactNode })
     const abort = new AbortController()
     controller.current = abort
     setLoading(true)
-    setError('')
+    setFailure(null)
     try {
       const point = await locateOnce(abort.signal)
       if (request !== sequence.current || document.hidden) return false
@@ -96,11 +97,7 @@ export function DiscoveryLocationProvider({ children }: { children: ReactNode })
       return true
     } catch (e) {
       if (request === sequence.current && !(e instanceof DOMException && e.name === 'AbortError'))
-        setError(
-          e instanceof Error
-            ? e.message.replaceAll('地域名', '駅')
-            : '現在地を取得できませんでした。',
-        )
+        setFailure(e instanceof Error ? e : new Error('現在地を取得できませんでした。'))
       return false
     } finally {
       if (request === sequence.current) {
@@ -110,7 +107,18 @@ export function DiscoveryLocationProvider({ children }: { children: ReactNode })
     }
   }, [])
   return (
-    <Context.Provider value={{ enabled, fix, loading, error, locate, cancel, reset }}>
+    <Context.Provider
+      value={{
+        enabled,
+        fix,
+        loading,
+        error: failure?.message ?? '',
+        stale: failure instanceof StalePositionError,
+        locate,
+        cancel,
+        reset,
+      }}
+    >
       {children}
     </Context.Provider>
   )

@@ -252,14 +252,16 @@ function ActiveJourney({ initialStation }: { initialStation?: string }) {
           <h2 role="alert">{failureTitle}</h2>
           <p>
             {locationFailed
-              ? '位置情報を使わず、駅からも探せます。'
+              ? gps.stale
+                ? gps.error
+                : '位置情報を使わず、駅からも探せます。'
               : searchFailed
                 ? '通信環境や下の状況を確認して、もう一度お試しください。'
                 : seasonal
                   ? '時期が合わないものや、期間を確認できない候補を除いています。別の楽しみ方も試してみましょう。'
                   : '趣味や気分、片道の時間を変えて探せます。'}
           </p>
-          {failureDetail && (
+          {failureDetail && !(locationFailed && gps.stale) && (
             <details>
               <summary>詳しい状況</summary>
               <p>{failureDetail}</p>
