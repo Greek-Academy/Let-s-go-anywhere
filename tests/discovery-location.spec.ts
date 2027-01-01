@@ -168,3 +168,39 @@ test('tab switching keeps the fix without extending its ten-minute lifetime; pag
   await expect(page.locator('.drive-origin-card strong')).toHaveText('現在地を再取得してください')
   expect(await calls(page)).toBe(3)
 })
+
+test('古い位置はすぐに取り直さず、端末の測定が更新されるのを待つ', async ({ page }) => {
+  await enter(page, { age: 180_000, delayed: true })
+  await page.clock.install()
+  await chooseLocation(page)
+  await acquire(page)
+  await expect.poll(() => calls(page)).toBe(1)
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 3000))
+  await page.evaluate(() => Reflect.get(window, 'deliver')())
+  await page.clock.fastForward(1999)
+  expect(await calls(page)).toBe(1)
+  await page.clock.fastForward(1)
+  await expect.poll(() => calls(page)).toBe(2)
+  await page.evaluate(() => Reflect.get(window, 'deliver')())
+  await expect(page.getByRole('alert')).toContainText('古い位置情報')
+  await page.clock.fastForward(30_000)
+  expect(await calls(page)).toBe(2)
+})
+
+test('再取得の待ち時間中に画面を離れたら、戻ってもGPSの再取得を始めない', async ({ page }) => {
+  await enter(page, { age: 180_000 })
+  await page.clock.install()
+  await chooseLocation(page)
+  await acquire(page)
+  await expect.poll(() => calls(page)).toBe(1)
+  await page.evaluate(() => {
+    for (const hidden of [true, false]) {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  })
+  await page.clock.fastForward(3000)
+  await expect(page.getByRole('button', { name: '現在地を取得して設定' })).toBeEnabled()
+  expect(await calls(page)).toBe(1)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})

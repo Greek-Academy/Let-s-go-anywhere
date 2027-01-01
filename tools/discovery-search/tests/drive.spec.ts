@@ -2,34 +2,44 @@ import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { createInitialState } from '../../../src/state/model'
 import { driveQuery, emptyDriveChoices } from '../../../src/domain/driveSearch'
+import type { WebSearchResult } from '../../../src/domain/webSearch'
 const first = 'サンプル01・小さな喫茶店'
-async function enter(page: Page, start = '/#/discover') {
+async function enter(page: Page, start = '/#/discover', staleFixes = 0) {
   const state = createInitialState()
   state.onboarded = true
   state.profile.interests = ['音楽', '自然']
   state.discover.search = '海鮮を食べたい'
-  await page.addInitScript((s) => {
-    if (!localStorage.getItem('driveplus.mock.v1'))
-      localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
-    Object.defineProperty(navigator, 'permissions', {
-      configurable: true,
-      value: { query: async () => ({ state: 'granted' }) },
-    })
-    Object.defineProperty(navigator, 'geolocation', {
-      configurable: true,
-      value: {
-        getCurrentPosition(success: (v: unknown) => void) {
-          success({
-            timestamp: Date.now(),
-            coords: { latitude: 35.690921, longitude: 139.700258, accuracy: 20 },
-          })
+  await page.addInitScript(
+    ({ state: s, staleFixes }) => {
+      let attempts = 0
+      if (!localStorage.getItem('driveplus.mock.v1'))
+        localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
+      Object.defineProperty(navigator, 'permissions', {
+        configurable: true,
+        value: { query: async () => ({ state: 'granted' }) },
+      })
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition(success: (v: unknown) => void) {
+            const stale = ++attempts <= staleFixes
+            Reflect.set(window, 'locationCalls', attempts)
+            // Use distinct public landmarks for the old (Tokyo) and fresh (Shinjuku) fixes.
+            success({
+              timestamp: Date.now() - (stale ? 180_000 : 0),
+              coords: stale
+                ? { latitude: 35.681236, longitude: 139.767125, accuracy: 20 }
+                : { latitude: 35.690921, longitude: 139.700258, accuracy: 20 },
+            })
+          },
+          watchPosition() {
+            throw new Error('must not track')
+          },
         },
-        watchPosition() {
-          throw new Error('must not track')
-        },
-      },
-    })
-  }, state)
+      })
+    },
+    { state, staleFixes },
+  )
   await page.goto(start)
 }
 test.afterEach(async ({ page }, info) => {
@@ -296,6 +306,46 @@ test('failed route calculations retain candidates with unconfirmed labels and no
   ).toContainText('所要時間は未確認')
   await expect(page.getByText(/車で片道 約/)).toHaveCount(0)
 })
+
+for (const retry of ['現在地を再取得して探す', '駅を選んで探す'] as const) {
+  test(`ホームで古い位置が2回続いたあと「${retry}」で出発地を確定してから1回だけ検索する`, async ({
+    page,
+  }) => {
+    const posts: WebSearchResult['query'][] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/api/spot-search/compare'))
+        posts.push(request.postDataJSON())
+    })
+    const calls = () => page.evaluate(() => Reflect.get(window, 'locationCalls'))
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+    const useStation = retry === '駅を選んで探す'
+    await enter(page, '/#/discover', useStation ? 10 : 2)
+    await expect(page.getByRole('alert')).toContainText('古い位置情報')
+    expect(await calls()).toBe(2)
+    expect(posts).toHaveLength(0)
+    await click(retry)
+    if (useStation) {
+      await page.getByRole('combobox', { name: '出発する駅' }).fill('しんじゅく')
+      await page
+        .getByRole('option')
+        .filter({ hasText: /^新宿駅（東京都）/ })
+        .first()
+        .click()
+      await click('この駅を出発地にする')
+      await expect(page.locator('.drive-origin-label')).toContainText('新宿駅（東京都）')
+      expect(posts).toHaveLength(0)
+      await click('この出発地からドライブ先を探す')
+    }
+    await expect(page.locator('.web-search-results .web-spot-card')).toHaveCount(10)
+    await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(await calls()).toBe(useStation ? 2 : 3)
+    expect(posts).toHaveLength(1)
+    expect(posts[0].location).toEqual(useStation ? undefined : { lat: 35.691, lng: 139.7 })
+    expect(posts[0].stationId).toBe(useStation ? '1130208' : undefined)
+    expect(posts[0].drive).toEqual(driveQuery('default', undefined, ['音楽', '自然']))
+  })
+}
 
 test('location denial ends startup without AI calls, permits station search, and never loops on returning home', async ({
   page,
