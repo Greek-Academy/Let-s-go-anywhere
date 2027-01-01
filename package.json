@@ -63,7 +63,7 @@
     "@capacitor/geolocation": "8.2.2",
     "@capacitor/ios": "8.5.2",
     "@capacitor/keyboard": "8.0.5",
-    "@capacitor/preferences": "8.0.1",
+    "@capacitor/preferences": "9.0.3",
     "@capacitor/share": "8.0.2",
     "@firebase/util": "1.15.3",
     "@mapbox/vector-tile": "3.0.0",
