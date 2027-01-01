@@ -59,7 +59,7 @@
   "dependencies": {
     "@capacitor/app": "8.1.1",
     "@capacitor/browser": "8.0.4",
-    "@capacitor/core": "8.5.2",
+    "@capacitor/core": "9.1.1",
     "@capacitor/geolocation": "8.2.2",
     "@capacitor/ios": "8.5.2",
     "@capacitor/keyboard": "8.0.5",
