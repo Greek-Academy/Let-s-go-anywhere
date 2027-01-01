@@ -14,7 +14,10 @@ export function braveQueries(query, now = new Date()) {
   if (query.purpose === PLACE_LOOKUP_PURPOSE)
     return [`${input.name} 公式 所在地`, `${input.name} 観光協会 施設名`]
   const origin = input.station ?? input.nearbyReference
-  const place = `${origin.prefecture} ${origin.name}発`
+  // A nearby trip should not bias every evidence query toward out-of-prefecture day trips.
+  // Routes remains responsible for checking the actual driving time.
+  const nearby = query.drive?.duration === '1時間以内'
+  const place = `${origin.prefecture} ${origin.name}${nearby ? '駅周辺' : '発'}`
   const hobbies = query.drive?.hobbies ?? []
   const groups = Array.from(
     { length: Math.min(BRAVE_SEARCH_LIMIT, Math.max(3, hobbies.length)) },
@@ -31,8 +34,16 @@ export function braveQueries(query, now = new Date()) {
         : query.drive?.mode === 'default'
           ? ''
           : query.theme
-  const variants =
-    query.purpose === PREFERENCE_PURPOSE
+  const variants = nearby
+    ? query.purpose === PREFERENCE_PURPOSE
+      ? ['近く レストラン カフェ', '近場 観光スポット', '周辺 お出かけ']
+      : [
+          '近く おすすめ 観光スポット',
+          '近場 おでかけ 施設',
+          '周辺 立ち寄りスポット 観光協会',
+          '近く デートスポット',
+        ]
+    : query.purpose === PREFERENCE_PURPOSE
       ? [
           '日帰り レストラン カフェ ご飯',
           '周辺県 自然 観光 お出かけスポット',
@@ -49,7 +60,11 @@ export function braveQueries(query, now = new Date()) {
       groups.map((group, index) =>
         [
           place,
-          query.drive ? `車で片道${query.drive.duration} ドライブ` : '駅周辺',
+          nearby && index > 0
+            ? '車で30分圏内'
+            : query.drive
+              ? `車で片道${query.drive.duration} ドライブ`
+              : '駅周辺',
           (group.length ? group : hobbies).join(' '),
           theme,
           variants[index],

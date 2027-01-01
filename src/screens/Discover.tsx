@@ -198,7 +198,7 @@ export function Discover() {
   const gps = useDiscoveryLocation()
   const navigate = useNavigate()
   const [sns, setSns] = useState(false)
-  const [regionOpen, setRegionOpen] = useState(false)
+  const [regionOpen, setRegionOpen] = useState<boolean | 'station'>(false)
   const [hobbiesOpen, setHobbiesOpen] = useState(false)
   const [moodsOpen, setMoodsOpen] = useState(false)
   const [searchMethod, setSearchMethod] = useState<'free' | 'conditions'>('free')
@@ -406,8 +406,6 @@ export function Discover() {
     patch({
       category: 'おすすめ',
       driveMode: searchMode,
-      region: 'all',
-      stationId: null,
     })
     setSamples(false)
     setPending({
@@ -615,7 +613,7 @@ export function Discover() {
                 </PrimaryButton>
               )}
               {!region && (
-                <button className="text-button centered" onClick={() => setRegionOpen(true)}>
+                <button className="text-button centered" onClick={() => setRegionOpen('station')}>
                   駅を選んで探す
                 </button>
               )}
@@ -758,37 +756,63 @@ export function Discover() {
                 )}
               </div>
             )}
-            {!web.loading && (web.error || web.result?.spots.length === 0) && (
-              <div className="search-recovery">
-                {web.submittedQuery && !web.needsParticipation && (
-                  <button className="text-button" onClick={() => retry(web.submittedQuery!)}>
-                    同じ条件でもう一度探す
-                  </button>
-                )}
-                {seasonal &&
-                  query?.drive?.mode === 'default' &&
-                  !query.drive.hobbies.includes('自然') && (
-                    <button
-                      className="text-button"
-                      onClick={() =>
-                        retry({
-                          ...query,
-                          drive: { ...query.drive!, hobbies: [...query.drive!.hobbies, '自然'] },
-                        })
-                      }
-                    >
-                      「自然」も含めて探す
+            {!web.error && searchResults}
+            {!web.loading &&
+              (web.error ||
+                (web.result?.spots.length === 0 &&
+                  (!promotedSearch || !promotedMatches.length))) && (
+                <div className="search-recovery">
+                  {!web.error &&
+                    !seasonal &&
+                    query?.drive?.mode === 'default' &&
+                    query.drive.duration === '1時間以内' && (
+                      <button
+                        className="text-button"
+                        onClick={() =>
+                          retry({ ...query, drive: { ...query.drive!, duration: '1〜2時間' } })
+                        }
+                      >
+                        片道1〜2時間で探す
+                      </button>
+                    )}
+                  {web.submittedQuery && !web.needsParticipation && (
+                    <button className="text-button" onClick={() => retry(web.submittedQuery!)}>
+                      同じ条件でもう一度探す
                     </button>
                   )}
-                <button className="text-button" onClick={() => setQuickOpen(true)}>
-                  条件を見直す
-                </button>
-              </div>
-            )}
+                  {seasonal &&
+                    query?.drive?.mode === 'default' &&
+                    !query.drive.hobbies.includes('自然') && (
+                      <button
+                        className="text-button"
+                        onClick={() =>
+                          retry({
+                            ...query,
+                            drive: { ...query.drive!, hobbies: [...query.drive!.hobbies, '自然'] },
+                          })
+                        }
+                      >
+                        「自然」も含めて探す
+                      </button>
+                    )}
+                  <button className="text-button" onClick={() => setQuickOpen(true)}>
+                    条件を見直す
+                  </button>
+                </div>
+              )}
             {web.previous && query && (
               <p className="drive-previous">前の検索結果　{queryLabel(query)}</p>
             )}
-            {searchResults}
+            {web.error && searchResults}
+            {!web.result &&
+              !web.loading &&
+              !web.error &&
+              !web.canRestore &&
+              state.savedWebSpots.length > 0 && (
+                <p className="small muted">
+                  保存した場所は「行きたい」から確認できます。新しい候補は検索ボタンで探せます。
+                </p>
+              )}
             {!web.result && !web.loading && !web.error && web.canRestore && (
               <button className="text-button centered" onClick={() => void web.restoreComparison()}>
                 前回の候補を見る
@@ -917,6 +941,7 @@ export function Discover() {
       )}
       {regionOpen && (
         <DiscoveryRegionSheet
+          preferStation={regionOpen === 'station'}
           value={state.discover.region}
           originId={state.profile.stationId}
           stationId={state.discover.stationId}
@@ -977,7 +1002,7 @@ export function Discover() {
             onClick={() => {
               gps.cancel()
               setLocationOpen(false)
-              setRegionOpen(true)
+              setRegionOpen('station')
             }}
           >
             現在地を使わず、駅から探す

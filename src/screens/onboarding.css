@@ -42,7 +42,7 @@
   display: grid;
   gap: 8px;
 }
-.participation-guide .small {
+.participation-guide > .small {
   font-size: var(--body-size);
   margin-bottom: 22px;
 }
@@ -212,6 +212,17 @@
   }
 }
 @media (max-height: 750px) {
+  .participation-guide .participation-art {
+    margin-block: 12px;
+    max-height: clamp(74px, calc(100dvh - 506px), 196px);
+  }
+  .participation-guide > .small {
+    margin-bottom: 12px;
+  }
+  .participation-guide {
+    padding-block: 10px;
+  }
+
   .hobbies-onboarding .onboarding-header {
     height: 42px;
   }
@@ -244,6 +255,17 @@
   }
   .hobbies-onboarding .onboarding-header {
     height: 40px;
+  }
+}
+/* On short screens at larger text sizes the actions would otherwise cover
+   almost the entire viewport. Let the whole page scroll in this case. */
+@media (max-height: 710px) {
+  .large-text .hobbies-onboarding {
+    flex: 1 0 auto;
+  }
+  .large-text .hobbies-onboarding .onboarding-content {
+    flex: auto;
+    overflow: visible;
   }
 }
 @media (max-height: 470px) {

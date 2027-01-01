@@ -54,7 +54,13 @@ export function DriveResultSummary({
   return (
     <div className="drive-query-summary">
       <h2>
-        {restored ? '前回の候補' : edited ? '変更前の検索結果' : '今回のおすすめ'}
+        {restored
+          ? '前回の候補'
+          : edited
+            ? '変更前の検索結果'
+            : count
+              ? '今回のおすすめ'
+              : '今回の検索条件'}
         {count > 0 && '（' + count + '件）'}
       </h2>
       <p>{queryLabel(result.query)}</p>

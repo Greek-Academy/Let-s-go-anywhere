@@ -62,6 +62,8 @@ test('出発駅と趣味を維持して時間だけを変更。キャンセル�
   await click('出発地を選ぶ・変更する')
   await click('前回の出発駅を消す')
   await expect(page.locator('.drive-origin-label')).not.toContainText('新宿駅')
+  await click('駅を選んで探す')
+  await expect(page.getByRole('combobox', { name: '出発する駅' })).toBeVisible()
   expect(await page.evaluate(() => Reflect.get(window, 'requestedGPS'))).toBeUndefined()
   expect(requests).toHaveLength(3)
 })

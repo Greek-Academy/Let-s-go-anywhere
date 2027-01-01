@@ -7,12 +7,14 @@ import { BottomSheet, Choice, PrimaryButton } from './ui'
 
 export function DiscoveryRegionSheet({
   value,
+  preferStation = false,
   stationId,
   originId,
   onSave,
   onClose,
 }: {
   value: DiscoveryRegion
+  preferStation?: boolean
   stationId?: string | null
   originId?: string | null
   onSave: (region: 'origin' | 'station' | 'all', stationId: string | null) => void
@@ -22,11 +24,13 @@ export function DiscoveryRegionSheet({
   useEffect(() => () => gps.cancel(), [gps.cancel])
   const origin = railStation(originId)
   const [mode, setMode] = useState<'origin' | 'station' | 'location'>(
-    gps.enabled || (!origin && !stationId)
-      ? 'location'
-      : value === 'origin' && origin
-        ? 'origin'
-        : 'station',
+    preferStation
+      ? 'station'
+      : gps.enabled || (!origin && !stationId)
+        ? 'location'
+        : value === 'origin' && origin
+          ? 'origin'
+          : 'station',
   )
   const [chosen, setChosen] = useState<string | null>(railStation(stationId)?.id ?? null)
   return (
@@ -70,6 +74,11 @@ export function DiscoveryRegionSheet({
             <p className="small muted">
               座標は端末や検索結果の保管先に保存しません。取得から10分間は車探しにも利用します。地図を開くと、地図の配信元に表示する区画が伝わります。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。送信先での扱いは各社のデータポリシーに従います。
             </p>
+            {((value === 'origin' && origin) || (value === 'station' && stationId)) && (
+              <p className="small">
+                現在地は今回だけ使います。次に開いたときは、前の出発駅を表示します。
+              </p>
+            )}
             {gps.error && (
               <p className="field-error" role="alert">
                 {gps.error}
@@ -88,10 +97,7 @@ export function DiscoveryRegionSheet({
         <PrimaryButton
           disabled={gps.loading}
           onClick={async () => {
-            if (await gps.locate()) {
-              onSave('all', null)
-              onClose()
-            }
+            if (await gps.locate()) onClose()
           }}
         >
           {gps.loading ? '現在地を取得中…' : '現在地を取得して設定'}

@@ -152,7 +152,7 @@ test('駅未指定・空欄を拒否し、終了したイベント検索を表�
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText('現在地')
   await page.getByRole('button', { name: '現在地を使わず、駅から探す', exact: true }).click()
-  await page.getByRole('button', { name: /^駅を出発地にする/ }).click()
+  await expect(page.getByRole('combobox', { name: '出発する駅' })).toBeVisible()
   await page.getByRole('combobox', { name: '出発する駅' }).fill('きょうと')
   await page.getByRole('option').filter({ hasText: '京都駅（京都府）' }).first().click()
   await page.getByRole('button', { name: 'この駅を出発地にする', exact: true }).click()

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { interests } from '../src/data/options'
+import { createInitialState } from '../src/state/model'
 import { driveActivities } from '../src/domain/driveSearch'
 
 for (const [name, viewport] of [
@@ -71,3 +72,37 @@ for (const [name, viewport] of [
     await expect(page).toHaveURL(/#\/search\/journey$/)
   })
 }
+
+test('extra large text keeps hobbies and all tab labels readable on a small phone', async ({
+  page,
+}) => {
+  const state = createInitialState()
+  state.onboarded = true
+  state.settings.largeText = true
+  state.settings.extraLargeText = true
+  await page.addInitScript(
+    (initial) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(initial)),
+    state,
+  )
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/#/onboarding/1')
+  await expect(page.getByRole('button', { name: '自然', exact: true })).toBeInViewport({
+    ratio: 0.99,
+  })
+  const last = page.getByRole('button', { name: interests.at(-1)!.name, exact: true })
+  await last.click()
+  await expect(last).toHaveAttribute('aria-pressed', 'true')
+  const station = page.getByRole('button', { name: '駅を選んで探す', exact: true })
+  await station.scrollIntoViewIfNeeded()
+  await expect(station).toBeInViewport({ ratio: 0.99 })
+  await page.goto('/#/saved')
+  const nav = page.getByRole('navigation')
+  await expect(nav.getByRole('button')).toHaveCount(5)
+  await expect(page.locator('.home-indicator')).toBeHidden()
+  const bounds = await nav.boundingBox()
+  for (const label of await nav.locator('button > span:last-child').all()) {
+    const rect = await label.boundingBox()
+    expect(rect!.y + rect!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height)
+    await expect(label).toBeInViewport({ ratio: 0.99 })
+  }
+})
