@@ -217,7 +217,7 @@ test('device reset logs out but does not delete the separately stored cloud list
   await create(page, 'クラウドに残るリスト')
   await page.getByRole('button', { name: 'マイページを開く' }).click()
   await page.getByRole('button', { name: '設定', exact: true }).click()
-  await page.getByRole('button', { name: 'モックの保存データを削除' }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除' }).click()
   await expect(
     page.getByText(
       '共有用アカウントからもログアウトします。Firebase側の個人データ・リスト・アカウントは削除されません。',

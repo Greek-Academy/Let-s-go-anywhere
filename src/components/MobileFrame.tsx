@@ -18,7 +18,12 @@ export function MobileFrame({ children }: { children: ReactNode }) {
   const journey = location.pathname === '/search/journey'
   const welcome = location.pathname === '/welcome'
   const guide = location.pathname === '/guide' || location.pathname === '/onboarding/guide'
-  const onboarding = welcome || journey || guide || location.pathname.startsWith('/onboarding')
+  const onboarding =
+    welcome ||
+    journey ||
+    guide ||
+    location.pathname.startsWith('/onboarding') ||
+    (!state.onboarded && location.pathname === '/search/access')
   const mapMode =
     location.pathname === '/cars'
       ? memoryOnly
@@ -54,12 +59,12 @@ export function MobileFrame({ children }: { children: ReactNode }) {
         <CarFront size={17} />
         <span>Drive+</span>
         <i />
-        INTERACTIVE MOCK
+        試験版
       </div>
       <div className="device-stage" ref={stageRef}>
         <div
           ref={frameRef}
-          className={`mobile-frame ${state.settings.largeText ? 'large-text' : ''} ${state.settings.reducedMotion ? 'reduced-motion' : ''}`}
+          className={`mobile-frame ${state.settings.largeText ? (state.settings.extraLargeText ? 'large-text extra-large-text' : 'large-text') : ''} ${state.settings.reducedMotion ? 'reduced-motion' : ''}`}
         >
           <div
             className={`phone-screen ${welcome ? 'welcome-screen' : ''} ${journey ? 'search-journey-screen' : ''} ${guide ? 'drive-guide-screen' : ''}`}
@@ -70,10 +75,7 @@ export function MobileFrame({ children }: { children: ReactNode }) {
               if (button && !button.disabled) button.focus({ preventScroll: true })
             }}
           >
-            <div
-              className={`status-bar ${welcome || journey ? 'status-light' : ''}`}
-              aria-hidden="true"
-            >
+            <div className={`status-bar ${welcome ? 'status-light' : ''}`} aria-hidden="true">
               <span>9:41</span>
               <div className="dynamic-island" />
               <div className="status-icons">
@@ -96,7 +98,7 @@ export function MobileFrame({ children }: { children: ReactNode }) {
             {!onboarding && <BottomNavigation />}
             {onboarding && (
               <div
-                className={`onboarding-indicator ${welcome || journey ? 'light' : ''}`}
+                className={`onboarding-indicator ${welcome ? 'light' : ''}`}
                 aria-hidden="true"
               />
             )}
@@ -133,7 +135,7 @@ export function MobileFrame({ children }: { children: ReactNode }) {
         </div>
       </div>
       <p className="prototype-caption">
-        「いつか」を、今度の休日に。<span>PRD v0.2 · UI PROTOTYPE</span>
+        「いつか」を、今度の休日に。<span>Drive+（試験版）</span>
       </p>
     </div>
   )

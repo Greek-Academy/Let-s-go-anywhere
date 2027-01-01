@@ -65,6 +65,7 @@ export function driveQuery(
 ): DriveQuery {
   return {
     ...(mode === 'conditions' ? choices : emptyDriveChoices()),
+    duration: mode === 'free' ? emptyDriveChoices().duration : choices.duration,
     mode,
     hobbies: mode === 'default' ? hobbies.filter((h) => interests.some((i) => i.name === h)) : [],
   }
@@ -107,8 +108,9 @@ export function decodeDriveQuery(value: unknown): DriveQuery {
   )
     return fail()
   const parsed = decodeDriveChoices(choices)
-  if (mode !== 'conditions' && JSON.stringify(parsed) !== JSON.stringify(emptyDriveChoices()))
-    return fail()
+  const allowed = emptyDriveChoices()
+  if (mode === 'default') allowed.duration = parsed.duration
+  if (mode !== 'conditions' && JSON.stringify(parsed) !== JSON.stringify(allowed)) return fail()
   if (mode !== 'default' && mode !== 'events' && hobbies.length) return fail()
   return { ...parsed, mode, hobbies: [...hobbies] }
 }
@@ -175,10 +177,10 @@ export function travelTimeLabel(seconds: number): string {
   const minutes = Math.ceil(seconds / 60)
   return `${Math.floor(minutes / 60) ? Math.floor(minutes / 60) + '時間' : ''}${minutes % 60 ? (minutes % 60) + '分' : minutes === 0 ? '1分未満' : ''}`
 }
-/** Google route and rating content stays in the current view, never saved or shared. */
-export function withoutDriveTravel<T extends { travel?: DriveTravel; googleRating?: unknown }>(
-  spot: T,
-): Omit<T, 'travel' | 'googleRating'> {
-  const { travel: _travel, googleRating: _googleRating, ...rest } = spot
+/** Google route, rating and photo content stays in the current view, never saved or shared. */
+export function withoutDriveTravel<
+  T extends { travel?: DriveTravel; googleRating?: unknown; googlePhoto?: unknown },
+>(spot: T): Omit<T, 'travel' | 'googleRating' | 'googlePhoto'> {
+  const { travel: _travel, googleRating: _googleRating, googlePhoto: _googlePhoto, ...rest } = spot
   return rest
 }

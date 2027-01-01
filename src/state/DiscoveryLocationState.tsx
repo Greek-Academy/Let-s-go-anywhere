@@ -96,7 +96,11 @@ export function DiscoveryLocationProvider({ children }: { children: ReactNode })
       return true
     } catch (e) {
       if (request === sequence.current && !(e instanceof DOMException && e.name === 'AbortError'))
-        setError(e instanceof Error ? e.message : '現在地を取得できませんでした。')
+        setError(
+          e instanceof Error
+            ? e.message.replaceAll('地域名', '駅')
+            : '現在地を取得できませんでした。',
+        )
       return false
     } finally {
       if (request === sequence.current) {

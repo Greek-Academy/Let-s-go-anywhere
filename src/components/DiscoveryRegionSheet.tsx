@@ -7,26 +7,30 @@ import { BottomSheet, Choice, PrimaryButton } from './ui'
 
 export function DiscoveryRegionSheet({
   value,
+  preferStation = false,
   stationId,
   originId,
   onSave,
   onClose,
 }: {
   value: DiscoveryRegion
+  preferStation?: boolean
   stationId?: string | null
   originId?: string | null
-  onSave: (region: 'origin' | 'station', stationId: string | null) => void
+  onSave: (region: 'origin' | 'station' | 'all', stationId: string | null) => void
   onClose: () => void
 }) {
   const gps = useDiscoveryLocation()
   useEffect(() => () => gps.cancel(), [gps.cancel])
   const origin = railStation(originId)
   const [mode, setMode] = useState<'origin' | 'station' | 'location'>(
-    gps.enabled || (!origin && !stationId)
-      ? 'location'
-      : value === 'origin' && origin
-        ? 'origin'
-        : 'station',
+    preferStation
+      ? 'station'
+      : gps.enabled || (!origin && !stationId)
+        ? 'location'
+        : value === 'origin' && origin
+          ? 'origin'
+          : 'station',
   )
   const [chosen, setChosen] = useState<string | null>(railStation(stationId)?.id ?? null)
   return (
@@ -68,8 +72,13 @@ export function DiscoveryRegionSheet({
               Mapsへ送ります。Brave検索を利用する場合は、近くの駅・地域名と検索条件をBraveへ送ります。
             </p>
             <p className="small muted">
-              座標は端末や検索結果の保管先に保存せず、共有しません。取得から10分間だけメモリ内で利用します。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。送信先での扱いは各社のデータポリシーに従います。
+              座標は端末や検索結果の保管先に保存しません。取得から10分間は車探しにも利用します。地図を開くと、地図の配信元に表示する区画が伝わります。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。送信先での扱いは各社のデータポリシーに従います。
             </p>
+            {((value === 'origin' && origin) || (value === 'station' && stationId)) && (
+              <p className="small">
+                現在地は今回だけ使います。次に開いたときは、前の出発駅を表示します。
+              </p>
+            )}
             {gps.error && (
               <p className="field-error" role="alert">
                 {gps.error}
@@ -78,7 +87,7 @@ export function DiscoveryRegionSheet({
           </div>
         )}
         {mode === 'station' && (
-          <StationPicker label="探したい駅" value={chosen} onChange={setChosen} />
+          <StationPicker label="出発する駅" value={chosen} onChange={setChosen} />
         )}
       </div>
       <p className="small muted">
@@ -104,6 +113,18 @@ export function DiscoveryRegionSheet({
         >
           この駅を出発地にする
         </PrimaryButton>
+      )}
+      {value === 'station' && stationId && (
+        <button
+          className="text-button centered"
+          onClick={() => {
+            gps.reset()
+            onSave('all', null)
+            onClose()
+          }}
+        >
+          前回の出発駅を消す
+        </button>
       )}
     </BottomSheet>
   )

@@ -1,0 +1,228 @@
+.drive-home .drive-home-controls {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.drive-home .drive-origin-card {
+  border: 1px solid #d6e8df;
+  border-radius: 18px;
+  padding: 12px;
+}
+.drive-home .drive-shared-origin {
+  margin: 0;
+}
+.drive-active-choices,
+.drive-query-summary p,
+.drive-previous,
+.drive-edited {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: #3b6455;
+}
+.drive-home .drive-origin-change {
+  padding-inline: 9px;
+}
+.drive-quick-buttons,
+.search-recovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.drive-quick-buttons button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--teal);
+}
+.drive-home .drive-origin-card > .button {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.drive-edited {
+  padding: 6px 0 10px;
+  font-weight: 700;
+}
+.drive-home .drive-request-card {
+  padding: 0;
+  margin: 10px 0 14px;
+  box-shadow: none;
+  border: 0;
+}
+.drive-home .drive-free-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.drive-home .drive-free-search .field-label {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  display: block;
+}
+.drive-home .drive-free-search textarea {
+  display: block;
+  padding: 11px 9px;
+  min-height: 46px;
+  width: 100%;
+  line-height: 1.45;
+  resize: vertical;
+  font-size: 14px;
+}
+.drive-home .drive-free-search .button {
+  width: auto;
+  flex-shrink: 0;
+  min-height: 46px;
+  font-size: 13px;
+  padding: 8px 12px;
+  gap: 4px;
+}
+.drive-query-summary {
+  margin: 12px 0 10px;
+}
+.drive-query-summary h2 {
+  font-size: 17px;
+  margin: 0 0 3px;
+}
+.drive-query-summary .drive-time-notice {
+  color: #526d63;
+  font-size: 12px;
+}
+.drive-privacy {
+  margin-block: 18px;
+}
+.drive-privacy summary {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+}
+.quick-drive-edit fieldset,
+.text-size-setting {
+  padding: 0;
+  margin: 12px 0;
+  min-width: 0;
+  border: 0;
+}
+.quick-drive-edit legend,
+.text-size-setting legend,
+.quick-drive-edit h3 {
+  font-weight: 700;
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.quick-mood {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: 14px;
+}
+.quick-mood input {
+  accent-color: var(--teal);
+  height: 20px;
+  width: 20px;
+}
+.text-size-setting > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 5px;
+}
+.text-size-setting label {
+  position: relative;
+  display: grid;
+}
+.text-size-setting input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.text-size-setting span {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--teal);
+  font-weight: 700;
+  font-size: 14px;
+}
+.text-size-setting input:checked + span {
+  background: var(--teal);
+  color: white;
+}
+.text-size-setting input:focus-visible + span {
+  outline: 3px solid #e79235;
+}
+.text-size-setting p {
+  margin: 12px 0;
+  padding: 12px 8px;
+  background: #f0f7f3;
+  border-radius: 10px;
+}
+.large-text .drive-free-search {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+@media (max-width: 360px) {
+  .drive-home .drive-free-search {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .drive-home .drive-origin-row {
+    gap: 5px;
+  }
+}
+.with-results .drive-results-intro {
+  margin: 0 0 9px;
+}
+.with-results .drive-results-intro h2 {
+  font-size: 19px;
+  margin: 3px 0 0;
+}
+.with-results .drive-results-intro .drive-results-distance {
+  display: none;
+}
+.with-results .discover-tabs {
+  margin-bottom: 10px;
+}
+.drive-quick-buttons.compact {
+  margin: 6px 0 0;
+  justify-content: space-between;
+}
+.drive-quick-buttons .drive-repeat {
+  padding-inline: 10px;
+  background: var(--teal);
+  border-radius: 12px;
+  color: white;
+}
+.with-results .drive-origin-card {
+  padding: 10px 11px 8px;
+}
+.with-results .drive-active-choices {
+  font-size: 12px;
+  letter-spacing: -0.025em;
+}
+.with-results .drive-origin-label strong {
+  margin: 0;
+}
+@media (max-width: 359px) {
+  .drive-quick-buttons.compact {
+    justify-content: center;
+  }
+  .drive-quick-buttons.compact .drive-repeat {
+    width: 100%;
+  }
+}

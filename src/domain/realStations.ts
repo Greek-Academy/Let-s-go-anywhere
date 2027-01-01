@@ -1,3 +1,10 @@
+import {
+  railStation,
+  findRailStations,
+  normalizeStationText,
+  type RailStation,
+} from './railStations'
+import { nearbyBounds, stationsByDistance } from './stationDistance'
 import snapshot from '../data/japan-car-stations.osm.json' with { type: 'json' }
 import type { StationType } from '../data/types'
 import type { CarProviderId } from '../data/carProviders'
@@ -213,6 +220,7 @@ export interface RealMapState {
   type: StationType
   providers: string[]
   query: string
+  departureStationId?: string | null
   appliedArea: string
   unsupported: boolean
   bounds: Bounds
@@ -225,26 +233,51 @@ export const createRealMapState = (): RealMapState => ({
   type: 'すべて',
   providers: [],
   query: '',
-  appliedArea: '京都中心部',
+  appliedArea: '',
   unsupported: false,
-  bounds: { ...pilotBounds },
-  center: { lat: 35.0, lng: 135.76 },
-  zoom: 13,
+  bounds: { ...nationalBounds },
+  center: { lat: 35, lng: 136 },
+  zoom: 4,
   selected: null,
 })
-export function filterRealStations(state: RealMapState) {
-  const matching =
-    state.query && state.appliedArea === state.query && !findPilotArea(state.query)
-      ? new Set(searchStationArea(state.query)?.matches || [])
-      : null
-  return realStations.filter(
+export function areaAroundStation(station: RailStation) {
+  return {
+    query: `${station.name}駅`,
+    departureStationId: station.id,
+    appliedArea: `${station.name}駅周辺（${station.prefecture}）`,
+    bounds: nearbyBounds(station),
+    center: { lat: station.lat, lng: station.lng },
+    zoom: 12,
+    selected: null,
+    unsupported: false,
+  }
+}
+
+export function exactRailStations(query: string) {
+  const text = normalizeStationText(query)
+  return findRailStations(query).filter(
     (station) =>
-      !state.unsupported &&
-      (!matching || matching.has(station.id)) &&
+      normalizeStationText(station.name) === text || normalizeStationText(station.kana) === text,
+  )
+}
+
+export function filterRealStations(state: RealMapState) {
+  if (state.unsupported) return []
+  const matchingArea =
+    state.query && state.appliedArea === state.query && !findPilotArea(state.query)
+      ? searchStationArea(state.query)
+      : null
+  if (matchingArea === undefined) return []
+  const ids = matchingArea?.matches ? new Set(matchingArea.matches) : null
+  const candidates = realStations.filter(
+    (station) =>
+      (!ids || ids.has(station.id)) &&
       (state.type === 'すべて' || station.type === state.type) &&
       (!state.providers.length || state.providers.includes(station.provider)) &&
       insideBounds(station, state.bounds),
   )
+  const departure = railStation(state.departureStationId)
+  return departure ? stationsByDistance(candidates, departure) : candidates
 }
 /** Only bundled IDs and fixed destinations are accepted; no free-text external URLs. */
 export function realStationDestination(id: string, target: 'source' | 'map') {
@@ -258,12 +291,19 @@ export function realStationDestination(id: string, target: 'source' | 'map') {
   return { url: url.href, host: url.hostname }
 }
 
-/** Named presets first, then names/addresses actually present in the bundled catalog.
+/** Named regions, railway station surroundings, then names/addresses in the bundled catalog.
  * This is local catalog search, not an address geocoder. */
 export function searchStationArea(
   query: string,
 ): { name: string; bounds: Bounds; matches?: string[] } | undefined {
   const preset = findPilotArea(query)
+  if (preset && !query.trim().endsWith('駅')) return preset
+  const stations = exactRailStations(query)
+  if (stations.length === 1) {
+    const area = areaAroundStation(stations[0])
+    return { name: area.appliedArea, bounds: area.bounds }
+  }
+  if (stations.length > 1) return undefined
   if (preset) return preset
   const value = query.normalize('NFKC').replace(/\s/g, '').toLowerCase()
   if (!value) return undefined

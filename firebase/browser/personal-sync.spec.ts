@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { Page, APIRequestContext } from '@playwright/test'
-import { data, stamp } from '../../tests/helpers/savedMap'
+import { data, stamp, position } from '../../tests/helpers/savedMap'
 import { createInitialState } from '../../src/state/model'
 const password = 'Sync-only-test-123!'
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
@@ -206,8 +206,13 @@ test('account changes isolate data; deletion leaves tombstones and does not touc
   await seed(page)
   await login(page, a)
   await enable(page)
+  await tab(page, '行きたい')
+  await page.getByRole('button', { name: '検証施設1を保存解除', exact: true }).click()
+  await page.getByRole('button', { name: '個人データは同期済み', exact: true }).click()
+  await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '同期した個人データをすべて削除', exact: true }).click()
   await page.getByRole('button', { name: 'クラウドの個人データを削除する', exact: true }).click()
+  await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toHaveCount(0)
   await expect(
     page.getByRole('button', { name: '個人データは同期済み', exact: true }),
   ).toBeVisible()
@@ -258,4 +263,52 @@ test('only one tab writes the account cache; another tab takes over the latest p
     'aria-pressed',
     'true',
   )
+})
+
+test('同期中のイベントと地図の位置を復元し、ログアウトでWeb候補の取り消しを破棄する', async ({
+  page,
+  request,
+}) => {
+  const email = await account(request)
+  const state = data()
+  state.savedEvents = ['fuji']
+  state.placeLocations.push({ recordKey: 'outing_fuji', location: position(45) })
+  await page.addInitScript(
+    (s) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(s)),
+    state,
+  )
+  await login(page, email)
+  await enable(page)
+  await tab(page, '行きたい')
+  const event = page.getByRole('button', {
+    name: '富士山と、湖畔の小さな旅を保存解除',
+    exact: true,
+  })
+  const undo = page.getByRole('button', { name: '元に戻す', exact: true })
+  await event.click()
+  await expect(event).toHaveCount(0)
+  await undo.click()
+  await expect(event).toBeVisible()
+  await expect
+    .poll(async () => {
+      const snapshot = await cache(page)
+      return (
+        snapshot.pending.length === 0 &&
+        Object.values(snapshot.records).some(
+          (r: any) =>
+            r.value?.kind === 'saved' &&
+            r.value?.id === 'fuji' &&
+            r.value?.location?.sourceId === 'node/45',
+        )
+      )
+    })
+    .toBe(true)
+  await page.getByRole('button', { name: '検証施設1を保存解除', exact: true }).click()
+  await expect(undo).toBeVisible()
+  await page.getByRole('button', { name: '個人データは同期済み', exact: true }).click()
+  await expect(undo).toBeVisible()
+  await page.getByRole('button', { name: 'ログアウト', exact: true }).click()
+  await expect(undo).toHaveCount(0)
+  await tab(page, '行きたい')
+  await expect(page.getByRole('button', { name: '検証施設1を保存解除', exact: true })).toBeVisible()
 })

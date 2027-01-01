@@ -4,6 +4,34 @@ export interface PlacePhoto {
   authors: { name: string; url: string; avatar?: string }[]
 }
 
+/** Search photos exist only in the current view, like Google ratings. */
+export interface SearchPlacePhoto extends PlacePhoto {
+  checkedAt: string
+  expiresAt: string
+}
+
+export function decodeSearchPlacePhoto(
+  value: unknown,
+  now = Date.now(),
+): SearchPlacePhoto | undefined {
+  try {
+    const p = value as SearchPlacePhoto | null
+    if (
+      !p ||
+      typeof p.checkedAt !== 'string' ||
+      typeof p.expiresAt !== 'string' ||
+      !Number.isFinite(Date.parse(p.checkedAt)) ||
+      Date.parse(p.expiresAt) - Date.parse(p.checkedAt) !== 600_000 ||
+      Date.parse(p.checkedAt) > now + 60_000 ||
+      Date.parse(p.expiresAt) <= now
+    )
+      return
+    return { ...decodePlacePhoto(p), checkedAt: p.checkedAt, expiresAt: p.expiresAt }
+  } catch {
+    return
+  }
+}
+
 export function googlePhotoUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 8000) return
   try {

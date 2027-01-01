@@ -14,7 +14,8 @@ export function VisitButton({ destination }: { destination: VisitDestination }) 
     <>
       <PrimaryButton
         icon={visited ? Check : MapPinCheck}
-        variant="secondary"
+        variant={destination.kind === 'web' ? 'ghost' : 'secondary'}
+        className="visit-place-button"
         disabled={!visited && storageProtected}
         onClick={() => {
           if (visited) {

@@ -53,6 +53,12 @@ test('Brave plans bounded region searches covering all hobbies without GPS; free
     assert.equal(searches.length, 3)
     for (const hobby of drive.hobbies) assert.ok(searches.some((s) => s.includes(hobby)))
     assert.match(searches.join(' '), /1〜5時間/)
+    const nearby = braveQueries({ ...q, drive: { ...drive, duration: '1時間以内' } })
+    assert.equal(nearby.length, searches.length)
+    assert.match(nearby.join(' '), /1時間以内/)
+    assert.match(nearby.join(' '), /近場/)
+    assert.doesNotMatch(nearby.join(' '), /周辺県|日帰り|35\.681|139\.767|undefined/)
+    for (const hobby of drive.hobbies) assert.ok(nearby.some((s) => s.includes(hobby)))
     assert.doesNotMatch(searches.join(' '), /35\.681|139\.767|undefined/)
   }
   const free = braveQueries({ ...query, theme: '夜景', drive: driveQuery('free') }).join(' ')

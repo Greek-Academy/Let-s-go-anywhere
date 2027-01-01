@@ -125,7 +125,7 @@ export function Profile() {
             <br />
             次の休日が、楽しみになりますように。
           </p>
-          <span>Drive+ · 画面確認用モック</span>
+          <span>Drive+（試験版）</span>
         </div>
       </div>
     </div>
@@ -231,21 +231,35 @@ export function AppSettings() {
           あなたに合わせて。
         </h1>
         <SectionHeading title="表示" />
-        <label className="setting-toggle">
-          <span>
-            <strong>文字を少し大きくする</strong>
-            <small>本文を読みやすいサイズにします</small>
-          </span>
-          <input
-            role="switch"
-            type="checkbox"
-            checked={state.settings.largeText}
-            onChange={(e) =>
-              update((s) => ({ ...s, settings: { ...s.settings, largeText: e.target.checked } }))
-            }
-          />
-          <span className="switch-track" />
-        </label>
+        <fieldset className="text-size-setting">
+          <legend>文字の大きさ</legend>
+          <div>
+            {['標準', '大きめ', 'さらに大きく'].map((label, index) => (
+              <label key={label}>
+                <input
+                  type="radio"
+                  name="text-size"
+                  checked={
+                    index ===
+                    (state.settings.largeText ? (state.settings.extraLargeText ? 2 : 1) : 0)
+                  }
+                  onChange={() =>
+                    update((s) => ({
+                      ...s,
+                      settings: {
+                        ...s.settings,
+                        largeText: index > 0,
+                        extraLargeText: index === 2,
+                      },
+                    }))
+                  }
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          <p className="body-copy">表示例　車で片道 約1時間12分</p>
+        </fieldset>
         <label className="setting-toggle">
           <span>
             <strong>画面の動きを抑える</strong>
@@ -292,9 +306,9 @@ export function AppSettings() {
           </PrimaryButton>
         )}
         <StorageDetails />
-        <SectionHeading title="このモックについて" />
+        <SectionHeading title="このアプリについて" />
         <div className="settings-about">
-          <p>Drive+（仮） / PRD v0.2</p>
+          <p>Drive+（試験版）</p>
           <p>
             {memoryOnly
               ? '入力候補の確認用です。操作内容はこの確認画面を閉じると消えます。'
@@ -308,7 +322,7 @@ export function AppSettings() {
           </p>
         </div>
         <PrimaryButton variant="danger" icon={Trash2} onClick={() => setResetOpen(true)}>
-          モックの保存データを削除
+          この端末の保存データを削除
         </PrimaryButton>
       </div>
       {resetOpen && (

@@ -1,0 +1,107 @@
+.real-car-return {
+  max-width: 100%;
+  white-space: nowrap;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 6px;
+  font-size: var(--body-size);
+  font-weight: 600;
+  color: var(--teal-dark);
+}
+.real-car-return span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.real-car-return svg {
+  flex: none;
+}
+.real-cars-start .real-map-header {
+  padding: 18px 22px;
+}
+.real-cars-start h1 {
+  margin: 16px 0 10px;
+  font-size: 24px;
+}
+.real-cars-start .body-copy {
+  margin: 0 0 20px;
+}
+.real-cars-start .map-search {
+  height: 52px;
+  margin-bottom: 12px;
+}
+.real-cars-start .map-search input {
+  font-size: 16px;
+}
+.real-cars-start .map-search .icon-button {
+  height: 44px;
+  width: 40px;
+}
+.real-cars-start .real-region-chips {
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+.real-cars-start .real-region-chips button {
+  border-radius: 20px;
+  min-height: 40px;
+  font-size: var(--body-size);
+  color: var(--teal-dark);
+}
+.real-cars-start .car-area-label {
+  display: block;
+  margin: 22px 0 10px;
+  font-size: var(--body-size);
+  font-weight: 600;
+}
+.real-rail-choice {
+  margin: 9px 0;
+}
+.real-rail-choice small {
+  display: block;
+  font-weight: 400;
+}
+
+/* Keep all three service types and the filter reachable at larger text sizes. */
+.real-cars-screen:not(.real-cars-list) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.real-cars-screen .real-type-chips {
+  display: grid;
+  grid-template-columns: 3.8fr 5.8fr 5.8fr 34px;
+  gap: 4px;
+}
+.real-cars-screen .real-type-chips .chip {
+  min-width: 0;
+  padding-inline: 2px;
+}
+.real-cars-screen .real-map-heading {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mobile-frame.large-text .real-cars-screen .real-map-heading,
+.mobile-frame.large-text .real-region-chips button,
+.mobile-frame.large-text .real-cars-screen .real-map-heading .text-button {
+  font-size: 14px;
+}
+.mobile-frame.large-text .real-cars-start .real-region-chips button {
+  font-size: var(--label-size);
+}
+.real-cars-screen .real-map-area {
+  min-height: clamp(158px, 27dvh, 190px);
+}
+.real-cars-screen .real-map-status {
+  overflow-y: auto;
+  max-height: calc(100% - 65px);
+}
+.real-map-area:has(.real-map-status) .real-map-pilot {
+  display: none;
+}
+@media (max-height: 660px) and (max-width: 480px) {
+  .real-cars-screen .real-map-status {
+    left: 62px;
+  }
+}

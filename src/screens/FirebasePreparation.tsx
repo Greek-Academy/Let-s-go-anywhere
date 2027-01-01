@@ -1,3 +1,4 @@
+import { useApp } from '../state/AppState'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { App as NativeApp } from '@capacitor/app'
@@ -41,6 +42,7 @@ export default function FirebasePreparation({
   purpose?: 'sharing' | 'search' | 'lists' | 'sync'
   children?: (uid: string, busy: boolean) => ReactNode
 }) {
+  const { state } = useApp()
   const [{ auth }] = useState(getFirebaseClient)
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
@@ -141,6 +143,7 @@ export default function FirebasePreparation({
   return (
     <div className="screen firebase-preparation">
       <Header
+        right={purpose === 'search' && !state.onboarded ? false : undefined}
         back
         title={
           purpose === 'sync'

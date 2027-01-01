@@ -39,7 +39,7 @@ test('keyboard onboarding and all five tabs move focus to the new screen without
   )
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await expect(page.getByRole('button', { name: '自然', exact: true })).not.toBeFocused()
-  await keyboardActivate(page, page.getByRole('button', { name: 'スキップ', exact: true }))
+  await keyboardActivate(page, page.getByRole('button', { name: '現在地から探す', exact: true }))
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await expect(page.getByRole('alert')).toHaveText(
     /^(検索を完了できませんでした|出発地を選んで、旅をはじめよう)$/,
@@ -116,7 +116,7 @@ test('removed return targets and missing routes fall back to a meaningful headin
   if (await save.count()) await save.last().click()
   await page.goto('/#/saved')
   await keyboardActivate(page, card)
-  await page.getByRole('button', { name: '行きたいに保存済み', exact: true }).click()
+  await page.getByRole('button', { name: '行きたいから外す', exact: true }).click()
   await keyboardActivate(page, page.getByRole('button', { name: '戻る', exact: true }))
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await page.goto('/#/missing-screen')

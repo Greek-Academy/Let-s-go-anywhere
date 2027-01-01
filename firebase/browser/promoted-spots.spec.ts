@@ -9,7 +9,6 @@ const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8086'
 if (![authHost, firestoreHost].every((host) => /^127\.0\.0\.1:[0-9]+$/.test(host)))
   throw new Error('Firebase tests require local emulators')
 const endpoint = `http://${authHost}/identitytoolkit.googleapis.com/v1/`
-const baseURL = `http://127.0.0.1:${process.env.PLAYWRIGHT_FIREBASE_PORT ?? 5186}`
 const name = '湖畔の新しい施設（確認用）'
 async function account(request: APIRequestContext, admin = true) {
   const email = `spots-${crypto.randomUUID()}@example.test`
@@ -109,6 +108,7 @@ test.beforeEach(async ({ context, request }) => {
 test('registration survives reload; independent visitor sees only published in-range panels, edits and stop live', async ({
   page,
   browser,
+  baseURL,
   request,
 }, testInfo) => {
   test.setTimeout(100_000)
@@ -139,22 +139,33 @@ test('registration survives reload; independent visitor sees only published in-r
     await page.getByLabel('公開する', { exact: true }).check()
     await page.getByRole('button', { name: 'スポットを保存', exact: true }).click()
     await expect(page.getByRole('button', { name: `${name}を編集` })).toBeVisible()
-    // Choosing an origin, switching result tabs, and editing the form must not start placement.
+    // Result switches appear only for completed searches. Neither of these modes
+    // should show a mood-based introduction.
+    await visitor
+      .getByRole('button', { name: 'この出発地からドライブ先を探す', exact: true })
+      .click()
+    await expect(visitor.locator('.web-spot-card')).toHaveCount(10)
+    await expect(visitor.getByRole('heading', { name, exact: true })).toHaveCount(0)
+    await visitor.getByRole('textbox', { name: 'お出かけを検索' }).fill('静かな公園')
+    await visitor.getByRole('button', { name: 'この希望で探す', exact: true }).click()
+    await expect(visitor.getByRole('button', { name: '自由入力の結果' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    // Choosing an origin and editing the form must not start placement.
     await expect(visitor.getByRole('heading', { name, exact: true })).toHaveCount(0)
     await visitor.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
     await visitor.getByRole('button', { name: 'カフェでゆっくりしたい', exact: true }).click()
-    await visitor.getByRole('button', { name: '条件の結果', exact: true }).click()
+    await expect(visitor.getByRole('button', { name: '条件の結果', exact: true })).toHaveCount(0)
     await expect(visitor.getByRole('heading', { name, exact: true })).toHaveCount(0)
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(visitor.locator('.web-search-results .web-spot-card')).toHaveCount(10)
     await expect(visitor.locator('.web-search-error')).toHaveCount(0)
-    await expect(
-      visitor.getByText('架空サンプルで接続を確認中です。実検索・API費用は発生しません。'),
-    ).toBeVisible()
+    await expect(visitor.getByText('動作確認用の架空の候補です。')).toBeVisible()
     const results = visitor.getByRole('region', { name: 'Web検索の結果', exact: true })
     const intro = await expectDiscoveryIntro(visitor)
-    await expect(intro).toContainText(/片道\s*1〜5時間\s*を目安に/)
+    await expect(visitor.locator('.drive-query-summary')).toContainText('片道1〜5時間')
     const cards = results.locator('.comparison-results > .event-list > article')
     await expect(cards).toHaveCount(11)
     await expect(cards.first()).toHaveClass(/promoted-spot-card/)
@@ -164,12 +175,14 @@ test('registration survives reload; independent visitor sees only published in-r
       0,
     )
     // Editing a mood leaves the submitted search intact until the next explicit search.
+    await visitor.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
     await visitor.getByRole('button', { name: 'カフェでゆっくりしたい', exact: true }).click()
     await visitor.getByRole('button', { name: '温泉でくつろぎたい', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toHaveCount(0)
     // Any configured mood may match; an unrelated second choice must not block it.
+    await visitor.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
     await visitor.getByRole('button', { name: 'おいしいものを食べたい', exact: true }).click()
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -212,15 +225,17 @@ test('registration survives reload; independent visitor sees only published in-r
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toHaveCount(0)
+    await visitor.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
     await visitor.getByRole('button', { name: '1〜2時間', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toHaveCount(0)
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
     await visitor.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }).click()
     await visitor.getByRole('button', { name: '駅を出発地にする 駅名を入力して選ぶ' }).click()
-    await visitor.getByRole('combobox', { name: '探したい駅' }).fill('東京')
+    await visitor.getByRole('combobox', { name: '出発する駅' }).fill('東京')
     await visitor.getByRole('option').filter({ hasText: '東京駅（東京都）' }).first().click()
     await visitor.getByRole('button', { name: 'この駅を出発地にする', exact: true }).click()
+    await visitor.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toHaveCount(0)
     await visitor.goto(detailUrl)
@@ -249,6 +264,7 @@ test('registration survives reload; independent visitor sees only published in-r
 test('introductions wait for ordinary results, including retries, without waiting for status refresh', async ({
   page,
   browser,
+  baseURL,
   request,
 }) => {
   await login(page, await account(request))
@@ -272,12 +288,15 @@ test('introductions wait for ordinary results, including retries, without waitin
   })
   const results = visitor.locator('.web-search-results')
   const cards = results.locator(':scope > .comparison-results > .event-list > article')
-  const expectWaiting = async () => {
+  const expectWaiting = async (previous = false) => {
     await expect.poll(() => pending.length).toBe(1)
     await expect(results).toHaveAttribute('aria-busy', 'true')
-    await expect(results.getByRole('status')).toContainText('候補を探しています。')
-    await expect(results.locator('.promoted-spot-card')).toHaveCount(0)
-    await expect(results.locator('.web-spot-card')).toHaveCount(0)
+    await expect(
+      visitor.getByRole('status').filter({ hasText: '候補を探しています。' }),
+    ).toBeVisible()
+    await expect(results.locator('.promoted-spot-card')).toHaveCount(previous ? 1 : 0)
+    await expect(results.locator('.web-spot-card')).toHaveCount(previous ? 10 : 0)
+    if (previous) await expect(visitor.locator('.drive-previous')).toContainText('前の検索結果')
     await expectDiscoveryIntro(visitor)
   }
   const deliverSample = async () => {
@@ -296,23 +315,25 @@ test('introductions wait for ordinary results, including retries, without waitin
     await expect(cards.first()).toHaveClass(/promoted-spot-card/)
     await expect(cards.nth(1)).toHaveClass(/web-spot-card/)
     await expect(results).toHaveAttribute('aria-busy', 'false')
-    // A new search clears both kinds of card; a failure cannot reveal a registered venue alone.
-    await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
-    await expectWaiting()
+    // Keep the whole previous list labeled during a retry and after a failure.
+    await searchCafe(visitor)
+    await expectWaiting(true)
     await pending.shift()!.fulfill({
       status: 503,
       json: { error: '検索結果を受け取れませんでした。' },
     })
     await expect(results).toHaveAttribute('aria-busy', 'false')
-    await expect(results.locator('.web-search-error')).toContainText(
+    await expect(visitor.locator('.web-search-error')).toContainText(
       '検索結果を受け取れませんでした',
     )
-    await expect(results.locator('.promoted-spot-card')).toHaveCount(0)
+    await expect(visitor.locator('.drive-previous')).toContainText('前の検索結果')
+    await expect(results.locator('.promoted-spot-card')).toHaveCount(1)
+    await expect(results.locator('.web-spot-card')).toHaveCount(10)
     await expectDiscoveryIntro(visitor)
 
     // Results appear together even while background status work keeps `loading` true.
-    await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
-    await expectWaiting()
+    await visitor.getByRole('button', { name: '同じ条件でもう一度探す', exact: true }).click()
+    await expectWaiting(true)
     holdStatus = true
     await deliverSample()
     await expect.poll(() => pendingStatus.length).toBe(1)
@@ -345,6 +366,7 @@ test('introductions wait for ordinary results, including retries, without waitin
 test('nearby introductions remain visible when ordinary search has no results', async ({
   page,
   browser,
+  baseURL,
   request,
 }) => {
   const email = await account(request)
@@ -382,10 +404,12 @@ test('nearby introductions remain visible when ordinary search has no results', 
     await expect(visitor.getByRole('heading', { name: 'この条件の候補はありません' })).toHaveCount(
       0,
     )
+    await visitor.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
     await visitor.getByRole('button', { name: '1〜2時間', exact: true }).click()
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expect(visitor.locator('.promoted-spot-card')).toHaveCount(0)
     await expect(visitor.getByRole('heading', { name: 'この条件の候補はありません' })).toBeVisible()
+    await visitor.getByRole('button', { name: '気分から選ぶ', exact: true }).click()
     await visitor.getByRole('button', { name: '1〜5時間', exact: true }).click()
     await visitor.getByRole('button', { name: '選んだ条件で探す', exact: true }).click()
     await expect(visitor.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -434,6 +458,7 @@ test('emulator search starts its own free sample backend and preserves the origi
 test('ordinary account cannot open editor; hidden listings persist and stale edits keep typed input', async ({
   page,
   browser,
+  baseURL,
   request,
 }) => {
   test.setTimeout(100_000)
@@ -495,6 +520,7 @@ test('ordinary account cannot open editor; hidden listings persist and stale edi
 test('legacy listings stay editable and hidden until targeted; target edits update active results', async ({
   page,
   browser,
+  baseURL,
   request,
 }) => {
   test.setTimeout(100_000)

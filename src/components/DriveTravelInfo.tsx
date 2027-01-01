@@ -1,5 +1,4 @@
 import { Clock3 } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import type { DriveTravel } from '../domain/driveSearch'
 import { travelTimeLabel } from '../domain/driveSearch'
 
@@ -7,22 +6,17 @@ export function DriveTravelInfo({
   travel,
   compact = false,
   showAttribution = true,
+  origin,
 }: {
   travel?: DriveTravel
   compact?: boolean
   showAttribution?: boolean
+  origin?: string
 }) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    if (!travel || travel.status === 'unconfirmed') return
-    const timer = setTimeout(
-      () => setNow(Date.now()),
-      Math.max(0, Date.parse(travel.expiresAt) - Date.now()),
-    )
-    return () => clearTimeout(timer)
-  }, [travel])
   const current =
-    travel && travel.status !== 'unconfirmed' && Date.parse(travel.expiresAt) > now ? travel : null
+    travel && travel.status !== 'unconfirmed' && Date.parse(travel.expiresAt) > Date.now()
+      ? travel
+      : null
   if (compact)
     return (
       <div className="drive-travel-info drive-travel-compact">
@@ -51,12 +45,15 @@ export function DriveTravelInfo({
         <strong>
           {current
             ? `車で片道 約${travelTimeLabel(current.durationSeconds)}`
-            : '車での所要時間は未確認'}
+            : travel?.status === 'calculated'
+              ? '所要時間の表示期間が終了しました'
+              : '車での所要時間は未確認'}
         </strong>
       </p>
       {current ? (
         <>
           <p className="small">
+            {origin && origin + '発 · '}
             {current.status === 'sample' ? (
               '操作確認用の架空の時間'
             ) : (
@@ -65,45 +62,61 @@ export function DriveTravelInfo({
               </span>
             )}{' '}
             · 約{Math.round(current.distanceMeters / 1000)}km
+            {current.status === 'calculated' &&
+              ' · ' +
+                new Date(current.checkedAt).toLocaleTimeString('ja-JP', {
+                  timeZone: 'Asia/Tokyo',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }) +
+                '取得'}
           </p>
           <p className="small muted">
             {current.status === 'calculated'
-              ? '概略の出発地と候補名・地域から計算。渋滞・休憩は含みません。車の入口は別途確認してください。'
+              ? '渋滞や休憩を含まない目安です。'
               : '実際の移動時間ではありません。'}
           </p>
         </>
       ) : (
         <p className="small muted">
-          時間条件に合うか未確認です。経路情報を取得できた候補には目安を表示します。
+          {travel?.status === 'unconfirmed'
+            ? '検索時に経路を取得できませんでした。'
+            : '出発前に、現在の経路と所要時間をご確認ください。'}
         </p>
       )}
-      <details className="small muted">
-        <summary>所要時間・評価の情報について</summary>
-        <p>
-          経路計算や評価の表示にはGoogle
-          Mapsの利用規約とプライバシーポリシーが適用されます。候補の名前と地域をGoogleに送り、評価を確認します。所要時間・評価は表示中だけ利用し、行きたいリストや共有リストには保存しません。
-        </p>
-        <p>
-          湖や山など住所がない場所の確認には、スポットの位置と
-          <a href="https://maps.gsi.go.jp/" target="_blank" rel="noopener noreferrer">
-            国土地理院の情報
-          </a>
-          を加工して利用する場合があります。送るのはスポットの位置で、ご自身の現在地ではありません。
-        </p>
-        <p>
-          <a
-            href="https://maps.google.com/help/terms_maps/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Google Mapsの利用規約
-          </a>
-          {' · '}
-          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
-            プライバシーポリシー
-          </a>
-        </p>
-      </details>
     </div>
+  )
+}
+
+export function TravelInformation() {
+  return (
+    <details className="travel-information small muted">
+      <summary>所要時間・評価の情報について</summary>
+      <p>Google Mapsの所要時間・写真・評価は取得から10分間だけ表示し、リストには保存しません。</p>
+      <p>
+        概略の出発地と候補名・地域から計算しています。経路計算や評価・写真の表示にはGoogle
+        Mapsの利用規約とプライバシーポリシーが適用されます。候補の名前と地域をGoogleに送り、評価と写真を取得します。写真の読み込み時には配信元へ接続します。
+      </p>
+      <p>
+        湖や山など住所がない場所の確認には、スポットの位置と
+        <a href="https://maps.gsi.go.jp/" target="_blank" rel="noopener noreferrer">
+          国土地理院の情報
+        </a>
+        を加工して利用する場合があります。送るのはスポットの位置で、ご自身の現在地ではありません。
+      </p>
+      <p>
+        <a
+          href="https://maps.google.com/help/terms_maps/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Google Mapsの利用規約
+        </a>
+        {' · '}
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+          プライバシーポリシー
+        </a>
+      </p>
+    </details>
   )
 }

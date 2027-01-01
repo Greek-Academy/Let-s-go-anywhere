@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { CarFront, ChevronRight, ExternalLink, MapPin, Search } from 'lucide-react'
 import { carProviders } from '../data/carProviders'
 import type { StationType } from '../data/types'
+import { resolveDiscoveryRegion } from '../domain/discoveryRegion'
+import { stationRegion } from '../domain/railStations'
 import { carSearchAreaError } from '../domain/carSearch'
 import type { CarSearchRequest } from '../domain/carSearch'
 import { useApp } from '../state/AppState'
@@ -12,7 +14,13 @@ export function CarSearch() {
   const { state, update } = useApp()
   const back = useBack('/cars')
   const conditions = state.carSearch
-  const area = conditions.area ?? state.profile.area
+  const station = resolveDiscoveryRegion(
+    state.discover.region,
+    state.profile.stationId,
+    state.discover.stationId,
+  )
+  const departure = station ? stationRegion(station) : state.profile.area
+  const area = conditions.area ?? departure
   const providers = carProviders.filter(
     (item) => conditions.type === 'すべて' || item.type === conditions.type,
   )
@@ -78,11 +86,11 @@ export function CarSearch() {
           <button
             type="button"
             className="text-button car-use-origin"
-            disabled={!state.profile.area.trim()}
-            onClick={() => change({ area: state.profile.area })}
+            disabled={!departure.trim()}
+            onClick={() => change({ area: departure })}
           >
             <MapPin size={14} />
-            出発エリアを使う：{state.profile.area || '未設定'}
+            出発エリアを使う：{departure || '未設定'}
           </button>
           <h2 className="filter-heading">サービスの種類</h2>
           <div className="chips">

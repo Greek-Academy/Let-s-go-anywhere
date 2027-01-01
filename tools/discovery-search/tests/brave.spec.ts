@@ -116,7 +116,7 @@ test('Braveのキー不足とAPIエラーを候補ゼロと区別し、操作し
   )
   const search = page.getByRole('button', { name: 'この出発地からドライブ先を探す', exact: true })
   await search.click()
-  await expect(page.getByRole('alert')).toContainText('Brave SearchとGeminiの接続準備中')
+  await expect(page.getByRole('alert')).toContainText('検索サービスの接続準備中')
   expect(requests).toBe(0)
   await page.route('**/api/spot-search/comparison-status', (r) => r.fulfill({ json: status }))
   await search.click()

@@ -6,8 +6,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Heart, ExternalLink, Sparkles, EyeOff } from 'lucide-react'
 import { PREFERENCE_CARD_LABEL } from '../domain/preferenceQuery'
-import { SpotIllustration } from './SpotIllustration'
-import { spotIllustrationKind } from '../data/spotIllustrations'
+import { WebSpotImage } from './WebSpotImage'
 import type { WebSpot } from '../domain/webSearch'
 import { sameWebSpot } from '../domain/webSearch'
 import { useApp } from '../state/AppState'
@@ -15,26 +14,8 @@ import { useWebSearch } from '../state/WebSearchState'
 import { ExternalModal } from './ExternalLinkModal'
 import { Tag } from './ui'
 
-export function WebSpotImage({
-  spot,
-  className = '',
-  compact = false,
-  eager = false,
-}: {
-  spot: WebSpot
-  className?: string
-  compact?: boolean
-  eager?: boolean
-}) {
-  return (
-    <SpotIllustration
-      kind={spotIllustrationKind(spot)}
-      className={`web-spot-image ${className}`}
-      compact={compact}
-      eager={eager}
-    />
-  )
-}
+export { WebSpotImage } from './WebSpotImage'
+
 export function WebSpotStatus({ spot }: { spot: WebSpot }) {
   return (
     <Tag tone={spot.mode === 'sample' ? 'peach' : 'mint'}>
@@ -126,14 +107,11 @@ export function WebSpotCard({ spot, personal = false }: { spot: WebSpot; persona
   const saved = state.savedWebSpots.some((s) => sameWebSpot(s, spot))
   return (
     <article className="event-card web-spot-card">
-      <button
-        className="event-photo-button"
-        data-focus-key={`web-spot:${spot.id}`}
-        aria-label={`${spot.name}の詳細を見る`}
-        onClick={() => navigate(`/web-spots/${spot.id}`, { state: { personal } })}
-      >
-        <WebSpotImage spot={spot} className="event-photo" />
-      </button>
+      <WebSpotImage
+        spot={spot}
+        className="event-photo"
+        onOpen={() => navigate(`/web-spots/${spot.id}`, { state: { personal } })}
+      />
       <button
         className={`save-heart ${saved ? 'saved' : ''}`}
         disabled={storageProtected}

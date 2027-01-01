@@ -11,7 +11,7 @@ async function select(page: Page, label: string, query: string, station: string)
 async function destination(page: Page, query = 'しぶや', station = '渋谷駅（東京都）') {
   await page.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }).click()
   await page.getByRole('button', { name: /^駅を出発地にする/ }).click()
-  await select(page, '探したい駅', query, station)
+  await select(page, '出発する駅', query, station)
   await page.getByRole('button', { name: 'この駅を出発地にする', exact: true }).click()
 }
 test.beforeEach(async ({ page }) => {
@@ -32,7 +32,12 @@ test('profile station selection remains available without a station onboarding q
   expect((await readState(page)).profile.stationId).toBe('1130208')
   await page.goto('/#/onboarding/1')
   await expect(page.getByRole('combobox')).toHaveCount(0)
-  await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
+  await page.route('**/api/spot-search/**', (route) =>
+    route.fulfill({ status: 503, json: { error: 'テスト用の接続エラー' } }),
+  )
+  await page.getByRole('button', { name: '駅を選んで探す', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: '出発する駅' })).toHaveValue('新宿')
+  await page.getByRole('button', { name: 'この駅から探す', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('検索を完了できませんでした')
   await page.getByRole('button', { name: 'ホームへ', exact: true }).click()
   await expect(page).toHaveURL(/#\/discover$/)
@@ -49,7 +54,7 @@ test('temporary departure is independent of saved station, preserves saves and c
   await destination(page)
   await expect(page.locator('.drive-origin-card')).toContainText('渋谷駅')
   await page.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }).click()
-  await select(page, '探したい駅', 'かまくら', '鎌倉駅（神奈川県）')
+  await select(page, '出発する駅', 'かまくら', '鎌倉駅（神奈川県）')
   await page.getByRole('button', { name: '閉じる', exact: true }).click()
   await expect(
     page.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }),
@@ -70,7 +75,7 @@ test('same-name stations have prefectures and lines; changing text invalidates t
   await destination(page)
   await page.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }).click()
   await page.getByRole('button', { name: /^駅を出発地にする/ }).click()
-  const input = page.getByRole('combobox', { name: '探したい駅' })
+  const input = page.getByRole('combobox', { name: '出発する駅' })
   await input.fill('府中')
   await expect(page.getByRole('option').filter({ hasText: /^府中駅（東京都）/ })).toContainText(
     '京王',
@@ -91,7 +96,7 @@ test('same-name stations have prefectures and lines; changing text invalidates t
     page.getByRole('button', { name: 'この駅を出発地にする', exact: true }),
   ).toBeDisabled()
   await expect(page.getByText('すべての地域', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: '探したい駅をクリア', exact: true }).click()
+  await page.getByRole('button', { name: '出発する駅をクリア', exact: true }).click()
   await expect(input).toHaveValue('')
   await expect(input).toBeFocused()
   await expect(page.getByRole('dialog').getByRole('option')).toHaveCount(0)
@@ -106,7 +111,7 @@ test('keyboard, narrow phone, attribution and no external autocomplete traffic',
   })
   await page.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }).click()
   await page.getByRole('button', { name: /^駅を出発地にする/ }).click()
-  const input = page.getByRole('combobox', { name: '探したい駅' })
+  const input = page.getByRole('combobox', { name: '出発する駅' })
   await input.fill('シンジュク')
   await input.press('ArrowUp')
   await input.press('Enter')
@@ -151,7 +156,7 @@ test('a reduced phone viewport keeps the first station suggestion visible while 
   await page.setViewportSize({ width: 390, height: 420 })
   await page.getByRole('button', { name: '出発地を選ぶ・変更する', exact: true }).click()
   await page.getByRole('button', { name: /^駅を出発地にする/ }).click()
-  await page.getByRole('combobox', { name: '探したい駅' }).fill('しんじゅく')
+  await page.getByRole('combobox', { name: '出発する駅' }).fill('しんじゅく')
   await expect(page.getByRole('option').filter({ hasText: /^新宿駅（東京都）/ })).toBeInViewport({
     ratio: 1,
   })

@@ -165,7 +165,7 @@ test('links participate in the phone dialog focus trap and long destinations fit
   await page.setViewportSize({ width: 320, height: 568 })
   await enter(page)
   await page.goto('/#/settings')
-  await page.getByRole('switch', { name: /文字を少し大きくする/ }).check()
+  await page.getByRole('radio', { name: '大きめ' }).check()
   await page.goto('/#/saved')
   await addLink(page, 'https://external.example/' + 'long-'.repeat(60))
   await page.getByRole('button', { name: '元の投稿を確認' }).click()

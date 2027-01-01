@@ -17,6 +17,7 @@ type LocationContext = {
   patch: (values: Partial<RealMapState>) => void
   useViewport: () => void
   locate: () => Promise<boolean>
+  showPoint: (point: LocationFix) => void
   cancel: () => void
   reset: () => void
 }
@@ -58,11 +59,13 @@ export function LocationSearchProvider({ children }: { children: ReactNode }) {
       if (document.hidden && !running.current) reset()
     }
     document.addEventListener('visibilitychange', hide)
+    window.addEventListener('driveplus-search-session-change', reset)
     // WKWebView does not reliably emit visibilitychange on iOS backgrounding.
     // 'pause' is didEnterBackground, so the permission alert itself is not a reset.
     const nativeListener = isNativeApp ? NativeApp.addListener('pause', reset) : null
     return () => {
       document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('driveplus-search-session-change', reset)
       void nativeListener?.then((handle) => handle.remove()).catch(() => {})
       sequence.current++
       controller.current?.abort()
@@ -92,6 +95,25 @@ export function LocationSearchProvider({ children }: { children: ReactNode }) {
     if (values.providers !== undefined) shared.providers = values.providers
     if (Object.keys(shared).length) update((s) => ({ ...s, realMap: { ...s.realMap, ...shared } }))
   }
+  const showPoint = (point: LocationFix) => {
+    if (document.hidden || point.timestamp + locationLifetime <= Date.now()) return
+    setSession({
+      key: sequence.current,
+      point,
+      nearby: true,
+      map: {
+        ...state.realMap,
+        center: { lat: point.lat, lng: point.lng },
+        zoom: 12,
+        bounds: nearbyBounds(point),
+        query: '',
+        appliedArea: '現在地から約2km',
+        departureStationId: null,
+        unsupported: false,
+        selected: null,
+      },
+    })
+  }
   const locate = async () => {
     if (running.current) return false
     running.current = true
@@ -104,21 +126,7 @@ export function LocationSearchProvider({ children }: { children: ReactNode }) {
     try {
       const point = await locateOnce(activeController.signal)
       if (sequence.current !== request || document.hidden) return false
-      setSession({
-        key: request,
-        point,
-        nearby: true,
-        map: {
-          ...state.realMap,
-          center: { lat: point.lat, lng: point.lng },
-          zoom: 14,
-          bounds: nearbyBounds(point),
-          query: '',
-          appliedArea: '現在地から約2km',
-          unsupported: false,
-          selected: null,
-        },
-      })
+      showPoint(point)
       return true
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return false
@@ -143,6 +151,14 @@ export function LocationSearchProvider({ children }: { children: ReactNode }) {
         patch,
         useViewport: () => setSession((s) => s && { ...s, nearby: false }),
         locate,
+        showPoint: (point) => {
+          reset()
+          update((s) => ({
+            ...s,
+            realMap: { ...s.realMap, mode: 'map', type: 'すべて', providers: [] },
+          }))
+          showPoint(point)
+        },
         cancel,
         reset,
       }}

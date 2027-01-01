@@ -399,7 +399,7 @@ export function Cars() {
             <Crosshair size={34} />
           </div>
           <p className="body-copy">
-            このモックでは位置情報を取得しません。渋谷駅周辺を現在地のサンプルとして表示します。
+            この画面では位置情報を取得しません。渋谷駅周辺を現在地のサンプルとして表示します。
           </p>
           <PrimaryButton
             onClick={() => {
@@ -477,7 +477,7 @@ export function StationDetail() {
             ['登録・利用条件', station.conditions],
             ['返却条件', station.returnPolicy],
             ['練習での利用', '利用条件は事業者への確認が必要'],
-            ['情報源', '画面設計用のモックデータ'],
+            ['情報源', '操作確認用のサンプル'],
             ['情報確認日', station.checkedAt],
           ]}
         />

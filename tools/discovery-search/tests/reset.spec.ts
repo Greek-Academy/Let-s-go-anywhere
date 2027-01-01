@@ -9,6 +9,10 @@ async function enter(page: Page) {
   initial.profile.interests = ['自然']
   await page.addInitScript((s) => {
     localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'granted' }) },
+    })
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
@@ -28,7 +32,7 @@ async function openReset(page: Page) {
   await page.evaluate(() => {
     location.hash = '#/settings'
   })
-  await page.getByRole('button', { name: 'モックの保存データを削除', exact: true }).click()
+  await page.getByRole('button', { name: 'この端末の保存データを削除', exact: true }).click()
 }
 async function reset(page: Page) {
   await openReset(page)
@@ -38,9 +42,9 @@ async function reset(page: Page) {
 async function startAgain(page: Page) {
   await page.getByRole('button', { name: 'はじめる', exact: true }).click()
   await finishGuideForTest(page)
-  await expect(page.getByText('0個の趣味を選択中')).toBeVisible()
+  await expect(page.getByText('0個選択中')).toBeVisible()
   await page.getByRole('button', { name: '温泉', exact: true }).click()
-  await page.getByRole('button', { name: 'ドライブ先を見つける', exact: true }).click()
+  await page.getByRole('button', { name: '現在地から探す', exact: true }).click()
 }
 test.afterEach(async ({ page }, info) => {
   if (info.status === 'passed')

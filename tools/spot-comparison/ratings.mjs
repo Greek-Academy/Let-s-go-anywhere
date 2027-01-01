@@ -1,9 +1,10 @@
 import { decodePlaceRating } from '../../src/domain/placeRating.ts'
+import { decodePlacePhoto, decodeSearchPlacePhoto } from '../../src/domain/placePhoto.ts'
 import municipalityData from './gsi-municipalities.json' with { type: 'json' }
 
 const endpoint = 'https://places.googleapis.com/v1/places:searchText'
 const fields =
-  'places.id,places.displayName,places.addressComponents,places.location,places.types,places.rating,places.userRatingCount,places.googleMapsUri,places.attributions'
+  'places.id,places.displayName,places.addressComponents,places.location,places.types,places.rating,places.userRatingCount,places.googleMapsUri,places.attributions,places.photos'
 const normalize = (s) =>
   typeof s === 'string'
     ? s
@@ -113,13 +114,13 @@ async function withAbort(task, signal) {
   }
 }
 
-/** Only final visible candidates, one Places request each, no retries or persistent cache. */
+/** Final candidates only: one place lookup and at most one photo each, no retries or persistence. */
 export async function addPlaceRatings(
   spots,
   { apiKey, demo = false, fetcher = fetch, timeoutMs = 8000 } = {},
 ) {
-  // Remove any rating supplied by an earlier source; only this lookup can attach one.
-  const output = spots.map(({ googleRating: _rating, ...spot }) => spot)
+  // Only this verified lookup may attach Google content, never a search provider.
+  const output = spots.map(({ googleRating: _rating, googlePhoto: _photo, ...spot }) => spot)
   const usage = {
     configured: Boolean(apiKey),
     attempted: 0,
@@ -129,6 +130,9 @@ export async function addPlaceRatings(
     skipped: spots.length,
     locationChecks: 0,
     locationMatched: 0,
+    photoAttempted: 0,
+    photoMatched: 0,
+    photoFailed: 0,
   }
   if (demo || !apiKey || !spots.length) return { spots: output, usage }
   const controller = new AbortController()
@@ -136,6 +140,52 @@ export async function addPlaceRatings(
   let next = 0
   // The optional public geocoder is used serially, within the same overall deadline.
   let locationQueue = Promise.resolve()
+  async function attachPhoto(place, index) {
+    const photo = Array.isArray(place?.photos) ? place.photos[0] : undefined
+    if (!photo || typeof place.id !== 'string' || !/^[\w-]{5,200}$/.test(place.id)) return
+    try {
+      if (
+        typeof photo.name !== 'string' ||
+        photo.name.length > 4000 ||
+        !new RegExp(`^places/${place.id}/photos/[A-Za-z0-9_-]+$`).test(photo.name)
+      )
+        return
+      const attribution = decodePlacePhoto({
+        imageUrl: 'https://lh3.googleusercontent.com/placeholder',
+        sourceUrl: photo.googleMapsUri,
+        authors: (photo.authorAttributions ?? []).map((a) => ({
+          name: a.displayName,
+          url: a.uri,
+          avatar: a.photoUri,
+        })),
+      })
+      const data = await withAbort(async () => {
+        usage.photoAttempted++
+        return limitedJson(
+          await fetcher(
+            `https://places.googleapis.com/v1/${photo.name}/media?maxWidthPx=960&skipHttpRedirect=true`,
+            { headers: { 'X-Goog-Api-Key': apiKey }, redirect: 'error', signal: controller.signal },
+          ),
+        )
+      }, controller.signal)
+      const now = Date.now()
+      const googlePhoto = decodeSearchPlacePhoto(
+        {
+          ...attribution,
+          imageUrl: data.photoUri,
+          checkedAt: new Date(now).toISOString(),
+          expiresAt: new Date(now + 600_000).toISOString(),
+        },
+        now,
+      )
+      if (!googlePhoto || controller.signal.aborted) throw new Error('unavailable')
+      output[index] = { ...output[index], googlePhoto }
+      usage.photoMatched++
+    } catch {
+      // A failed photo must not discard a successful rating or the candidate.
+      usage.photoFailed++
+    }
+  }
   function matchByLocation(spot, place) {
     const task = locationQueue.then(() =>
       withAbort(async () => {
@@ -222,6 +272,7 @@ export async function addPlaceRatings(
           output[index] = { ...spot, googleRating }
           usage.matched++
         } else usage.unavailable++
+        if (place && !controller.signal.aborted) await attachPhoto(place, index)
       } catch {
         usage.failed++
       }

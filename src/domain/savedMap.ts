@@ -172,3 +172,12 @@ export function retainPlaceLocations(state: AppState) {
   const kept = state.placeLocations.filter((b) => keys.has(b.recordKey))
   return kept.length === state.placeLocations.length ? state : { ...state, placeLocations: kept }
 }
+
+// Undo only the binding removed with this saved place. Never overwrite later corrections.
+export function restoreLocation(
+  state: AppState,
+  binding?: AppState['placeLocations'][number],
+): AppState {
+  if (!binding || state.placeLocations.some((b) => b.recordKey === binding.recordKey)) return state
+  return { ...state, placeLocations: [...state.placeLocations, binding] }
+}

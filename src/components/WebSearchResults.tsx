@@ -25,9 +25,7 @@ export function WebSearchResults({
     result: rawResult,
     submittedQuery,
     loading,
-    waiting,
-    cancelSearch,
-    error,
+
     status,
   } = useWebSearch()
   const { state } = useApp()
@@ -69,27 +67,6 @@ export function WebSearchResults({
           description="希望の言葉を変えて探せます。自動では再検索しません。"
         />
       ) : null}
-      {loading && !result && (
-        <div className="notice" role="status">
-          <div>
-            <p>
-              {waiting
-                ? '前の検索が終わるのを待っています。このままお待ちください。'
-                : '候補を探しています。最大2分ほどかかる場合があります。'}
-            </p>
-            {waiting && (
-              <button className="text-button" onClick={cancelSearch}>
-                待機をやめる
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-      {error && (
-        <p className="notice web-search-error" role="alert">
-          {error}
-        </p>
-      )}
       {result && (
         <>
           {!!result.omitted && (
@@ -99,13 +76,9 @@ export function WebSearchResults({
           )}
         </>
       )}
-      {status?.demo && (
-        <p className="small muted">
-          架空サンプルで接続を確認中です。実検索・API費用は発生しません。
-        </p>
-      )}
+      {status?.demo && <p className="small muted">動作確認用の架空の候補です。</p>}
       {state.savedWebSpots.length > 0 && (
-        <p className="small muted">保存したWeb候補は「行きたい」から確認できます。</p>
+        <p className="small muted">保存した行き先は「行きたい」から確認できます。</p>
       )}
     </section>
   )

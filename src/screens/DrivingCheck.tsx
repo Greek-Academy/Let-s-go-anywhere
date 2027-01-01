@@ -120,7 +120,10 @@ export function CheckSetup() {
             ? '回答を確認・続きから進める'
             : '知識チェックをはじめる'}
         </PrimaryButton>
-        <PrimaryButton variant="ghost" onClick={() => navigate('/results')}>
+        <PrimaryButton
+          variant="ghost"
+          onClick={() => navigate('/results', { state: location.state })}
+        >
           知識チェックをせずに整理を見る
         </PrimaryButton>
       </div>
@@ -154,7 +157,12 @@ export function Quiz() {
     <div className="screen quiz-screen">
       <Header
         back={() =>
-          navigate(index > 0 ? `/quiz/${index - 1}` : '/check', { state: location.state })
+          location.state?.returnTitle && window.history.state?.idx > location.state.returnIndex
+            ? navigate(-1)
+            : navigate(index > 0 ? `/quiz/${index - 1}` : '/check', {
+                state: location.state,
+                replace: true,
+              })
         }
         title="知識チェック"
       />
@@ -205,7 +213,7 @@ export function Quiz() {
             未回答のまま次へ
           </button>
         </div>
-        <SampleNote>設問・解説は未監修のUIサンプルです。</SampleNote>
+        <SampleNote>設問と解説は専門家の監修を受けていません。</SampleNote>
       </div>
     </div>
   )
@@ -214,6 +222,9 @@ export function Results() {
   const { quizQuestions } = useContent()
   const { state, update } = useApp()
   const navigate = useNavigate()
+  const location = useLocation()
+  const { returnTitle, returnIndex } = location.state ?? {}
+  const index = window.history.state?.idx
   const result = getResults(state.quiz, quizQuestions)
   const [explanationsOpen, setExplanationsOpen] = useState(false)
   const groups = [
@@ -239,11 +250,11 @@ export function Results() {
       empty: '不安な場面は未選択です',
     },
     {
-      title: '未確認',
+      title: '今回のチェックで扱わなかった項目',
       items: result.unchecked,
       icon: CircleHelp,
       tone: 'neutral',
-      empty: 'このサンプルの項目は確認しました',
+      empty: 'ひと通り回答しました',
     },
   ]
   return (
@@ -298,14 +309,20 @@ export function Results() {
         >
           回答ごとの解説を見る
         </PrimaryButton>
-        <PrimaryButton icon={ArrowRight} onClick={() => navigate('/discover')}>
-          ドライブ先を探す
-        </PrimaryButton>
+        {returnTitle && Number.isInteger(returnIndex) && returnIndex >= 0 && index > returnIndex ? (
+          <PrimaryButton icon={ArrowRight} onClick={() => navigate(returnIndex - index)}>
+            {returnTitle}に戻る
+          </PrimaryButton>
+        ) : (
+          <PrimaryButton icon={ArrowRight} onClick={() => navigate('/discover')}>
+            ドライブ先を探す
+          </PrimaryButton>
+        )}
         <button
           className="text-button centered"
           onClick={() => {
             update((s) => ({ ...s, quiz: { ...s.quiz, answers: {}, completed: false } }))
-            navigate('/check')
+            navigate('/check', { state: location.state })
           }}
         >
           <RotateCcw size={14} />
@@ -314,7 +331,7 @@ export function Results() {
       </div>
       {explanationsOpen && (
         <BottomSheet title="回答と解説" onClose={() => setExplanationsOpen(false)}>
-          <SampleNote>設問・回答例・解説は未監修のUIサンプルです。</SampleNote>
+          <SampleNote>設問・回答例・解説は専門家の監修を受けていません。</SampleNote>
           <div className="answer-reviews">
             {quizQuestions.map((q, index) => {
               const answer = state.quiz.answers[q.id]
@@ -329,7 +346,7 @@ export function Results() {
                     {typeof answer === 'number' ? q.options[answer] : '未回答'}
                   </p>
                   <p>
-                    <strong>サンプルの回答例</strong>
+                    <strong>回答例</strong>
                     {q.options[q.correct]}
                   </p>
                   <div className="answer-explanation">{q.explanation}</div>

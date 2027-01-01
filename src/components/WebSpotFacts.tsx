@@ -4,17 +4,40 @@ import type { WebSpot } from '../domain/webSearch'
 import { DriveTravelInfo } from './DriveTravelInfo'
 import { decodePlaceRating } from '../domain/placeRating'
 
-export function WebSpotFacts({ spot, compact = false }: { spot: WebSpot; compact?: boolean }) {
+export function WebSpotFacts({
+  spot,
+  compact = false,
+  origin,
+  saved = false,
+}: {
+  spot: WebSpot
+  compact?: boolean
+  origin?: string
+  saved?: boolean
+}) {
   const [, refresh] = useState(0)
   const rating = decodePlaceRating(spot.googleRating)
+  const now = Date.now()
+  const expiries: [string, string | undefined][] = [
+    ['写真', spot.googlePhoto?.expiresAt],
+    ['評価', spot.googleRating?.expiresAt],
+    ['所要時間', spot.travel?.status !== 'unconfirmed' ? spot.travel?.expiresAt : undefined],
+  ]
+  const times = expiries.flatMap(([, stamp]) => (stamp ? [Date.parse(stamp)] : []))
+  const next = Math.min(...times.filter((time) => time > now))
+  const expired = expiries
+    .filter(([, stamp]) => stamp && Date.parse(stamp) <= now)
+    .map(([name]) => name)
   useEffect(() => {
-    if (!spot.googleRating) return
-    const timer = setTimeout(
-      () => refresh((n) => n + 1),
-      Math.max(0, Date.parse(spot.googleRating.expiresAt) - Date.now()),
-    )
-    return () => clearTimeout(timer)
-  }, [spot.googleRating])
+    if (!Number.isFinite(next)) return
+    const check = () => refresh((n) => n + 1)
+    const timer = setTimeout(check, Math.max(0, next - Date.now()))
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [next])
   return (
     <div className="web-spot-facts">
       {rating && (
@@ -52,7 +75,22 @@ export function WebSpotFacts({ spot, compact = false }: { spot: WebSpot; compact
           ))}
         </div>
       )}
-      <DriveTravelInfo travel={spot.travel} compact={compact} showAttribution={!rating} />
+      <DriveTravelInfo
+        travel={spot.travel}
+        compact={compact}
+        showAttribution={!rating}
+        origin={origin}
+      />
+      {!compact && spot.mode === 'live' && (expired.length > 0 || (saved && !spot.travel)) && (
+        <p className="spot-expiry small" role="status">
+          {saved && <strong>場所は保存されています。</strong>}
+          {expired.length > 0
+            ? 'Google Mapsの' +
+              expired.join('・') +
+              'は取得から10分が過ぎたため表示を終了しました。'
+            : 'Google Mapsの所要時間・写真・評価は取得から10分間だけ表示し、リストには保存しません。'}
+        </p>
+      )}
     </div>
   )
 }
