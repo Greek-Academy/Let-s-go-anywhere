@@ -38,7 +38,7 @@ export default function FirebasePreparation({
   children,
 }: {
   shared?: boolean
-  purpose?: 'sharing' | 'search' | 'lists'
+  purpose?: 'sharing' | 'search' | 'lists' | 'sync'
   children?: (uid: string, busy: boolean) => ReactNode
 }) {
   const [{ auth }] = useState(getFirebaseClient)
@@ -133,7 +133,9 @@ export default function FirebasePreparation({
       setEmail('')
       setPassword('')
       await signOut(auth)
-      setMessage('ログアウトしました。端末内の「私の行きたい」はそのまま残っています。')
+      setMessage(
+        'ログアウトしました。同期した個人データはアカウントに残り、この端末のゲスト用データへ戻ります。',
+      )
     })
 
   return (
@@ -141,13 +143,15 @@ export default function FirebasePreparation({
       <Header
         back
         title={
-          purpose === 'lists'
-            ? 'リストのログイン'
-            : purpose === 'search'
-              ? 'AI検索の参加・ログイン'
-              : shared
-                ? '行きたいを共有'
-                : '共有の準備'
+          purpose === 'sync'
+            ? '個人データの同期'
+            : purpose === 'lists'
+              ? 'リストのログイン'
+              : purpose === 'search'
+                ? 'AI検索の参加・ログイン'
+                : shared
+                  ? '行きたいを共有'
+                  : '共有の準備'
         }
       />
       <div className="page-pad">
@@ -155,7 +159,13 @@ export default function FirebasePreparation({
           <>
             <p className="eyebrow teal">OUR NEXT DAY OFF</p>
             <h1>
-              {purpose === 'search' ? (
+              {purpose === 'sync' ? (
+                <>
+                  自分の記録を、
+                  <br />
+                  どの端末でも。
+                </>
+              ) : purpose === 'search' ? (
                 <>
                   次の休日を、
                   <br />
@@ -178,13 +188,15 @@ export default function FirebasePreparation({
                     : 'Firebase接続の検証版'}
               </strong>
               <p>
-                {purpose === 'lists'
-                  ? 'リストの保存・いいね・公開には、メール確認済みのアカウントでログインしてください。検索・閲覧はログインせず利用できます。'
-                  : purpose === 'search'
-                    ? '招待された方のAI検索テストです。メール確認と参加コードで利用できます。'
-                    : shared
-                      ? '招待した相手と、選んだ候補だけを共有します。参加にはメール確認と作成者の承認が必要です。'
-                      : '自分だけの準備リストです。共有に使う場合は、共有リスト画面で名前と色を選んでコピーできます。'}
+                {purpose === 'sync'
+                  ? 'メール確認済みのアカウントでログインすると、個人データの同期を設定できます。'
+                  : purpose === 'lists'
+                    ? 'リストの保存・いいね・公開には、メール確認済みのアカウントでログインしてください。検索・閲覧はログインせず利用できます。'
+                    : purpose === 'search'
+                      ? '招待された方のAI検索テストです。メール確認と参加コードで利用できます。'
+                      : shared
+                        ? '招待した相手と、選んだ候補だけを共有します。参加にはメール確認と作成者の承認が必要です。'
+                        : '自分だけの準備リストです。共有に使う場合は、共有リスト画面で名前と色を選んでコピーできます。'}
               </p>
             </aside>
           </>
@@ -203,9 +215,11 @@ export default function FirebasePreparation({
         {ready && !session && (
           <>
             <p className="body-copy">
-              {purpose === 'search'
-                ? '共有機能と同じアカウントでログインできます。初めての方は新規登録してください。'
-                : '共有に使うアカウントを用意します。個人の保存や自分用メモは自動で送信されません。'}
+              {purpose === 'sync'
+                ? '既存のFirebaseアカウントを使えます。初回はログイン後に、端末内の記録を引き継ぐか選びます。'
+                : purpose === 'search'
+                  ? '共有機能と同じアカウントでログインできます。初めての方は新規登録してください。'
+                  : '共有と個人データの同期に使うアカウントです。同期を開始していない端末内データや自分用メモは自動送信しません。'}
             </p>
             <div className="sharing-actors" aria-label="アカウント操作">
               <Chip

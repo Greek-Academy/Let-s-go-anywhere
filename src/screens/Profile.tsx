@@ -1,3 +1,4 @@
+import { PersonalSyncStatus } from '../components/PersonalSyncStatus'
 import { StationPicker } from '../components/StationPicker'
 import { railStation, stationRegion } from '../domain/railStations'
 import { groupPlaces } from '../domain/placeIdentity'
@@ -43,6 +44,7 @@ export function Profile() {
         }
       />
       <div className="page-pad">
+        <PersonalSyncStatus />
         <div className="profile-hero">
           <div className="profile-avatar">
             <UserRound size={39} strokeWidth={1.2} />
@@ -296,7 +298,9 @@ export function AppSettings() {
           <p>
             {memoryOnly
               ? '入力候補の確認用です。操作内容はこの確認画面を閉じると消えます。'
-              : '個人の保存データはこの端末のアプリまたはブラウザ内に保存され、相互に同期しません。'}
+              : firebasePilot
+                ? '個人データの同期を有効にした場合、行きたい・訪問記録・評価を本人のアカウントに保存します。プロフィールや自分用メモは端末内に保存します。'
+                : '個人の保存データはこの端末のアプリまたはブラウザ内に保存され、相互に同期しません。'}
             {firebasePilot && !memoryOnly
               ? '共有の準備でログインした場合、明示して作成したリスト名・色はFirebaseに保存します。'
               : '共有用のログインとクラウド保存は、この通常版では無効です。'}
@@ -314,7 +318,7 @@ export function AppSettings() {
           </p>
           {firebasePilot && !memoryOnly && (
             <p className="small muted">
-              共有用アカウントからもログアウトします。Firebase側のリストやアカウントは削除されません。
+              共有用アカウントからもログアウトします。Firebase側の個人データ・リスト・アカウントは削除されません。クラウドの個人データを削除する場合は「個人データの同期」を開いてください。
             </p>
           )}
           <PrimaryButton

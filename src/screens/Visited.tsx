@@ -1,3 +1,5 @@
+import { PersonalSyncStatus } from '../components/PersonalSyncStatus'
+import { usePersonalSync } from '../firebase/personal/PersonalSyncProvider'
 import { ChevronRight, MapPinCheck, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -12,6 +14,7 @@ import { VisitRating } from '../components/VisitRating'
 import { VisitedPlaceSearch } from '../components/VisitedPlaceSearch'
 
 export function Visited() {
+  const sync = usePersonalSync()
   const { state, update, toast, storageProtected } = useApp()
   const { outings } = useContent()
   const navigate = useNavigate()
@@ -24,13 +27,18 @@ export function Visited() {
     <div className="screen">
       <Header />
       <div className="page-pad">
+        <PersonalSyncStatus />
         <p className="eyebrow teal">YOUR PLACES, YOUR MEMORIES</p>
         <div className="title-with-icon">
           <h1>行ったところ</h1>
           <MapPinCheck size={35} strokeWidth={1.2} aria-hidden="true" />
         </div>
         <p className="body-copy">出かけた場所を、ひとつずつ。思い出をここに残そう。</p>
-        <p className="small muted">この端末に記録します。「行きたい」の保存とは別に残ります。</p>
+        <p className="small muted">
+          {sync
+            ? '「行きたい」の保存とは別に残ります。同期を有効にすると、同じアカウントの端末にも反映します。'
+            : 'この端末に記録します。「行きたい」の保存とは別に残ります。'}
+        </p>
         <PrimaryButton icon={Search} onClick={() => setSearchOpen(true)}>
           場所を検索して追加
         </PrimaryButton>

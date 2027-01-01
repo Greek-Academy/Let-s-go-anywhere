@@ -23,6 +23,7 @@ import { withStoredCategories } from '../domain/placeCategoryState'
 import { PlaceCategoryEditor } from '../components/PlaceCategoryEditor'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../state/AppState'
+import { usePersonalSync } from '../firebase/personal/PersonalSyncProvider'
 import { useWebSearch } from '../state/WebSearchState'
 import {
   EmptyState,
@@ -42,6 +43,7 @@ import {
 } from '../components/WebSpotCard'
 
 export function WebSpotDetail() {
+  const sync = usePersonalSync()
   const { id } = useParams()
   const { state, storageProtected } = useApp()
   const { result, personal, toggleSaved, savedSpots } = useWebSearch()
@@ -176,7 +178,8 @@ export function WebSpotDetail() {
           {saved ? '行きたいに保存済み' : '行きたいに保存'}
         </PrimaryButton>
         <p className="small muted">
-          この端末に保存します。保存しても確認済み情報には変わりません。
+          {sync?.enabled ? 'ログイン中のアカウントに同期します。' : 'この端末に保存します。'}
+          保存しても確認済み情報には変わりません。
         </p>
         <ShareCandidateButton candidate={fromWebSpot(spot)} />
       </div>

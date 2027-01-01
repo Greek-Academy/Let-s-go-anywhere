@@ -1,3 +1,4 @@
+import { PersonalSyncStatus } from '../components/PersonalSyncStatus'
 import { firebasePilot } from '../firebase/config'
 import './publicLists.css'
 import { PrivateListSelector } from '../sharing/components'
@@ -47,6 +48,7 @@ export function Saved() {
     <div className="screen">
       <Header />
       <div className="page-pad">
+        <PersonalSyncStatus />
         <p className="eyebrow teal">YOUR LITTLE WISHLIST</p>
         <div className="title-with-icon">
           <h1>
@@ -117,7 +119,7 @@ export function Saved() {
             {savedSpots.length > 0 && (
               <>
                 <h2 className="saved-subheading">Webで見つけた候補</h2>
-                <p className="small muted">この端末に保存した、内容未確認の候補です。</p>
+                <p className="small muted">保存した、内容未確認の候補です。</p>
                 <div className="saved-list">
                   {savedSpots.map((spot) => (
                     <div key={spot.id} className="saved-web-spot">

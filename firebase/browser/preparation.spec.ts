@@ -220,7 +220,7 @@ test('device reset logs out but does not delete the separately stored cloud list
   await page.getByRole('button', { name: 'モックの保存データを削除' }).click()
   await expect(
     page.getByText(
-      '共有用アカウントからもログアウトします。Firebase側のリストやアカウントは削除されません。',
+      '共有用アカウントからもログアウトします。Firebase側の個人データ・リスト・アカウントは削除されません。',
     ),
   ).toBeVisible()
   await page.getByRole('button', { name: '削除して最初から始める' }).click()
