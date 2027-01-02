@@ -1,5 +1,5 @@
 import { stateStore } from '../../platform/stateStore'
-import { decodeCache, emptyCache, enqueue, visibleValues } from './model'
+import { conflictEdits, decodeCache, emptyCache, enqueue, visibleValues } from './model'
 import type { PersonalCache, PersonalValue } from './model'
 import { personalRepository, SyncConflict } from './repository'
 import type { Firestore } from 'firebase/firestore'
@@ -197,17 +197,19 @@ export class PersonalSyncController {
         this.cache.pending.length &&
         !this.error
       ) {
-        const change = this.cache.pending[0]
-        const record = await this.repo.apply(change, this.valid)
+        const { id } = this.cache.pending[0]
+        const batch = this.cache.pending.filter((p) => p.id === id)
+        const applied = await this.repo.apply(batch, this.valid)
         if (!this.valid()) return
-        const current = this.cache.records[change.key]
+        const records = { ...this.cache.records }
+        batch.forEach(({ key }, index) => {
+          const record = applied[index]
+          if (!records[key] || records[key].revision <= record.revision) records[key] = record
+        })
         this.cache = {
           ...this.cache,
-          records: {
-            ...this.cache.records,
-            [change.key]: current && current.revision > record.revision ? current : record,
-          },
-          pending: this.cache.pending.filter((p) => p.id !== change.id),
+          records,
+          pending: this.cache.pending.filter((p) => p.id !== id),
         }
         await this.persist()
         this.notify()
@@ -260,18 +262,20 @@ export class PersonalSyncController {
   }
   async resolve(useLocal: boolean) {
     if (!this.conflict || !this.ready || !this.valid()) return
-    const first = this.cache.pending[0]
-    if (!first) return
-    const edits = this.cache.pending.filter((p) => p.key === first.key)
-    const latest = edits[edits.length - 1]
-    this.cache = { ...this.cache, pending: this.cache.pending.filter((p) => p.key !== first.key) }
-    if (useLocal)
-      this.cache.pending.push({
-        ...latest,
-        id: crypto.randomUUID(),
-        predecessor: null,
-        revision: this.cache.records[first.key]?.revision ?? 0,
-      })
+    const edits = conflictEdits(this.cache.pending)
+    if (!edits.length) return
+    const pending = this.cache.pending.filter((p) => !edits.some((edit) => edit.key === p.key))
+    if (useLocal) {
+      const id = crypto.randomUUID()
+      for (const edit of edits)
+        pending.push({
+          ...edit,
+          id,
+          predecessor: null,
+          revision: this.cache.records[edit.key]?.revision ?? 0,
+        })
+    }
+    this.cache = { ...this.cache, pending }
     this.conflict = false
     this.error = ''
     await this.persist()
