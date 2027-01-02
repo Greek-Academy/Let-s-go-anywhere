@@ -323,3 +323,45 @@ test('a late lookup never extends GPS retention and reacquiring the same locatio
   await expect(panel(page).getByRole('listitem')).toHaveCount(3)
   expect(calls).toBe(2)
 })
+
+test('休憩候補の写真は最初から表示し、読めないときだけイラストを使う', async ({ page }) => {
+  const data = result()
+  const slots = data.slots.map((s, i) =>
+    i === 2
+      ? s
+      : {
+          ...s,
+          stop: {
+            ...s.stop,
+            googlePhoto: {
+              checkedAt: data.checkedAt,
+              expiresAt: data.expiresAt,
+              imageUrl: 'https://lh3.googleusercontent.com/rest-test' + i,
+              sourceUrl: 'https://www.google.com/maps/photoviewer?photo=rest' + i,
+              authors: [
+                { name: '休憩スポット撮影者', url: 'https://www.google.com/maps/contrib/1' },
+              ],
+            },
+          },
+        },
+  )
+  await page.route('**/api/spot-search/rest-stops', (r) => r.fulfill({ json: { ...data, slots } }))
+  await page.route('https://lh3.googleusercontent.com/**', (r) =>
+    r.request().url().endsWith('1')
+      ? r.abort()
+      : r.fulfill({ path: 'public/images/search-journey/oirase.jpg', contentType: 'image/jpeg' }),
+  )
+  await enter(page)
+  await panel(page).getByRole('button', { name: '道中の休憩候補を探す' }).click()
+  await expect(panel(page).getByRole('img', { name: '検証休憩所1に登録された写真' })).toBeVisible()
+  await expect(panel(page).getByRole('link', { name: '休憩スポット撮影者' })).toHaveCount(1)
+  await expect(panel(page).getByRole('img', { name: /イメージイラスト/ })).toHaveCount(2)
+  await panel(page).getByRole('button', { name: '検証休憩所1の写真を拡大' }).click()
+  await expect(page.getByRole('dialog').getByRole('link', { name: '写真の出典' })).toHaveAttribute(
+    'href',
+    /photo=rest0/,
+  )
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toMatch(
+    /googleusercontent|photoviewer|休憩スポット撮影者/,
+  )
+})

@@ -12,11 +12,12 @@ import {
   Map,
   MapPinCheck,
   Search,
-  UserRound,
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useCarDeparture } from '../hooks/useCarDeparture'
+import { useApp } from '../state/AppState'
+import { profileIcon } from './ProfileIdentity'
 import type { Tab } from '../data/types'
 
 export function useBack(fallback = '/discover') {
@@ -85,6 +86,7 @@ export function Header({
   const navigate = useNavigate()
   const goBack = useBack()
   const location = useLocation()
+  const { profile } = useApp().state
   return (
     <header className={`app-header ${transparent ? 'transparent' : ''}`}>
       <div className="header-leading">
@@ -102,7 +104,9 @@ export function Header({
       <div className="header-trailing">
         {right ?? (
           <IconButton
-            icon={UserRound}
+            icon={profileIcon(profile.avatar)}
+            data-avatar={profile.avatar ?? 'person'}
+            title={`${profile.name || 'ゲスト'}さんのマイページ`}
             label="マイページを開く"
             className="profile-button"
             onClick={() =>

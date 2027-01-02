@@ -57,11 +57,11 @@ export function Visited() {
           <h1>行ったところ</h1>
           <MapPinCheck size={35} strokeWidth={1.2} aria-hidden="true" />
         </div>
-        <p className="body-copy">出かけた場所を、ひとつずつ。思い出をここに残そう。</p>
+        <p className="body-copy">訪れた場所を記録して、星で評価できます。</p>
         <p className="small muted">
           {sync
-            ? '「行きたい」の保存とは別に残ります。同期を有効にすると、同じアカウントの端末にも反映します。'
-            : 'この端末に記録します。「行きたい」の保存とは別に残ります。'}
+            ? '同期をオンにすると、同じアカウントの別の端末でも記録を見られます。'
+            : '記録と評価はこの端末に保存します。'}
         </p>
         <PrimaryButton icon={Search} onClick={() => setSearchOpen(true)}>
           場所を検索して追加
@@ -138,7 +138,7 @@ export function Visited() {
           <EmptyState
             title="最初の思い出を残そう"
             description={
-              '場所の名前で検索するか、場所の詳細で\n「行ったところに追加」を押して記録しましょう。'
+              '「場所を検索して追加」で探すか、「行きたい」から訪れた場所を選んでください。'
             }
             action="行きたいから選ぶ"
             onAction={() => navigate('/saved')}

@@ -102,7 +102,9 @@ test('empty names, zero results, errors and a closed dialog never retry or add i
   await page.getByRole('searchbox', { name: '場所の名前' }).fill('高尾山')
   await page.getByRole('button', { name: '場所を検索', exact: true }).click()
   await expect(
-    page.getByText('場所が見つかりませんでした。正式名称や市区町村名を加えて検索してください。'),
+    page.getByText(
+      '場所が見つかりませんでした。正式な名前で探すか、市区町村名を加えてみてください。',
+    ),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: '行ったところに追加', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: '場所を検索', exact: true }).click()

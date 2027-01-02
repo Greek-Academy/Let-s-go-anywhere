@@ -40,6 +40,9 @@
   gap: 8px;
   margin: 16px 0;
 }
+.public-list-actions > .button {
+  margin: 0;
+}
 .public-list-description {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

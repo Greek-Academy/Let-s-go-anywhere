@@ -1,4 +1,4 @@
-/** OSM facility coordinates, confirmed by the user; never an area geocode. */
+/** OSM facility coordinates, matched by name and municipality or chosen by the user; never an area geocode. */
 export interface PlaceLocation {
   provider: 'openstreetmap'
   sourceId: string

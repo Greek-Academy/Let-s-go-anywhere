@@ -1124,7 +1124,7 @@ function AddCloudCandidate({
             />
           </label>
           <p className="small muted">
-            タイトルやURLに個人情報が含まれていないか確認してください。自分用メモ・チェックの回答・不安・現在地は送信しません。元の個人保存は残ります。
+            タイトルやURLに個人情報が入っていないか確認してください。自分用メモや現在地は送信しません。共有した後も、元の保存内容は残ります。
           </p>
           <ErrorText text={cloud.error} />
           <PrimaryButton

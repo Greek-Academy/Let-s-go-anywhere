@@ -1,4 +1,5 @@
 import { PersonalSyncStatus } from '../components/PersonalSyncStatus'
+import { editableIdentity, profileIcon, ProfileIdentityFields } from '../components/ProfileIdentity'
 import { StationPicker } from '../components/StationPicker'
 import { railStation, stationRegion } from '../domain/railStations'
 import { groupPlaces } from '../domain/placeIdentity'
@@ -6,7 +7,7 @@ import { useSharing } from '../sharing/SharingProvider'
 import { firebasePilot } from '../firebase/config'
 import { StorageDetails } from '../components/StorageStatus'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Check,
@@ -27,7 +28,10 @@ import { Chip, Header, MenuRow, Modal, PrimaryButton, SectionHeading, Tag } from
 
 export function Profile() {
   const { state } = useApp()
+  const Avatar = profileIcon(state.profile.avatar)
+  const lastStation = railStation(state.discover.stationId)
   const navigate = useNavigate()
+  const editProfile = () => navigate('/profile/edit', { state: { fromProfile: true } })
   return (
     <div className="screen profile-screen">
       <Header
@@ -46,15 +50,26 @@ export function Profile() {
       <div className="page-pad">
         <PersonalSyncStatus />
         <div className="profile-hero">
-          <div className="profile-avatar">
-            <UserRound size={39} strokeWidth={1.2} />
-          </div>
+          <button
+            className="profile-avatar"
+            onClick={editProfile}
+            aria-label="プロフィールを編集"
+            data-avatar={state.profile.avatar ?? 'person'}
+          >
+            <Avatar size={36} strokeWidth={1.7} />
+            <span className="profile-edit-mark">
+              <Pencil size={13} />
+            </span>
+          </button>
           <div>
-            <p className="eyebrow teal">HELLO, WEEKEND EXPLORER</p>
             <h1>{state.profile.name || 'ゲスト'}さん</h1>
+            <button className="profile-edit-link" onClick={editProfile}>
+              名前とアイコンを編集
+            </button>
             <p>
               <MapPin size={12} />
-              {state.profile.area || 'エリア未設定'}
+              {state.profile.area ||
+                (lastStation ? `前回の出発駅：${lastStation.name}駅` : 'エリア未設定')}
             </p>
           </div>
         </div>
@@ -72,7 +87,7 @@ export function Profile() {
         <div className="profile-interests">
           <div className="section-heading">
             <h2>あなたの「好き」</h2>
-            <button className="text-button" onClick={() => navigate('/profile/edit')}>
+            <button className="text-button" onClick={editProfile}>
               <Pencil size={14} />
               編集
             </button>
@@ -86,11 +101,7 @@ export function Profile() {
           </div>
         </div>
         <div className="menu-group">
-          <MenuRow
-            icon={UserRound}
-            title="プロフィール・出発エリア"
-            onClick={() => navigate('/profile/edit')}
-          />
+          <MenuRow icon={UserRound} title="プロフィール・出発エリア" onClick={editProfile} />
           <MenuRow
             icon={Heart}
             title="行きたいリスト"
@@ -126,33 +137,43 @@ export function Profile() {
 }
 export function ProfileEdit() {
   const { state, update, toast } = useApp()
-  const [draft, setDraft] = useState(state.profile)
+  const [draft, setDraft] = useState(() => ({
+    ...state.profile,
+    ...editableIdentity(state.profile),
+  }))
   const navigate = useNavigate()
+  const location = useLocation()
   return (
     <div className="screen">
-      <Header back title="プロフィールの編集" />
+      <Header
+        back
+        title="プロフィールの編集"
+        right={
+          <button className="profile-quick-save" type="submit" form="profile-edit">
+            保存
+          </button>
+        }
+      />
       <div className="page-pad">
-        <h1>あなたらしい休日に。</h1>
-        <p className="body-copy">いつでも、今の気分に合わせて変更できます。</p>
+        <h1>名前とアイコン</h1>
         <form
+          id="profile-edit"
           onSubmit={(e) => {
             e.preventDefault()
             update((s) => ({
               ...s,
-              profile: { ...draft, area: draft.area.trim() },
+              profile: { ...draft, name: draft.name.trim(), area: draft.area.trim() },
             }))
             toast('プロフィールを保存しました')
-            navigate('/profile')
+            if (location.state?.fromProfile) navigate(-1)
+            else navigate('/profile', { replace: true })
           }}
         >
-          <label className="field-label">
-            呼ばれたい名前 <span>任意</span>
-            <input
-              value={draft.name}
-              maxLength={30}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </label>
+          <ProfileIdentityFields
+            value={draft}
+            onChange={(value) => setDraft({ ...draft, ...value })}
+          />
+          <SectionHeading title="出発地と好み" />
           <StationPicker
             label="出発する最寄駅"
             value={draft.stationId}

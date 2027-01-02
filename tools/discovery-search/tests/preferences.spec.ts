@@ -71,7 +71,7 @@ async function expectIntroAboveTabs(page: Page, personal = false) {
   )
   if (personal) {
     await expect(page.locator('.drive-results-caption')).toContainText(
-      '「行きたい」と行った場所・評価',
+      '保存した場所や訪れた場所、星の評価',
     )
     await expect(page.locator('.drive-results-distance')).toHaveCount(0)
   }

@@ -31,7 +31,23 @@ async function main() {
   })
   const original = worktrees.split('\0')[0].replace(/^worktree /, '')
   const local = readSettings(resolve(project, '.env.live.local')) ?? {}
-  const mode = values.mode ?? local.DRIVEPLUS_LIVE_MODE ?? 'development'
+  // Prefer the existing local list database without starting it, changing it or
+  // ever selecting a cloud project implicitly. Explicit modes always win.
+  const requestedMode = values.mode ?? local.DRIVEPLUS_LIVE_MODE
+  let emulators
+  if (!requestedMode || requestedMode === 'emulator') {
+    try {
+      const response = await fetch('http://127.0.0.1:4400/emulators', {
+        signal: AbortSignal.timeout(1500),
+        redirect: 'error',
+      })
+      if (response.ok) emulators = await response.json()
+    } catch {
+      // A missing hub is normal for browser-only previews.
+    }
+  }
+  const databaseReady = emulators?.auth?.port === 9099 && emulators?.firestore?.port === 8086
+  const mode = requestedMode ?? (databaseReady ? 'emulator' : 'development')
   const port = Number(values.port ?? local.DRIVEPLUS_LIVE_PORT ?? '5173')
   if (!['development', 'emulator', 'firebase'].includes(mode))
     throw new Error('実検索の確認モードは development / emulator / firebase を指定してください。')
@@ -70,24 +86,14 @@ async function main() {
     }
   }
 
-  if (mode === 'emulator') {
-    // Read the hub registry; do not create users, seed data, or restart the existing database.
-    let emulators
-    try {
-      const response = await fetch('http://127.0.0.1:4400/emulators', {
-        signal: AbortSignal.timeout(3000),
-        redirect: 'error',
-      })
-      if (!response.ok) throw new Error('Emulator hub unavailable')
-      emulators = await response.json()
-    } catch {
-      throw new Error(
-        '先に Auth / Firestore Emulator を起動してください。既存データは保持してください。',
-      )
-    }
-    if (emulators.auth?.port !== 9099 || emulators.firestore?.port !== 8086)
-      throw new Error('Auth:9099 / Firestore:8086 のエミュレーターが必要です。')
-  }
+  if (mode === 'emulator' && !databaseReady)
+    throw new Error(
+      '既存の Auth:9099 / Firestore:8086 エミュレーターを起動してください。既存データは保持してください。',
+    )
+  if (mode === 'development')
+    console.log(
+      'みんなのリストは未接続です。利用するには Auth / Firestore を起動し --mode emulator を指定します。',
+    )
 
   console.log(`実検索の確認: ${project}`)
   console.log(

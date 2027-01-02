@@ -24,6 +24,7 @@ import { createComparison } from '../spot-comparison/service.mjs'
 import { localComparisonLimit } from '../spot-comparison/core.mjs'
 import { sampleResponse } from './sample.mjs'
 import { compareRoutes } from '../spot-comparison/route-comparison.mjs'
+import { findDetailPhotos } from '../spot-comparison/ratings.mjs'
 import { findRestStops } from '../spot-comparison/rest-stops.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -73,6 +74,7 @@ export function createPilot({
   })
   let busy = false
   let routesBusy = false
+  let photosBusy = false
   const server = createServer(async (req, res) => {
     const origin = `http://127.0.0.1:${server.address().port}`
     const send = (status, value) => {
@@ -125,6 +127,7 @@ export function createPilot({
           '/api/compare',
           '/api/routes',
           '/api/rest-stops',
+          '/api/detail-photos',
           '/api/saved-location',
         ].includes(path)
       )
@@ -148,6 +151,27 @@ export function createPilot({
         input = JSON.parse(Buffer.concat(chunks).toString('utf8'))
       } catch {
         throw new PilotError('input', '入力を読み取れませんでした。')
+      }
+      if (path === '/api/detail-photos') {
+        if (photosBusy) throw new PilotError('busy', '写真を読み込み中です。', 409)
+        photosBusy = true
+        const abort = new AbortController()
+        res.once('close', () => {
+          if (!res.writableEnded) abort.abort()
+        })
+        try {
+          return send(
+            200,
+            await findDetailPhotos(input, {
+              apiKey: placesApiKey,
+              demo,
+              fetcher,
+              signal: abort.signal,
+            }),
+          )
+        } finally {
+          photosBusy = false
+        }
       }
       if (path === '/api/saved-location') return send(200, await searchLocations(input))
       if (path === '/api/routes' || path === '/api/rest-stops') {

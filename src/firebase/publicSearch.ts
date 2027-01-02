@@ -32,6 +32,7 @@ export async function publicSearchFetch(path: string, options: RequestInit = {})
       'compare',
       'routes',
       'rest-stops',
+      'detail-photos',
       'saved-location',
     ].includes(path)
   )

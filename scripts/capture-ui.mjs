@@ -19,7 +19,7 @@ await page.goto(new URL('#/discover', page.url()).href)
 for (const [name, route] of [
   ['03-discover', '/discover'],
   ['04-cars', '/cars'],
-  ['05-check', '/quiz/0'],
+  ['05-wishlist', '/saved'],
   ['06-personal-notes', '/profile/notes'],
   ['07-station', '/stations/toyota-shibuya'],
 ]) {

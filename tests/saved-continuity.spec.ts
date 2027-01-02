@@ -102,7 +102,7 @@ test('a map without confirmed pins explains the count and offers the first place
   state.placeLocations = []
   await seed(page, state)
   const intro = page.getByRole('region', { name: '地図にピンを表示するには' })
-  await expect(intro).toContainText('保存した8件は、位置を確認すると地図にピンが表示されます。')
+  await expect(intro).toContainText('保存した8件の位置を特定できませんでした。')
   const open = intro.getByRole('button', { name: '最初の1件を確認する' })
   await expect(open).toBeInViewport()
   await open.click()

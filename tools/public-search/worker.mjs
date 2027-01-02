@@ -12,6 +12,7 @@ import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 import { PilotError } from '../spot-research/core.mjs'
 import { validateComparisonQuery } from '../spot-comparison/core.mjs'
 import { compareRoutes, validateRouteQuery } from '../spot-comparison/route-comparison.mjs'
+import { findDetailPhotos, validateDetailPhotoQuery } from '../spot-comparison/ratings.mjs'
 import { findRestStops } from '../spot-comparison/rest-stops.mjs'
 import { runComparison } from '../spot-comparison/providers.mjs'
 
@@ -138,14 +139,19 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
             'compare',
             'routes',
             'rest-stops',
+            'detail-photos',
             'saved-location',
           ].some((p) => url.pathname === PREFIX + p)
         )
           throw new PilotError('path', 'ページが見つかりません。', 404)
+        const gallery = url.pathname === PREFIX + 'detail-photos'
         const resting = url.pathname === PREFIX + 'rest-stops'
         const routing = resting || url.pathname === PREFIX + 'routes'
         const method =
-          routing || url.pathname.endsWith('/compare') || url.pathname.endsWith('/saved-location')
+          gallery ||
+          routing ||
+          url.pathname.endsWith('/compare') ||
+          url.pathname.endsWith('/saved-location')
             ? 'POST'
             : 'GET'
         if (request.method === 'OPTIONS') {
@@ -268,9 +274,11 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
           )
         if (
           env.SEARCH_ENABLED !== 'true' ||
-          (routing
-            ? !env.GOOGLE_ROUTES_API_KEY || (resting && !env.GOOGLE_PLACES_API_KEY)
-            : !env.OPENAI_API_KEY || !env.ANTHROPIC_API_KEY)
+          (gallery
+            ? !env.GOOGLE_PLACES_API_KEY
+            : routing
+              ? !env.GOOGLE_ROUTES_API_KEY || (resting && !env.GOOGLE_PLACES_API_KEY)
+              : !env.OPENAI_API_KEY || !env.ANTHROPIC_API_KEY)
         )
           throw new PilotError(
             'disabled',
@@ -280,7 +288,11 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
         if (!request.headers.get('Content-Type')?.startsWith('application/json'))
           throw new PilotError('type', '入力形式を確認してください。', 415)
         const input = await limitedJson(request, 2048)
-        const query = routing ? validateRouteQuery(input) : validateComparisonQuery(input)
+        const query = gallery
+          ? validateDetailPhotoQuery(input)
+          : routing
+            ? validateRouteQuery(input)
+            : validateComparisonQuery(input)
         // Count usage and atomically acquire one in-flight request per account; no lifetime cap.
         // Keep the last restorable result and its original expiry while the new request runs.
         const reserved = await env.DB.prepare(
@@ -297,27 +309,33 @@ export function createPublicSearch({ fetcher = fetch, now = Date.now } = {}) {
         if (!reserved) {
           throw new PilotError('busy', '別の検索を実行中です。完了してから操作してください。', 409)
         }
-        if (routing) {
+        if (routing || gallery) {
           try {
-            const routes = resting
-              ? await findRestStops(query, {
-                  routesApiKey: env.GOOGLE_ROUTES_API_KEY,
-                  placesApiKey: env.GOOGLE_PLACES_API_KEY,
+            const content = gallery
+              ? await findDetailPhotos(query, {
+                  apiKey: env.GOOGLE_PLACES_API_KEY,
                   fetcher,
-                  now,
                   signal: request.signal,
                 })
-              : await compareRoutes(query, {
-                  apiKey: env.GOOGLE_ROUTES_API_KEY,
-                  fetcher,
-                  now,
-                })
+              : resting
+                ? await findRestStops(query, {
+                    routesApiKey: env.GOOGLE_ROUTES_API_KEY,
+                    placesApiKey: env.GOOGLE_PLACES_API_KEY,
+                    fetcher,
+                    now,
+                    signal: request.signal,
+                  })
+                : await compareRoutes(query, {
+                    apiKey: env.GOOGLE_ROUTES_API_KEY,
+                    fetcher,
+                    now,
+                  })
             await env.DB.prepare(
               "UPDATE attempts SET state = 'completed' WHERE owner = ? AND request_id = ?",
             )
               .bind(owner, reserved.request_id)
               .run()
-            return json(routes)
+            return json(content)
           } catch (error) {
             await env.DB.prepare(
               "UPDATE attempts SET state = 'failed' WHERE owner = ? AND request_id = ?",

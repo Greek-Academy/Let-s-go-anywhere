@@ -1,5 +1,5 @@
 import { sampleLifecycle } from './outingLifecycle'
-import type { Outing, Question, Station } from './types'
+import type { Outing, Station } from './types'
 
 // All locations, dates, offers and educational text are fixtures for UX review.
 // These records are never fetched from a live service or presented as verified listings.
@@ -231,47 +231,3 @@ export const stations: Station[] = [
 export const rentalStations = stations.filter((s) => s.type === 'レンタカー')
 export const carShareStations = stations.filter((s) => s.type === 'カーシェア')
 export const providers = [...new Set(stations.map((s) => s.provider))]
-
-export const quizQuestions: Question[] = [
-  {
-    id: 'q-road',
-    category: '一般道',
-    title: 'この場面で、確認する場所は？',
-    prompt: '住宅街の道を走る場面です。まず、どこに目を向けますか？',
-    options: ['前の車だけを見る', '横断歩道の周辺と、左右の見通し', '目的地までの残り時間'],
-    correct: 1,
-    explanation:
-      '解説表示のサンプル：横断歩道の周辺や、建物・車の陰など、見通しの限られる場所を確認する視点を振り返ります。具体的な運転方法は講師に確認してください。',
-    scene: 'road',
-  },
-  {
-    id: 'q-parking',
-    category: '駐車',
-    title: '駐車する前に、どう行動する？',
-    prompt: '駐車場で車を動かす前の確認を考えてみましょう。',
-    options: [
-      '周囲の人や車、見えにくい場所を確認する',
-      '画面に映る範囲だけで判断する',
-      '後ろの車に合わせて急いで動かす',
-    ],
-    correct: 0,
-    explanation:
-      '解説表示のサンプル：周囲の人や車、死角に注意を向ける考え方を扱います。確認・操作の方法は車両や状況で異なるため、実車で講師に相談してください。',
-    scene: 'parking',
-  },
-  {
-    id: 'q-highway',
-    category: '高速道路',
-    title: '合流が不安なとき、何を準備する？',
-    prompt: '初めての高速道路を予定しています。事前の準備として選ぶなら？',
-    options: [
-      '知識問題に正解したので、そのまま出発する',
-      '不安な点を整理し、講師と練習や移動方法を相談する',
-      '日程が近いので、不安は考えない',
-    ],
-    correct: 1,
-    explanation:
-      '解説表示のサンプル：知識の回答と実車での経験は分けて考えます。不安な場面を具体的にして相談し、別の移動手段や予定の見直しも含めて検討します。',
-    scene: 'highway',
-  },
-]

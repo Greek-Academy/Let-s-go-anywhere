@@ -422,3 +422,61 @@ test('Brave HTTP mode preserves token guards, hides keys, rejects retired events
   assert.equal(result.searchAttribution, undefined)
   assert.equal((await fetch(`${origin}/api/search`, options)).status, 400)
 })
+
+test('a short drive list gets one new regional batch, preserving duration, evidence, uniqueness and the first results', async () => {
+  for (const failure of [false, true]) {
+    const { context, extraction } = fixture()
+    const searches = []
+    const sizes = []
+    let passes = 0
+    const result = await runComparison({
+      query,
+      searchProvider: 'brave',
+      braveApiKey: 'test',
+      geminiApiKey: 'test',
+      routesApiKey: 'test',
+      fetcher: async (url, options) => {
+        if (url.includes('api.search.brave.com')) {
+          searches.push(new URL(url).searchParams.get('q'))
+          if (failure && searches.length > 3) return Response.json({}, { status: 429 })
+          return Response.json(context)
+        }
+        const body = JSON.parse(options.body)
+        if (url.includes('generativelanguage')) {
+          passes++
+          const { spots } = JSON.parse(extraction.candidates[0].content.parts[0].text)
+          if (passes === 2)
+            assert.equal(JSON.parse(body.contents[0].parts[0].text).alreadyChecked.length, 4)
+          const response = structuredClone(extraction)
+          response.candidates[0].content.parts[0].text = JSON.stringify({
+            spots: passes === 1 ? spots.slice(0, 4) : spots,
+          })
+          return Response.json(response)
+        }
+        sizes.push(body.destinations.length)
+        return Response.json(
+          body.destinations.map((_, i) => ({
+            originIndex: 0,
+            destinationIndex: i,
+            status: {},
+            condition: 'ROUTE_EXISTS',
+            duration: i < 2 ? '600s' : '7200s',
+            distanceMeters: 12345,
+          })),
+        )
+      },
+    })
+    assert.equal(new Set(searches).size, 5)
+    assert.equal(result.reports[0].braveSearchCalls, 5)
+    assert.equal(result.reports[0].state, 'completed')
+    assert.equal(result.spots.length, failure ? 2 : 10)
+    assert.deepEqual(sizes, failure ? [4] : [4, 26])
+    assert.ok(result.spots.every((s) => s.travel.durationSeconds === 7200))
+    assert.equal(new Set(result.spots.map((s) => s.name)).size, result.spots.length)
+    assert.equal(
+      result.spots.some((s) => s.name === '架空の検証候補2'),
+      true,
+    )
+    assert.equal(result.reports[0].usage.inputTokens, failure ? 200 : 400)
+  }
+})

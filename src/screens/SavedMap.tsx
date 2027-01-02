@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useLocatingCount } from '../state/AutoLocations'
+import { useMemo, useRef, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MapPin, X } from 'lucide-react'
 import { useApp } from '../state/AppState'
@@ -29,6 +30,12 @@ export function SavedMap() {
     (p) => p.key === view.selected || p.recordKeys.includes(view.selected ?? ''),
   )
   const [fitRequest, setFitRequest] = useState(!view.positioned && located.length ? 1 : 0)
+  const locating = useLocatingCount()
+  const previousLocations = useRef(located.length)
+  useEffect(() => {
+    if (!view.positioned && located.length > previousLocations.current) setFitRequest((n) => n + 1)
+    previousLocations.current = located.length
+  }, [located.length, view.positioned])
   const [list, setList] = useState<'unknown' | 'all' | string[] | null>(null)
   const [resolving, setResolving] = useState<SavedMapPlace | null>(null)
   const card = useRef<HTMLElement>(null)
@@ -53,7 +60,7 @@ export function SavedMap() {
       <div className="saved-map-heading page-pad">
         <p className="eyebrow teal">YOUR PLACES ON THE MAP</p>
         <h1>地図で見る</h1>
-        <p className="body-copy">行きたい場所も、出かけた思い出も。</p>
+        <p className="body-copy">保存した場所と訪れた場所を地図で見られます。</p>
         <div className="segmented" role="group" aria-label="表示する場所">
           {(
             [
@@ -113,13 +120,23 @@ export function SavedMap() {
           <p role="status">
             表示対象 <strong>{places.length}</strong>か所 · 位置確認済み {located.length}か所
           </p>
-          <button className="text-button" onClick={() => setList('unknown')}>
-            位置未確認 {unknown.length}件
-          </button>
+          {unknown.length > 0 && (
+            <button className="text-button" onClick={() => setList('unknown')}>
+              位置未確認 {unknown.length}件
+            </button>
+          )}
         </div>
-        {places.length > 0 && !located.length && (
+        {locating > 0 && (
+          <p className="small muted" role="status">
+            保存した場所を地図で探しています（残り{locating}件）
+          </p>
+        )}
+        {places.length > 0 && !located.length && !locating && (
           <section className="saved-map-first" aria-label="地図にピンを表示するには">
-            <p>保存した{places.length}件は、位置を確認すると地図にピンが表示されます。</p>
+            <p>
+              保存した{places.length}
+              件の位置を特定できませんでした。場所を選ぶとピンを追加できます。
+            </p>
             <PrimaryButton icon={MapPin} onClick={() => setList('unknown')}>
               最初の1件を確認する
             </PrimaryButton>
@@ -227,10 +244,10 @@ export function SavedMap() {
         <a href="https://maps.gsi.go.jp/development/vt.html" target="_blank" rel="noreferrer">
           国土地理院ベクトルタイル提供実験
         </a>
-        （加工）
+        （加工）。市区町村名は国土地理院の市区町村コード表を加工して使用。
       </p>
       <p className="small muted page-pad">
-        自分の保存・訪問記録をこの端末で表示します。位置は施設の代表点です。入口や経路の案内ではありません。
+        保存時や地図を開いたときに、施設名と市区町村をOpenStreetMapで検索します。ピンは施設のおおよその位置です。違う場所にある場合はピンを選んで変更できます。
       </p>
       {list && (
         <BottomSheet

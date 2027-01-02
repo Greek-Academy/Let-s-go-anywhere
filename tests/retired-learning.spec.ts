@@ -7,7 +7,7 @@ test.afterEach(async ({ page }, info) => {
     await info.attach('操作後の画面', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('old learning URLs replace their history entry and retain a single active tab', async ({
+test('old learning and driving check URLs replace their history entry and retain a single active tab', async ({
   page,
 }) => {
   await page.goto('/#/welcome')
@@ -21,6 +21,9 @@ test('old learning URLs replace their history entry and retain a single active t
     '車を探す',
   ])
   for (const [oldPath, destination, activeTab] of [
+    ['/check', '/discover', '見つける'],
+    ['/quiz/1', '/discover', '見つける'],
+    ['/results', '/discover', '見つける'],
     ['/learn', '/discover', '見つける'],
     ['/learn?genre=restart', '/discover', '見つける'],
     ['/learn/parking?page=1', '/discover', '見つける'],
@@ -42,7 +45,7 @@ test('old learning URLs replace their history entry and retain a single active t
   }
 })
 
-test('profile, settings, reflections and check results do not offer retired learning screens', async ({
+test('profile, settings and reflections do not offer retired learning or driving checks', async ({
   page,
 }) => {
   const initial = createInitialState()
@@ -54,21 +57,15 @@ test('profile, settings, reflections and check results do not offer retired lear
     if (!localStorage.getItem('driveplus.mock.v1'))
       localStorage.setItem('driveplus.mock.v1', JSON.stringify(state))
   }, initial)
-  for (const path of ['/profile', '/settings', '/reflection', '/results', '/events/fuji']) {
+  for (const path of ['/profile', '/settings', '/reflection', '/events/fuji']) {
     await page.goto('/#' + path)
     await expect(
       page.getByRole('button', {
-        name: /学ぶ|学習履歴|学習した内容|学習メモ|おすすめの学習|久しぶりの運転に備える/,
+        name: /学ぶ|学習履歴|学習した内容|学習メモ|おすすめの学習|久しぶりの運転に備える|運転の不安・知識をチェック/,
       }),
     ).toHaveCount(0)
     await expect(page.getByRole('navigation').locator('[aria-current="page"]')).toHaveCount(1)
   }
-  await page.goto('/#/results')
-  await page.getByRole('button', { name: '回答ごとの解説を見る' }).click()
-  await expect(page.getByRole('dialog').locator('article')).toHaveCount(3)
-  await page.getByRole('button', { name: '振り返りに戻る' }).click()
-  await page.getByRole('button', { name: 'ドライブ先を探す', exact: true }).click()
-  await expect(page).toHaveURL(/#\/discover$/)
   await page.goto('/#/reflection')
   await page.getByRole('button', { name: /自分用メモを開く/ }).click()
   await expect(page).toHaveURL(/#\/profile\/notes$/)

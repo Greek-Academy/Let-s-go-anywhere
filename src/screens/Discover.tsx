@@ -112,7 +112,7 @@ export function SnsSheet({ onClose }: { onClose: () => void }) {
           },
         ],
       }))
-      toast('リンクを行きたいに保存しました')
+      toast('「行きたい」にリンクを保存しました')
       onClose()
     } catch (error) {
       setError(error instanceof Error ? error.message : 'URLを確認してください。')
@@ -124,11 +124,7 @@ export function SnsSheet({ onClose }: { onClose: () => void }) {
         <div className="round-icon">
           <Link2 size={26} />
         </div>
-        <p>
-          その「行ってみたい」を、
-          <br />
-          ここに残しておきましょう。
-        </p>
+        <p>気になる投稿のリンクを貼り付けて、「行きたい」に保存しましょう。</p>
       </div>
       <form onSubmit={submit} noValidate>
         <label className="field-label">
@@ -175,7 +171,7 @@ export function SnsSheet({ onClose }: { onClose: () => void }) {
           </PrimaryButton>
         )}
         <div className="notice">
-          「リンクとして保存・内容未確認」で残します。開催日や場所を自動で補完することはありません。
+          保存するのは投稿へのリンクとタイトルです。場所や開催日は元の投稿で確認してください。
         </div>
         <PrimaryButton type="submit" icon={Plus}>
           行きたいに追加
@@ -203,7 +199,6 @@ export function Discover() {
   const [hobbyDraft, setHobbyDraft] = useState<string[] | null>(null)
   const [moodDraft, setMoodDraft] = useState<DriveChoices['activities'] | null>(null)
   const [expandSearch, setExpandSearch] = useState(false)
-  const resultsRef = useRef<HTMLDivElement>(null)
   const [searchMethod, setSearchMethod] = useState<'free' | 'conditions'>('free')
   const searchMethodId = useId()
   const discoverTabsId = useId()
@@ -450,17 +445,11 @@ export function Discover() {
       )
     : []
   const count = visibleSpots.length + (promotedSearch ? promotedMatches.length : 0)
-  const canJump = !!web.result && !web.previous && count > 0
-  const jumpToCandidates = () => {
-    const first = resultsRef.current?.querySelector<HTMLElement>('.card-title-button')
-    if (!first) return
-    first.focus({ preventScroll: true })
-    first.scrollIntoView({ block: 'center' })
-  }
   const available = web.recentResults.filter((r) => !r.query.purpose && r.query.drive)
   const compact = Boolean(
     web.result && !edited && !showFilters && region && !web.error && !web.loading,
   )
+  const canCollapse = compact && !web.previous && count > 0
   const seasonal =
     query && !web.result?.spots.length && seasonalEmptyMessage(query, web.result?.seasonalOmitted)
   const searchResults = web.active ? (
@@ -531,24 +520,17 @@ export function Discover() {
             </div>
           )}
           <div
-            className={`drive-home-controls${compact && canJump && !expandSearch ? ' results-condensed' : ''}`}
+            className={`drive-home-controls${canCollapse && !expandSearch ? ' results-condensed' : ''}`}
           >
-            {canJump && (
-              <div className="drive-jump-row">
-                <button type="button" className="drive-jump" onClick={jumpToCandidates}>
-                  候補を見る（{count}件）
-                </button>
-                {compact && (
-                  <button
-                    type="button"
-                    className="text-button drive-expand"
-                    aria-expanded={expandSearch}
-                    onClick={() => setExpandSearch(!expandSearch)}
-                  >
-                    {expandSearch ? '閉じる' : '探し方を変更'}
-                  </button>
-                )}
-              </div>
+            {canCollapse && (
+              <button
+                type="button"
+                className="text-button drive-expand"
+                aria-expanded={expandSearch}
+                onClick={() => setExpandSearch(!expandSearch)}
+              >
+                {expandSearch ? '閉じる' : '探し方を変更'}
+              </button>
             )}
             <section className="drive-origin-card" aria-label="出発地と趣味・気分から探す">
               <div className="drive-origin-row">
@@ -556,7 +538,8 @@ export function Discover() {
                 <div className="drive-origin-label drive-shared-origin">
                   <strong>{originLabel}</strong>
                   <p className="drive-active-choices">
-                    <span>{currentLabel || '自由入力'}</span> ／ 片道{state.driveChoices.duration}
+                    <span>{currentLabel || '自由入力'}</span> ／{' '}
+                    <span>片道{state.driveChoices.duration}</span>
                   </p>
                 </div>
                 <button
@@ -748,7 +731,7 @@ export function Discover() {
                     選んだ条件で探す
                   </PrimaryButton>
                   <p className="small muted">
-                    自由入力とは別の検索です。ここで選んだ条件を出発地と組み合わせて探します。
+                    出発地とここで選んだ条件で探します。「自由に書く」に入力した内容は使いません。
                   </p>
                 </form>
               </div>
@@ -783,7 +766,7 @@ export function Discover() {
               )}
             </section>
           </div>
-          <div className="drive-home-feed" ref={resultsRef}>
+          <div className="drive-home-feed">
             {web.result && !web.previous && (
               <DriveResultSummary
                 result={web.result}
@@ -1178,15 +1161,8 @@ export function EventDetail() {
           誰と・いつ・何をしたいかをメモ
         </button>
         <div className="divider" />
-        <SectionHeading
-          title="このお出かけに向けて"
-          subtitle="楽しみが見つかったら、あなたのペースで。"
-        />
-        <DrivePreparation
-          destination={outing.title}
-          goal={goal.note || outing.title}
-          outingId={outing.id}
-        />
+        <SectionHeading title="出発前の準備" />
+        <DrivePreparation destination={outing.title} outingId={outing.id} />
         <div className="divider" />
         <ArrivalTeaser outingId={outing.id} />
         <OutingConditions outingId={outing.id} />

@@ -146,22 +146,65 @@ test('place notes survive a reload, clearing one note preserves the others and t
   await expect(memo).toHaveValue('出発時刻')
 })
 
-test('the knowledge check resumes at the first unanswered question and preserves prior answers for review', async ({
+test('a saved place can be edited without exposing or erasing legacy check answers', async ({
   page,
 }) => {
-  await open(page, '/check')
-  await button(page, '知識チェックをはじめる').click()
-  const first = page.locator('.quiz-options button').first()
-  await first.click()
-  await button(page, '次の問題へ').click()
-  await button(page, '戻る').click()
-  await button(page, '戻る').click()
-  await button(page, '第2問から再開').click()
-  await expect(page).toHaveURL(/#\/quiz\/1$/)
-  await button(page, '未回答のまま次へ').click()
-  await page.goto('/#/check')
-  await expect(button(page, '第2問から再開')).toBeVisible()
-  await button(page, '最初から見直す').click()
-  await expect(page).toHaveURL(/#\/quiz\/0$/)
-  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  const state = createInitialState()
+  state.quiz = {
+    experience: '運転経験',
+    concerns: ['車線変更'],
+    answers: { 'q-road': 1, 'q-highway': null },
+    completed: true,
+  }
+  const park = spot(1, '国営昭和記念公園')
+  state.savedWebSpots = [park]
+  await open(page, '/web-spots/' + park.id, state)
+  await expect(page.getByRole('heading', { name: park.name })).toBeVisible()
+  await expect(page.getByText(/知識チェック|運転の不安・知識をチェック|車線変更/)).toHaveCount(0)
+  await button(page, 'あとで確認することをメモ').click()
+  await page.getByRole('textbox', { name: '自分用メモ', exact: true }).fill('集合場所を決める')
+  await expect
+    .poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY))
+    .toMatchObject({ quiz: state.quiz, placeNotes: { [park.id]: { text: '集合場所を決める' } } })
+})
+
+test('wishlist and trip buttons align on one row and stack on narrow screens', async ({ page }) => {
+  const initial = createInitialState()
+  const park = spot(1, '国営昭和記念公園')
+  initial.savedWebSpots = [park]
+  await open(page, '/saved', initial)
+  for (const [path, selector] of [
+    ['/saved', '.wishlist-action-row'],
+    ['/web-spots/' + park.id, '.spot-trip-actions'],
+  ]) {
+    await page.goto('/#' + path)
+    const pair = page.locator(selector).first().getByRole('button')
+    await expect(pair).toHaveCount(2)
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      const [first, second] = await pair.evaluateAll((buttons) =>
+        buttons.map((el) => {
+          // Compare layout pixels independently of page transition transforms.
+          if (!(el instanceof HTMLButtonElement)) throw new Error('Expected an action button')
+          return {
+            x: el.offsetLeft,
+            y: el.offsetTop,
+            width: el.offsetWidth,
+            height: el.offsetHeight,
+          }
+        }),
+      )
+      if (width === 390) {
+        expect(second.y).toBe(first.y)
+        expect(second.height).toBe(first.height)
+        expect(second.x - first.x - first.width).toBeGreaterThanOrEqual(7)
+      } else {
+        expect(second.x).toBe(first.x)
+        expect(second.y - first.y - first.height).toBeGreaterThanOrEqual(7)
+      }
+    }
+    expect(
+      await page.locator('#app-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true)
+  }
 })

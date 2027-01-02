@@ -222,7 +222,7 @@ function Explore({ available, active = true }: { available: boolean; active?: bo
           active && <ListSearch input={listInput} setInput={setListInput} />
         ) : (
           <p className="notice">
-            この確認用画面では公開リストに接続していません。場所の検索は「場所」から利用できます。
+            この画面では、みんなのリストを利用できません。「場所」に戻ると、行き先を名前で探せます。
           </p>
         )
       ) : (

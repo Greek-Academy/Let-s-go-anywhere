@@ -322,3 +322,80 @@ test('local rest lookup is authenticated, serialized with route comparison, and 
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test('rest stop photos are requested only after route checks and one broken image never drops a stop', async () => {
+  const f = fixture({
+    places: (place, time) => [
+      {
+        ...place,
+        photos: [
+          {
+            name: 'places/' + place.id + '/photos/reference',
+            googleMapsUri: 'https://www.google.com/maps/photoviewer?photo=' + time,
+            authorAttributions: [
+              { displayName: '検証撮影者', uri: 'https://www.google.com/maps/contrib/1' },
+            ],
+          },
+        ],
+      },
+    ],
+    via: (r, t) => {
+      if (t === 3600) r.distanceMeters += 20000
+    },
+  })
+  const media = []
+  const result = await findRestStops(query, {
+    ...f.config,
+    fetcher: async (url, init) => {
+      if (!url.includes('/media?')) return f.config.fetcher(url, init)
+      media.push(url)
+      assert.equal(init.headers['X-Goog-Api-Key'], 'place-secret')
+      if (url.includes('5400')) return new Response(null, { status: 500 })
+      return Response.json({ photoUri: 'https://lh3.googleusercontent.com/test-rest' })
+    },
+  })
+  assert.equal(media.length, 2)
+  assert.ok(!media.some((url) => url.includes('3600')))
+  assert.ok(
+    f.calls
+      .filter((c) => c.url.includes('searchNearby'))
+      .every((c) => c.init.headers['X-Goog-FieldMask'].includes('places.photos')),
+  )
+  assert.equal(result.slots[0].stop.googlePhoto.authors[0].name, '検証撮影者')
+  assert.equal(result.slots[1].stop, null)
+  assert.equal(result.slots[2].stop.googlePhoto, undefined)
+  assert.doesNotMatch(JSON.stringify(result), /secret|photos\/reference/)
+  assert.equal(
+    decodeRestStopResult({ ...result, mode: 'sample' }).slots[0].stop.googlePhoto,
+    undefined,
+  )
+})
+
+test('ordinary cars skip restricted stops before route checks and keep the next eligible choice', async () => {
+  for (const name of [
+    '泉大津大型専用パーキングエリア',
+    '検証SA（大型車 専用）',
+    '検証 トラック専用休憩所',
+    '休憩エリア（バス・トラックのみ）',
+    'トラック駐車場 普通車利用不可',
+    '休憩施設 大型車両限定',
+    'Parking – Trucks Only',
+  ]) {
+    const f = fixture({
+      duration: 3600,
+      places: (p) => [
+        { ...p, id: 'restricted-1800', displayName: { text: name } },
+        { ...p, id: 'second-1800', displayName: { text: '一般車両は進入禁止' } },
+        { ...p, displayName: { text: '検証PA 大型車も利用可' } },
+      ],
+    })
+    const result = await findRestStops(query, f.config)
+    assert.equal(result.slots[0].stop?.name, '検証PA 大型車も利用可')
+    assert.deepEqual(
+      f.calls.flatMap((c) => c.body.intermediates?.map((i) => i.placeId) ?? []),
+      ['place-1800'],
+    )
+    result.slots[0].stop.name = name
+    assert.equal(decodeRestStopResult(result).slots[0].status, 'none')
+  }
+})

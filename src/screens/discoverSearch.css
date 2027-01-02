@@ -70,8 +70,8 @@
 .drive-home .drive-free-search {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 8px 0 0;
+  gap: 10px;
+  margin: 10px 0 0;
 }
 .drive-home .drive-free-search .field-label {
   min-width: 0;
@@ -81,6 +81,7 @@
 }
 .drive-home .drive-free-search textarea {
   display: block;
+  margin: 0;
   padding: 11px 9px;
   min-height: 46px;
   width: 100%;
@@ -89,6 +90,7 @@
   font-size: 14px;
 }
 .drive-home .drive-free-search .button {
+  align-self: stretch;
   width: auto;
   flex-shrink: 0;
   min-height: 46px;
@@ -242,32 +244,19 @@
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
-.drive-jump-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
-}
-.drive-jump {
-  color: var(--teal);
-  background: #e7f4ef;
-  min-height: 44px;
-  border-radius: 12px;
-  padding: 6px 10px;
-  font-size: var(--body-size);
-  font-weight: 700;
-  flex: 1;
-}
-.drive-jump-row .drive-expand {
+.drive-home-controls .drive-expand {
   display: none;
+  min-height: 44px;
+  margin: 0 0 6px auto;
 }
 .drive-home-controls .drive-origin-label {
   min-width: 0;
 }
-.results-condensed .drive-active-choices span {
-  max-width: 100%;
+.drive-active-choices span {
   display: inline-block;
+  max-width: 100%;
+}
+.results-condensed .drive-active-choices span:first-child {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -287,9 +276,8 @@
   .results-condensed .drive-repeat {
     display: none;
   }
-  .drive-jump-row .drive-expand {
+  .drive-home-controls .drive-expand {
     display: block;
-    min-height: 44px;
   }
 }
 .large-text .with-results .drive-results-intro,
@@ -298,7 +286,6 @@
 .large-text .results-condensed .drive-repeat {
   display: none;
 }
-.large-text .drive-jump-row .drive-expand {
+.large-text .drive-home-controls .drive-expand {
   display: block;
-  min-height: 44px;
 }

@@ -6,6 +6,7 @@ export interface PlacePhoto {
 
 /** Search photos exist only in the current view, like Google ratings. */
 export interface SearchPlacePhoto extends PlacePhoto {
+  hasMore?: boolean
   checkedAt: string
   expiresAt: string
 }
@@ -26,7 +27,12 @@ export function decodeSearchPlacePhoto(
       Date.parse(p.expiresAt) <= now
     )
       return
-    return { ...decodePlacePhoto(p), checkedAt: p.checkedAt, expiresAt: p.expiresAt }
+    return {
+      ...decodePlacePhoto(p),
+      checkedAt: p.checkedAt,
+      expiresAt: p.expiresAt,
+      ...(typeof p.hasMore === 'boolean' ? { hasMore: p.hasMore } : {}),
+    }
   } catch {
     return
   }

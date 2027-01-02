@@ -1,3 +1,4 @@
+import { BRAVE_SEARCH_LIMIT, EXTRA_SEARCH_LIMIT } from './brave.mjs'
 import { filterSeasonalResult } from '../../src/domain/seasonalSearch.ts'
 import { withoutSearchCoordinates } from '../../src/domain/discoveryLocation.ts'
 import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
@@ -87,7 +88,11 @@ export function createComparison({
       })),
       // Google Search controls its own query count; the prompt target is not a hard cap.
       maxSearchesPerProvider:
-        searchProvider === 'brave' ? 4 : searchProvider === 'gemini' ? null : SEARCH_LIMIT,
+        searchProvider === 'brave'
+          ? BRAVE_SEARCH_LIMIT + EXTRA_SEARCH_LIMIT
+          : searchProvider === 'gemini'
+            ? null
+            : SEARCH_LIMIT,
     }),
     async search(input) {
       const query = validateComparisonQuery(input)

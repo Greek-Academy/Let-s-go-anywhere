@@ -57,6 +57,8 @@ npm run dev:live -- --port 5173
 
 必要な設定は `.env.brave.local`、`.env.gemini.local`、`.env.routes.local`、`.env.photos.local` です。未設定・接続失敗では停止し、サンプルには切り替えません。確認画面での自動検索・検索操作には通常のAPI利用料金が発生します。検索結果は実APIから取得しますが、保存先はブラウザ内です。
 
+モードを指定しない場合、起動済みのローカルDB（Auth 9099・Firestore 8086）を検出すると「みんなのリスト」も利用できます。DBがないときはブラウザ内保存で起動します。ブラウザ内保存のみを明示する場合は `--mode development` を指定します。クラウドへ自動接続しません。
+
 紹介スポットなどのFirebase機能を確認するブランチでは、既存のAuth / Firestore Emulatorを起動したうえで `npm run dev:live -- --mode emulator --port 5193` を使います。登録済みデータを保持し、サンプルの再投入は不要です。本番Firebaseへの接続とは別です。
 
 毎回の指定を省略する場合は、Git管理外の `.env.live.local` に `DRIVEPLUS_LIVE_PORT=5173` と、必要に応じて `DRIVEPLUS_LIVE_MODE=emulator` を記入します。起動ログのURLと実検索接続確認を確認してから、対象機能を操作します。起動スクリプトのない既存ブランチでは、元チェックアウトの `scripts/dev-live.mjs` を `node /path/to/original/scripts/dev-live.mjs --project "$PWD" --port 5173` として利用できます。

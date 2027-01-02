@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addPlaceRatings } from '../../spot-comparison/ratings.mjs'
+import { addPlaceRatings, findDetailPhotos } from '../../spot-comparison/ratings.mjs'
 import { decodeSearchPlacePhoto } from '../../../src/domain/placePhoto.ts'
 import { withoutDriveTravel } from '../../../src/domain/driveSearch.ts'
 import { withoutSearchCoordinates } from '../../../src/domain/discoveryLocation.ts'
@@ -149,4 +149,52 @@ test('at most ten photo calls, and none for demos/missing keys; injected photos 
   assert.equal(r.usage.photoAttempted, 10)
   assert.equal(r.usage.photoMatched, 10)
   assert.equal(r.usage.skipped, 5)
+})
+
+test('detail-only gallery skips the cover, caps media, validates all sources, and tolerates partial failure', async () => {
+  const p = place()
+  p.photos = Array.from({ length: 8 }, (_, i) => ({
+    ...p.photos[0],
+    name: p.photos[0].name + i,
+    googleMapsUri: p.photos[0].googleMapsUri + i,
+  }))
+  p.photos.splice(1, 0, p.photos[0])
+  const calls = []
+  const options = {
+    apiKey: 'secret',
+    fetcher: async (url) => {
+      calls.push(url)
+      if (url.endsWith(':searchText')) return Response.json({ places: [p] })
+      if (url.includes('fixture2/')) return new Response(null, { status: 503 })
+      return Response.json({ photoUri: imageUrl + calls.length })
+    },
+  }
+  const { spots } = await addPlaceRatings([spot], options)
+  assert.equal(calls.length, 2)
+  assert.equal(spots[0].googlePhoto.hasMore, true)
+  calls.length = 0
+  const gallery = await findDetailPhotos({ ...spot, hasCover: true }, options)
+  assert.equal(calls.length, 5)
+  assert.ok(!calls.some((url) => url.includes('fixture0/')))
+  assert.deepEqual(
+    gallery.photos.map((photo) => photo.sourceUrl),
+    [1, 3, 4].map((i) => place().photos[0].googleMapsUri + i),
+  )
+  assert.doesNotMatch(JSON.stringify(gallery), /secret|places\/ChIJ|rating|location/)
+  calls.length = 0
+  const fresh = await findDetailPhotos({ ...spot, hasCover: false }, options)
+  assert.equal(calls.length, 6)
+  assert.equal(fresh.photos[0].sourceUrl, place().photos[0].googleMapsUri + '0')
+  calls.length = 0
+  assert.deepEqual(
+    await findDetailPhotos({ ...spot, hasCover: false }, { ...options, demo: true }),
+    { photos: [] },
+  )
+  await assert.rejects(findDetailPhotos({ ...spot, hasCover: true, id: p.id }, options))
+  assert.equal(calls.length, 0)
+  assert.deepEqual(
+    await findDetailPhotos({ ...spot, area: '東京都新宿区', hasCover: false }, options),
+    { photos: [] },
+  )
+  assert.equal(calls.length, 1)
 })

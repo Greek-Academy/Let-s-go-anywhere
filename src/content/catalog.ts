@@ -1,5 +1,5 @@
 import type { ArrivalGuide } from '../data/arrivalGuides'
-import type { Outing, Question, Station } from '../data/types'
+import type { Outing, Station } from '../data/types'
 import type { TripFacts } from '../domain/tripConditions'
 
 // This is a trusted, typed snapshot, not a validator for arbitrary API responses.
@@ -8,7 +8,6 @@ export interface ContentCatalog {
   readonly source: 'sample'
   readonly outings: readonly Outing[]
   readonly stations: readonly Station[]
-  readonly quizQuestions: readonly Question[]
   readonly arrivalGuides: Readonly<Record<string, ArrivalGuide>>
   readonly tripFacts: Readonly<Record<string, TripFacts>>
 }
@@ -26,7 +25,7 @@ export function createContentCatalog(input: ContentCatalog): ContentCatalog {
     throw new Error('Approved content is not connected. A sample fallback is not allowed.')
   }
   const catalog = structuredClone(input)
-  for (const key of ['outings', 'stations', 'quizQuestions'] as const) {
+  for (const key of ['outings', 'stations'] as const) {
     const ids = new Set<string>()
     for (const item of catalog[key]) {
       if (!item.id.trim() || ids.has(item.id)) throw new Error(`Invalid or duplicate ${key} id`)

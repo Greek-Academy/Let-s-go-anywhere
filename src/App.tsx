@@ -1,3 +1,4 @@
+import { AutoLocations } from './state/AutoLocations'
 import { PersonalSyncProvider } from './firebase/personal/PersonalSyncProvider'
 import { SavedMap } from './screens/SavedMap'
 import { HiddenSpots } from './screens/HiddenSpots'
@@ -37,7 +38,6 @@ import { Visited } from './screens/Visited'
 import { RealCars, RealStationDetail, CarMapSources } from './screens/RealCars'
 import { Cars, StationDetail } from './screens/Cars'
 import { CarSearch } from './screens/CarSearch'
-import { CheckSetup, Quiz, Results } from './screens/DrivingCheck'
 import { PersonalNotes } from './screens/PersonalNotes'
 import { AppSettings, Profile, ProfileEdit, Reflection } from './screens/Profile'
 
@@ -209,9 +209,9 @@ function AppRoutes() {
         <Route path="/cars/sources" element={<CarMapSources />} />
         <Route path="/cars/search" element={<CarSearch />} />
         <Route path="/stations/:id" element={<StationDetail />} />
-        <Route path="/check" element={<CheckSetup />} />
-        <Route path="/quiz/:index" element={<Quiz />} />
-        <Route path="/results" element={<Results />} />
+        <Route path="/check" element={<Navigate to="/discover" replace />} />
+        <Route path="/quiz/*" element={<Navigate to="/discover" replace />} />
+        <Route path="/results" element={<Navigate to="/discover" replace />} />
         {/* Preserve access to personal notes; replace other retired URLs without back loops. */}
         <Route path="/learn/notes" element={<Navigate to="/profile/notes" replace />} />
         <Route path="/learn/*" element={<Navigate to="/discover" replace />} />
@@ -263,7 +263,9 @@ export default function App({
                   <HashRouter>
                     <PromotedSpotsProvider>
                       <PlaceSearchDraftProvider>
-                        <AppRoutes />
+                        <AutoLocations>
+                          <AppRoutes />
+                        </AutoLocations>
                       </PlaceSearchDraftProvider>
                     </PromotedSpotsProvider>
                   </HashRouter>

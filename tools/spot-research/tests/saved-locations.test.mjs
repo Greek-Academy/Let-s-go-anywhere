@@ -113,3 +113,29 @@ test('separate local worktrees share an atomic provider lease and persisted resu
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+test('automatic pins require one matching Japanese name, prefecture and municipality including branch and ward', async () => {
+  const { locationQueryFor, uniqueLocation } =
+    await import('../../../src/domain/automaticLocation.ts')
+  const query = locationQueryFor({
+    mode: 'live',
+    name: '検証店 町田店',
+    area: '東京都町田市中町1-1',
+  })
+  assert.deepEqual(query, { name: '検証店 町田店', area: '町田市, 東京都' })
+  const single = { name: '検証店町田店', address: '町田市, 東京都, 日本', sourceId: 'node/1' }
+  assert.equal(uniqueLocation(query, [single])?.sourceId, 'node/1')
+  assert.equal(uniqueLocation(query, [single, { ...single, sourceId: 'node/2' }]), undefined)
+  assert.equal(uniqueLocation(query, [{ ...single, name: '検証店' }]), undefined)
+  assert.equal(uniqueLocation(query, [{ ...single, address: '千葉県, 町田市' }]), undefined)
+  for (const [area, expected] of [
+    ['京都府京都市東山区清水', '東山区, 京都市, 京都府'],
+    ['奈良県吉野郡天川村', '天川村, 奈良県'],
+    ['三重県四日市市', '四日市市, 三重県'],
+    ['福島県郡山市', '郡山市, 福島県'],
+  ]) {
+    assert.equal(locationQueryFor({ mode: 'live', name: '施設名', area })?.area, expected)
+  }
+  assert.equal(locationQueryFor({ mode: 'sample', name: '架空', area: '京都府京都市' }), undefined)
+  assert.equal(locationQueryFor({ mode: 'live', name: '施設名', area: '京都府' }), undefined)
+})

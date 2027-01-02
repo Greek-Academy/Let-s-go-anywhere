@@ -241,7 +241,7 @@ export function ExternalModal({
       </p>
       {decision.destination && (
         <p className="small muted">
-          表示したURLを開きます。プロフィール・チェックの回答・自分用メモをURLに追加しません。
+          表示中のURLを開きます。プロフィールや自分用メモはURLに含めません。
         </p>
       )}
       <PrimaryButton variant="secondary" onClick={onClose}>
