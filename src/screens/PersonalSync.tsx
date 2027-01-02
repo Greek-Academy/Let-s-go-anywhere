@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import FirebasePreparation from './FirebasePreparation'
 import { usePersonalSync } from '../firebase/personal/PersonalSyncProvider'
 import { describeValue } from '../firebase/personal/controller'
-import { valuesFromState } from '../firebase/personal/model'
+import { conflictEdits, valuesFromState } from '../firebase/personal/model'
 import { firebasePilot } from '../firebase/config'
 import { Modal, PrimaryButton } from '../components/ui'
 
@@ -29,10 +29,7 @@ function SyncPanel() {
       setStarting(false)
     }
   }
-  const first = c?.cache.pending[0]
-  const local = first
-    ? [...c!.cache.pending].reverse().find((p) => p.key === first.key)?.value
-    : undefined
+  const conflicts = c?.conflict ? conflictEdits(c.cache.pending) : []
   return (
     <section aria-label="個人データの同期">
       <h2>個人データの同期</h2>
@@ -55,11 +52,22 @@ function SyncPanel() {
           {c.error}
         </p>
       )}
-      {c?.conflict && first && (
+      {c?.conflict && conflicts.length > 0 && (
         <div className="firebase-message">
-          <p>この端末の変更：{describeValue(local)}</p>
-          <p>クラウドの記録：{describeValue(c.cache.records[first.key]?.value)}</p>
-          <p>この記録への送信待ち変更を、どちらの内容にするか選んでください。</p>
+          {conflicts.map(({ key, value }) => (
+            <div key={key}>
+              {conflicts.length > 1 && (
+                <strong>{key.startsWith('saved:') ? '行きたい' : '行ったところ'}</strong>
+              )}
+              <p>この端末の変更：{describeValue(value)}</p>
+              <p>クラウドの記録：{describeValue(c.cache.records[key]?.value)}</p>
+            </div>
+          ))}
+          <p>
+            {conflicts.length > 1
+              ? '移動前と移動後の記録をまとめて更新します。どちらの内容を残しますか？'
+              : 'この記録への送信待ち変更を、どちらの内容にするか選んでください。'}
+          </p>
           <PrimaryButton onClick={() => void c.resolve(false)}>クラウドの内容を使う</PrimaryButton>
           <PrimaryButton variant="secondary" onClick={() => void c.resolve(true)}>
             この端末の変更を送る

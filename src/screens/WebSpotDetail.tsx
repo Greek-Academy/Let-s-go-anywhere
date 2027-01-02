@@ -37,13 +37,8 @@ import {
   SectionHeading,
   useBack,
 } from '../components/ui'
-import {
-  WebSpotLabels,
-  WebSpotImage,
-  WebSpotSource,
-  WebSpotStatus,
-  searchDate,
-} from '../components/WebSpotCard'
+import { WebSpotLabels, WebSpotSource, WebSpotStatus, searchDate } from '../components/WebSpotCard'
+import { WebSpotGallery } from '../components/PlacePhotoGallery'
 import './savedSpots.css'
 
 function RepeatSearch({ query }: { query?: WebSearchResult['query'] }) {
@@ -174,7 +169,7 @@ export function WebSpotDetail() {
         />
       </header>
       <div className="detail-hero">
-        <WebSpotImage spot={spot} eager />
+        <WebSpotGallery key={spot.id + (spot.googlePhoto?.checkedAt ?? '')} spot={spot} />
       </div>
       <div className="detail-body page-pad">
         <h1>{spot.name}</h1>

@@ -6,6 +6,7 @@ import { isNativeApp } from '../platform/runtime'
 export async function searchSavedLocation(
   query: LocationQuery,
   signal: AbortSignal,
+  automatic = false,
 ): Promise<PlaceLocation[]> {
   let response: Response
   const options: RequestInit = {
@@ -30,6 +31,7 @@ export async function searchSavedLocation(
     const status = await fetch('/api/spot-search/comparison-status', { signal, cache: 'no-store' })
     if (!status.ok) throw new Error('位置検索サーバーに接続できません。')
     const config = await status.json()
+    if (automatic && config.demo !== false) return []
     if (!/^[a-f0-9]{64}$/.test(config.token)) throw new Error('位置検索の接続を確認できません。')
     response = await fetch('/api/spot-search/saved-location', {
       ...options,

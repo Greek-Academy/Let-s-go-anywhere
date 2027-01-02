@@ -256,3 +256,123 @@ test('editing either location field invalidates the selected branch and its conf
     },
   ])
 })
+
+test('opening the map automatically places unambiguous saved spots, omitting SNS links, street addresses and personal data', async ({
+  page,
+}) => {
+  const state = data()
+  state.savedWebSpots = [{ ...spot(1, 'みたらい渓谷'), area: '奈良県吉野郡天川村北角' }]
+  state.links = [
+    {
+      id: 'post',
+      title: '名前を送らない投稿',
+      url: 'https://example.com/sns',
+      source: 'web',
+      addedAt: stamp,
+    },
+  ]
+  state.visitedPlaces = []
+  state.placeLocations = []
+  const requests: unknown[] = []
+  await page.route('**/api/spot-search/comparison-status', (route) =>
+    route.fulfill({ json: { token: 'a'.repeat(64), demo: false } }),
+  )
+  await page.route('**/api/spot-search/saved-location', (route) => {
+    requests.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        candidates: [
+          position(1, {
+            name: 'みたらい渓谷',
+            address: 'みたらい渓谷, 天川村, 吉野郡, 奈良県, 日本',
+            confirmedAt: undefined,
+          }),
+        ],
+      },
+    })
+  })
+  await seed(page, state)
+  await count(page, 1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '位置未確認 1件' })).toBeVisible()
+  await page.getByRole('navigation').getByRole('button', { name: '行きたい' }).click()
+  await page.getByRole('button', { name: '行ったところへ移動' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: '地図で見る' }).click()
+  await page.reload()
+  await count(page, 1)
+  await expect(page.locator('.saved-map-pin.visited')).toHaveCount(1)
+  expect(requests).toEqual([{ name: 'みたらい渓谷', area: '天川村, 奈良県' }])
+})
+
+test('a delayed automatic lookup cannot resurrect a place removed while the request was running', async ({
+  page,
+}) => {
+  const state = data()
+  state.savedWebSpots = [{ ...spot(1), area: '東京都新宿区' }]
+  state.visitedPlaces = []
+  state.placeLocations = []
+  let release: (() => void) | undefined
+  await page.route('**/api/spot-search/comparison-status', (route) =>
+    route.fulfill({ json: { token: 'a'.repeat(64), demo: false } }),
+  )
+  await page.route('**/api/spot-search/saved-location', async (route) => {
+    await new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await route.fulfill({ json: { candidates: [position(1, { address: '東京都新宿区' })] } })
+  })
+  await seed(page, state)
+  await expect.poll(() => !!release).toBe(true)
+  await page.getByRole('navigation').getByRole('button', { name: '行きたい' }).click()
+  await page.getByRole('button', { name: '検証施設1を保存解除' }).click()
+  await expect.poll(async () => (await stored(page)).savedWebSpots.length).toBe(0)
+  const response = page.waitForResponse('**/api/spot-search/saved-location')
+  release!()
+  await response
+  await page.getByRole('navigation').getByRole('button', { name: '地図で見る' }).click()
+  await expect(page.locator('.saved-map-pin')).toHaveCount(0)
+  expect((await stored(page)).placeLocations).toEqual([])
+})
+
+test('automatic lookups follow the map filter, and a fresh save can reacquire its removed pin', async ({
+  page,
+}) => {
+  const state = data()
+  const place = { ...spot(1), area: '東京都新宿区' }
+  state.savedWebSpots = [place]
+  state.visitedPlaces = [
+    { ...webDestination({ ...spot(2), area: '東京都渋谷区' }), recordedAt: stamp },
+  ]
+  state.placeLocations = []
+  state.savedMap.filter = 'visited'
+  const names: string[] = []
+  await page.route('**/api/spot-search/detail-photos', (route) =>
+    route.fulfill({ json: { photos: [] } }),
+  )
+  await page.route('**/api/spot-search/comparison-status', (route) =>
+    route.fulfill({ json: { demo: false, token: 'a'.repeat(64) } }),
+  )
+  await page.route('**/api/spot-search/saved-location', (route) => {
+    const { name, area } = route.request().postDataJSON()
+    names.push(name)
+    return route.fulfill({
+      json: { candidates: [position(name === place.name ? 1 : 2, { address: area })] },
+    })
+  })
+  await seed(page, state)
+  await count(page, 1)
+  expect(names).toEqual(['検証施設2'])
+  await target(page, '行きたい').click()
+  await expect.poll(() => names.length).toBe(2)
+  await count(page, 1)
+  await selectFromList(page, place.name)
+  await page.getByRole('button', { name: '詳細を見る', exact: true }).click()
+  await page.getByRole('button', { name: '行きたいから外す', exact: true }).click()
+  await expect.poll(async () => (await stored(page)).placeLocations.length).toBe(1)
+  await page
+    .locator('.detail-body')
+    .getByRole('button', { name: '行きたいに保存', exact: true })
+    .click()
+  await expect.poll(async () => (await stored(page)).placeLocations.length).toBe(2)
+  expect(names).toEqual(['検証施設2', '検証施設1', '検証施設1'])
+})

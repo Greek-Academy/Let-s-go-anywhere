@@ -31,7 +31,7 @@ export function PlaceCategoryFields({
   return (
     <div className="place-category-fields">
       <p className="small muted">
-        自分の好みに合わせて選べます。複数選択・未指定でも保存できます。
+        当てはまるカテゴリーをいくつでも選べます。選ばずに保存することもできます。
       </p>
       <fieldset disabled={disabled}>
         <legend>自分のカテゴリー</legend>
@@ -60,11 +60,11 @@ export function PlaceCategoryFields({
         カテゴリーを未指定にする
       </button>
       <p className="small muted">
-        未指定の場合は自動分類を参考にします。変更は次の検索のおすすめに反映されます。
+        選んだカテゴリーは次のおすすめに使います。選ばなかった場合は、AIが分類した特徴を参考にします。
       </p>
       {!!spot.tags?.length && (
         <div aria-label="参考の自動分類">
-          <p className="small muted">AIが整理した特徴・未確認（参考）</p>
+          <p className="small muted">AIが見つけた特徴（参考）</p>
           <div className="chips wrap">
             {spot.tags.map((tag) => (
               <Tag key={tag} tone="neutral">

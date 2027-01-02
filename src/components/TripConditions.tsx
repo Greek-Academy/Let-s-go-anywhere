@@ -47,7 +47,7 @@ export function ConditionsSheet({
   return (
     <BottomSheet title={title} onClose={onClose}>
       <p className="body-copy">
-        日帰りのお出かけを、自分のペースで。趣味や知識チェックの回答とは別に保存します。
+        日帰りの予定に合わせて、出発時刻や帰りたい時間、予算を入力してください。
       </p>
       <form onSubmit={submit}>
         <label className="field-label">
@@ -86,7 +86,7 @@ export function ConditionsSheet({
           />
         </label>
         <p className="muted small">
-          飲食・入場・往復交通・駐車・車代を含む予算。人数や負担額が不明なら、条件の適合は未確認です。
+          食事や入場料、往復の交通費、駐車料金、車代を含めてください。人数や金額がわからない場合は、予算に収まるか判断できません。
         </p>
         <fieldset className="condition-scenes">
           <legend>今回避けたい運転場面</legend>

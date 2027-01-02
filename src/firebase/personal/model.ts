@@ -185,7 +185,35 @@ export function enqueue(
       value: after[key] ?? null,
     })
   }
+  // One move (or undo) changes the two documents of a single place. Use one
+  // mutation ID for both so even an offline replay commits them together.
+  const added = pending.slice(cache.pending.length)
+  if (
+    added.length === 2 &&
+    oppositeListKey(added[0].key) === added[1].key &&
+    added.some((change) => change.value === null) &&
+    added.some((change) => change.value !== null)
+  ) {
+    added[1].id = added[0].id
+  }
   return { ...cache, pending }
+}
+function oppositeListKey(key: string) {
+  return (key.startsWith('saved:') ? 'visited:' : 'saved:') + key.slice(key.indexOf(':') + 1)
+}
+
+// A pending rating or a later undo can share a key with the conflicted move.
+// Show and resolve both sides, leaving all unrelated changes in the queue.
+export function conflictEdits(pending: PersonalChange[]) {
+  const first = pending[0]
+  if (!first) return []
+  const other = oppositeListKey(first.key)
+  const ids = new Set(pending.filter((c) => c.key === first.key).map((c) => c.id))
+  const linked = pending.some((c) => c.key === other && ids.has(c.id))
+  const latest = new Map<string, PersonalChange>()
+  for (const edit of pending)
+    if (edit.key === first.key || (linked && edit.key === other)) latest.set(edit.key, edit)
+  return [...latest.values()]
 }
 export function decodeValue(input: unknown): PersonalValue {
   const v = input as PersonalValue

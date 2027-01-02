@@ -1,3 +1,4 @@
+import { decodeSearchPlacePhoto, type SearchPlacePhoto } from './placePhoto.ts'
 import { decodeRouteQuery } from './routeComparison.ts'
 
 export const REST_STOP_LIFETIME_MS = 10 * 60 * 1000
@@ -11,6 +12,7 @@ export const restStopLabels: Record<RestStopKind, string> = {
   cafe: 'カフェ',
 }
 export interface RestStop {
+  googlePhoto?: SearchPlacePhoto
   id: string
   name: string
   kind: RestStopKind
@@ -31,6 +33,17 @@ export interface RestStopResult {
   expiresAt: string
   route: { description: string | null; durationSeconds: number } | null
   slots: RestStopSlot[]
+}
+/** Reject explicit restrictions. A name without one does not establish parking availability. */
+export function excludesPassengerCars(name: string): boolean {
+  const label = name.normalize('NFKC').replace(/[\s・/()]/gu, '')
+  return (
+    /(?:大型(?:車両|自動車|車)?|トラック|貨物車|バス|二輪車?|バイク|緊急車両|関係者)(?:専用|限定|のみ)/u.test(
+      label,
+    ) ||
+    /(?:一般車|普通車|乗用車)(?:両)?(?:は)?(?:利用|駐車|進入|入場)?(?:不可|禁止)/u.test(label) ||
+    /(?:trucks?|buses|largevehicles?)(?:parking)?only/iu.test(label)
+  )
 }
 export const decodeRestStopQuery = decodeRouteQuery
 export function restStopTargets(durationSeconds: number): number[] {
@@ -116,7 +129,9 @@ export function decodeRestStopResult(value: unknown): RestStopResult {
         throw new Error('休憩候補の情報を確認できません。')
       previousSeconds = fromOriginSeconds
       ids.add(id)
+      const googlePhoto = v.mode === 'live' ? decodeSearchPlacePhoto(s.googlePhoto) : undefined
       stop = {
+        ...(googlePhoto ? { googlePhoto } : {}),
         id,
         name: text(s.name, 200),
         kind: s.kind as RestStopKind,
@@ -126,6 +141,8 @@ export function decodeRestStopResult(value: unknown): RestStopResult {
         mapsUrl,
         attributions: s.attributions.map((a) => text(a, 300)),
       }
+      if (excludesPassengerCars(stop.name))
+        return { targetSeconds: targets[i], status: 'none', stop: null }
       if (stop.remainingSeconds < 900) throw new Error('目的地付近の候補は表示できません。')
     } else if (slot.stop !== null) throw new Error('休憩候補の状態を確認できません。')
     return { targetSeconds: targets[i], status: slot.status as RestStopSlot['status'], stop }

@@ -1,3 +1,5 @@
+import { railStation, railStations } from '../../src/domain/railStations.ts'
+import { durationRange } from '../../src/domain/driveSearch.ts'
 import { japanDate } from '../../src/domain/dates.ts'
 import { seasonalIntent } from '../../src/domain/seasonalSearch.ts'
 import { comparisonDefinition, sourceUrl } from './core.mjs'
@@ -6,6 +8,56 @@ import { PLACE_LOOKUP_PURPOSE } from '../../src/domain/placeLookup.ts'
 import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 
 export const BRAVE_SEARCH_LIMIT = 4
+export const EXTRA_SEARCH_LIMIT = 2
+
+// A second pass should reach other destinations, not just rephrase the same search.
+// Pick two well-connected towns in different directions. Distances are hints for
+// evidence gathering only. Routes still checks each place from the original origin.
+export function additionalQueries(query, now) {
+  const center = query.location ?? railStation(query.stationId)
+  const [min, max] = durationRange(query.drive.duration)
+  const target =
+    ((min + Math.min(max, min + 80)) / 120) *
+    (query.drive.road === '一般道でゆっくり' ? 21 : min === 0 ? 15 : 36)
+  const cos = Math.cos((center.lat * Math.PI) / 180)
+  const ranked = railStations
+    .flatMap((station) => {
+      const x = (station.lng - center.lng) * cos * 111
+      const y = (station.lat - center.lat) * 111
+      const distance = Math.hypot(x, y)
+      if (distance < target * 0.45 || distance > target * 1.55) return []
+      const score = Math.min(5, station.lines.length) - 6 * Math.abs(distance / target - 1)
+      return [{ station, x, y, score }]
+    })
+    .sort((a, b) => b.score - a.score)
+  const first = ranked[0]
+  const second = ranked.find((v) => first.x * v.x + first.y * v.y < 0)
+  const terms =
+    query.preferenceTags ??
+    (query.drive.mode === 'free'
+      ? [query.theme]
+      : [...query.drive.hobbies, ...query.drive.activities, query.drive.timing].filter(
+          (t) => t !== 'こだわらない',
+        ))
+  const initial = JSON.parse(comparisonDefinition(query, 10, undefined, now).input)
+  const origin = initial.nearbyReference ?? initial.station
+  return [first, second]
+    .map((area, i) => {
+      const region = area
+        ? area.station.prefecture + ' ' + area.station.name
+        : origin.prefecture + ' ' + origin.name + '発 車で片道' + query.drive.duration
+      return [
+        region,
+        terms.filter((_, index) => terms.length < 2 || index % 2 === i).join(' '),
+        i ? '観光協会 おすすめ 名所 一覧' : 'ドライブ 人気 立ち寄りスポット ランキング',
+        seasonalIntent(query).required ? japanDate(now) + ' 見頃' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .slice(0, 600)
+    })
+    .slice(0, EXTRA_SEARCH_LIMIT)
+}
 
 // Use the catalog's geographic reference instead of transmitting GPS to Brave.
 // The precise (rounded) origin and all conditions still go to Gemini and Routes.
@@ -119,13 +171,13 @@ export function braveEvidence(responses) {
 
 export async function searchBrave(
   query,
-  { apiKey, fetcher = fetch, signal, onAttempt = () => {}, now = new Date() },
+  { apiKey, fetcher = fetch, signal, onAttempt = () => {}, now = new Date(), supplement = false },
 ) {
   if (!apiKey) throw new PilotError('key', 'Brave SearchのAPIキーを設定してください。', 503)
   // A fixed batch, no retries or fallback. All requests finish before returning,
   // including failures, so another app search cannot overlap unfinished requests.
   const responses = await Promise.allSettled(
-    braveQueries(query, now).map(async (q) => {
+    (supplement ? additionalQueries(query, now) : braveQueries(query, now)).map(async (q) => {
       const url = new URL('https://api.search.brave.com/res/v1/llm/context')
       url.search = new URLSearchParams({
         q,

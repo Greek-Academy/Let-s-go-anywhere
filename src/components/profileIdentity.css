@@ -1,0 +1,178 @@
+.profile-identity {
+  display: grid;
+  gap: 16px;
+  margin-block: 12px 20px;
+}
+.profile-identity .field-label {
+  margin: 0;
+  font-size: var(--body-size);
+}
+.profile-identity .field-label input {
+  font-size: max(16px, var(--body-size));
+}
+.profile-identity fieldset {
+  padding: 0;
+  border: none;
+  margin: 0;
+  min-width: 0;
+}
+.profile-identity legend {
+  color: var(--ink);
+  font-size: var(--body-size);
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.profile-identity .small {
+  margin: 0;
+  font-size: var(--body-size);
+  color: #496760;
+  line-height: 1.65;
+}
+.profile-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.profile-options label {
+  display: grid;
+  position: relative;
+  cursor: pointer;
+}
+.profile-options input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.profile-options span {
+  width: clamp(44px, 13vw, 52px);
+  height: clamp(44px, 13vw, 52px);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  pointer-events: none;
+}
+.profile-options input:focus-visible + span {
+  outline: 3px solid var(--teal-dark);
+  outline-offset: 3px;
+}
+.profile-options input:checked + span {
+  border-color: var(--teal-dark);
+}
+.profile-options .avatar-check {
+  display: none;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 1px;
+  background: var(--teal-dark);
+  color: white;
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.profile-options input:checked + span .avatar-check {
+  display: block;
+}
+:root [data-avatar='person'] {
+  color: #296855;
+  background: #e3f1ec;
+}
+:root [data-avatar='car'] {
+  color: #1d6277;
+  background: #def0f7;
+}
+:root [data-avatar='mountain'] {
+  color: #466733;
+  background: #e7f3d8;
+}
+:root [data-avatar='camera'] {
+  color: #694779;
+  background: #f1e7f8;
+}
+:root [data-avatar='coffee'] {
+  color: #8a4f28;
+  background: #ffebd8;
+}
+.profile-hero .profile-avatar {
+  position: relative;
+  border-width: 3px;
+}
+.profile-hero > div {
+  min-width: 0;
+}
+.profile-hero .profile-edit-mark {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--teal-dark);
+  color: white;
+  width: 26px;
+  height: 26px;
+}
+.profile-hero .profile-edit-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-align: left;
+  color: var(--teal-dark);
+  font-size: var(--body-size);
+  font-weight: 600;
+}
+.profile-screen .profile-hero p:last-child {
+  color: #496760;
+  margin-top: 0;
+  font-size: var(--body-size);
+}
+.hobbies-onboarding .profile-setup {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--teal-dark);
+  font-size: var(--body-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hobbies-onboarding .onboarding-label {
+  white-space: nowrap;
+}
+.profile-setup > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+@media (max-width: 350px) {
+  .hobbies-onboarding .onboarding-header {
+    padding-inline: 8px;
+    gap: 2px;
+  }
+  .hobbies-onboarding .onboarding-label {
+    font-size: 14px;
+  }
+  .hobbies-onboarding .profile-setup {
+    font-size: 14px;
+  }
+}
+.large-text .hobbies-onboarding .onboarding-label {
+  display: none;
+}
+.profile-quick-save {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: var(--body-size);
+  font-weight: 650;
+  color: var(--teal-dark);
+}

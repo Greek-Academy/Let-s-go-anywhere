@@ -17,6 +17,7 @@ export interface ProviderReport {
   model: string
   state: 'completed' | 'failed'
   count: number
+  supplemented?: true
   omitted: number
   elapsedMs: number
   usage: {
@@ -67,7 +68,7 @@ export function decodeRecommendations(value: unknown): Recommendation[] {
     }
   })
 }
-export function decodeReports(value: unknown): ProviderReport[] {
+export function decodeReports(value: unknown, braveDrive = false): ProviderReport[] {
   if (
     !Array.isArray(value) ||
     !(
@@ -79,6 +80,9 @@ export function decodeReports(value: unknown): ProviderReport[] {
   const providers = new Set()
   return value.map((entry) => {
     const r = obj(entry)
+    const supplemented = braveDrive && r.provider === 'gemini' && r.supplemented === true
+    const limit =
+      r.provider === 'gemini' ? providerCandidateLimits.gemini * (supplemented ? 2 : 1) : 10
     if (
       !Object.hasOwn(providerNames, String(r.provider)) ||
       providers.has(r.provider) ||
@@ -87,13 +91,9 @@ export function decodeReports(value: unknown): ProviderReport[] {
       r.model.length > 80 ||
       !r.model ||
       ![r.count, r.omitted].every(
-        (n) =>
-          Number.isInteger(n) &&
-          Number(n) >= 0 &&
-          Number(n) <= (r.provider === 'gemini' ? providerCandidateLimits.gemini : 10),
+        (n) => Number.isInteger(n) && Number(n) >= 0 && Number(n) <= limit,
       ) ||
-      Number(r.count) + Number(r.omitted) >
-        (r.provider === 'gemini' ? providerCandidateLimits.gemini : 10) ||
+      Number(r.count) + Number(r.omitted) > limit ||
       !Number.isSafeInteger(r.elapsedMs) ||
       Number(r.elapsedMs) < 0 ||
       (r.error !== null && (typeof r.error !== 'string' || r.error.length > 500)) ||
@@ -129,6 +129,7 @@ export function decodeReports(value: unknown): ProviderReport[] {
       model: r.model,
       state: r.state as ProviderReport['state'],
       count: Number(r.count),
+      ...(supplemented ? { supplemented: true as const } : {}),
       omitted: Number(r.omitted),
       elapsedMs: Number(r.elapsedMs),
       error: r.error as string | null,

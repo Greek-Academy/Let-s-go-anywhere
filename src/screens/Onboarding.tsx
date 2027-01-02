@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, ArrowRight, KeyRound, LocateFixed, MailCheck, TrainFront } from 'lucide-react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { HobbyChoices, MoodChoices } from '../components/DriveSearchControls'
+import { editableIdentity, profileIcon, ProfileIdentityFields } from '../components/ProfileIdentity'
 import { BottomSheet, Brand, IconButton, PrimaryButton } from '../components/ui'
 import { railStation } from '../domain/railStations'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
@@ -102,7 +103,9 @@ export function Onboarding() {
   const location = useLocation()
   const { state, update } = useApp()
   const { needsParticipation, loading } = useWebSearch()
-  const [sheet, setSheet] = useState<'station' | 'privacy' | null>(null)
+  const [sheet, setSheet] = useState<'station' | 'privacy' | 'profile' | null>(null)
+  const [identity, setIdentity] = useState(() => editableIdentity(state.profile))
+  const Avatar = profileIcon(state.profile.avatar)
   const { interests } = state.profile
   const { activities } = state.driveChoices
   const [moodOpen, setMoodOpen] = useState(activities.length > 0)
@@ -129,7 +132,20 @@ export function Onboarding() {
               : navigate('/welcome')
           }
         />
-        <span className="onboarding-label">趣味の設定</span>
+        <span className="onboarding-label">初期設定</span>
+        <button
+          className="profile-setup"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setIdentity(editableIdentity(state.profile))
+            setSheet('profile')
+          }}
+        >
+          <span data-avatar={state.profile.avatar ?? 'person'}>
+            <Avatar size={18} />
+          </span>
+          名前とアイコン（任意）
+        </button>
       </div>
       <div className="onboarding-content">
         <h1>好きなことはありますか？</h1>
@@ -189,6 +205,23 @@ export function Onboarding() {
           位置情報の使い方を見る
         </button>
       </div>
+      {sheet === 'profile' && (
+        <BottomSheet title="名前とアイコン" onClose={() => setSheet(null)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              update((s) => ({
+                ...s,
+                profile: { ...s.profile, ...identity, name: identity.name.trim() },
+              }))
+              setSheet(null)
+            }}
+          >
+            <ProfileIdentityFields value={identity} onChange={setIdentity} />
+            <PrimaryButton type="submit">設定して戻る</PrimaryButton>
+          </form>
+        </BottomSheet>
+      )}
       {sheet === 'station' && (
         <StartingStationSheet onClose={() => setSheet(null)} onSearch={finish} />
       )}

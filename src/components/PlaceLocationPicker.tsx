@@ -112,7 +112,7 @@ export function PlaceLocationPicker({
           <p className="notice">サンプル・確認用画面では実在する場所の位置を検索しません。</p>
         )}
         <p className="small muted">
-          検索した施設名・所在地をOpenStreetMapの検索サービスに送信します。検索ボタンを押すまで通信しません。
+          ここで入力した施設名と所在地は、検索するときにOpenStreetMapに送信します。
         </p>
         {phase === 'edited' && (
           <p role="status" className="notice">

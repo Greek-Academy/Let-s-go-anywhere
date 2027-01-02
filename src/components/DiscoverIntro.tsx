@@ -34,7 +34,7 @@ export function DiscoverIntro() {
       </h2>
       {personal ? (
         <p className="drive-results-caption">
-          「行きたい」と行った場所・評価をもとに、ご飯や次のお出かけ先を探します。
+          保存した場所や訪れた場所、星の評価をもとに、お店やお出かけ先をおすすめします。
         </p>
       ) : drive ? (
         <p className="drive-results-distance">
@@ -44,7 +44,7 @@ export function DiscoverIntro() {
           </span>
         </p>
       ) : (
-        <p className="drive-results-caption">出発地や希望を選んで、次の行き先を見つけましょう。</p>
+        <p className="drive-results-caption">出発地を選び、趣味や気分で行き先を探せます。</p>
       )}
     </header>
   )

@@ -45,32 +45,44 @@ export function personalRepository(db: Firestore, uid: string) {
         fail,
       )
     },
-    async apply(change: PersonalChange, active: () => boolean): Promise<PersonalRecord> {
-      const target = doc(ref, await documentKey(change.key))
+    async apply(changes: PersonalChange[], active: () => boolean): Promise<PersonalRecord[]> {
+      if (
+        changes.length < 1 ||
+        changes.length > 2 ||
+        new Set(changes.map((c) => c.key)).size !== changes.length
+      )
+        throw new Error('送信待ちデータが不正です。')
+      const targets = await Promise.all(
+        changes.map(async (c) => doc(ref, await documentKey(c.key))),
+      )
       return runTransaction(db, async (transaction) => {
         if (!active()) throw new Error('アカウントが変更されました。')
-        const snapshot = await transaction.get(target)
-        const previous = snapshot.exists() ? (snapshot.data() as PersonalRecord) : null
-        if (previous?.mutationId === change.id) return previous
-        if (
-          change.predecessor
-            ? previous?.mutationId !== change.predecessor
-            : (previous?.revision ?? 0) !== change.revision
-        )
-          throw new SyncConflict()
-        const next = {
-          revision: (previous?.revision ?? 0) + 1,
-          mutationId: change.id,
-          value: change.value,
-        }
+        // Read both revisions before writing either side of a move.
+        const snapshots = await Promise.all(targets.map((target) => transaction.get(target)))
         if (!active()) throw new Error('アカウントが変更されました。')
-        transaction.set(target, {
-          ...next,
-          schemaVersion: 1,
-          key: change.key,
-          updatedAt: serverTimestamp(),
+        return changes.map((change, i) => {
+          const snapshot = snapshots[i]
+          const previous = snapshot.exists() ? (snapshot.data() as PersonalRecord) : null
+          if (previous?.mutationId === change.id) return previous
+          if (
+            change.predecessor
+              ? previous?.mutationId !== change.predecessor
+              : (previous?.revision ?? 0) !== change.revision
+          )
+            throw new SyncConflict()
+          const next = {
+            revision: (previous?.revision ?? 0) + 1,
+            mutationId: change.id,
+            value: change.value,
+          }
+          transaction.set(targets[i], {
+            ...next,
+            schemaVersion: 1,
+            key: change.key,
+            updatedAt: serverTimestamp(),
+          })
+          return next
         })
-        return next
       })
     },
   }

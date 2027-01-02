@@ -45,6 +45,7 @@ export interface AppState {
   /** Retired learning records remain in device storage; no active lesson UI. */
   learned: string[]
   learningDates: Record<string, string>
+  /** Retained only to preserve existing answers on older devices. */
   quiz: {
     experience: string
     concerns: string[]

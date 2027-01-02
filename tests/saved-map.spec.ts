@@ -185,7 +185,7 @@ test('saved link details coexist with the places and public lists entrance witho
   await expect(page.getByRole('dialog').getByLabel('場所の名前')).toBeVisible()
   await page.getByRole('dialog').getByRole('tab', { name: 'みんなのリスト' }).click()
   await expect(
-    page.getByText('この確認用画面では公開リストに接続していません。', { exact: false }),
+    page.getByText('この画面では、みんなのリストを利用できません。', { exact: false }),
   ).toBeVisible()
   await page.getByRole('navigation').getByRole('button', { name: '地図で見る' }).click()
   await count(page, 3)

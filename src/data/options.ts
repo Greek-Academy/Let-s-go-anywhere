@@ -28,12 +28,3 @@ export const userProfile: UserProfile = {
   companion: '',
   interests: [],
 }
-
-export const scenarios = ['駐車', '車線変更', '高速道路', '夜間', '一般道']
-
-export const experiences = [
-  '免許取得後、ほとんど運転していない',
-  '以前は運転していたが、今はしていない',
-  'ときどき運転している',
-  'まだ整理できていない',
-]

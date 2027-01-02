@@ -11,6 +11,9 @@
   background: var(--teal);
   color: white;
 }
+.public-list-search {
+  margin-bottom: 16px;
+}
 .public-list-card {
   margin: 16px 0;
   padding: 16px;
@@ -39,6 +42,9 @@
   display: grid;
   gap: 8px;
   margin: 16px 0;
+}
+.public-list-actions > .button {
+  margin: 0;
 }
 .public-list-description {
   white-space: pre-wrap;

@@ -3,7 +3,9 @@ import {
   REST_STOP_MAX_SECONDS,
   restStopTargets,
   decodeRestStopResult,
+  excludesPassengerCars,
 } from '../../src/domain/restStops.ts'
+import { fetchPlacePhoto } from './ratings.mjs'
 import { validateRouteQuery } from './route-comparison.mjs'
 import { railStation } from '../../src/domain/railStations.ts'
 import { PilotError } from '../spot-research/core.mjs'
@@ -23,7 +25,7 @@ const PLACES = 'https://places.googleapis.com/v1/places:searchNearby'
 const ROUTE_FIELDS =
   'routes.description,routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.endLocation,routes.legs.steps.staticDuration,routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.navigationInstruction.maneuver'
 const PLACE_FIELDS =
-  'places.id,places.displayName,places.location,places.types,places.businessStatus,places.attributions'
+  'places.id,places.displayName,places.location,places.types,places.businessStatus,places.attributions,places.photos'
 const clean = (s, max = 200) =>
   typeof s === 'string' && s.trim() && s.length <= max && !/[\u0000-\u001f\u007f]/u.test(s)
     ? s.trim()
@@ -161,6 +163,7 @@ export async function findRestStops(
       502,
     )
   }
+  const photoByPlace = new Map()
   const findSlot = async (targetSeconds) => {
     const empty = { targetSeconds, status: 'none', stop: null }
     let failed = false
@@ -186,6 +189,7 @@ export async function findRestStops(
           if (
             !clean(place.id) ||
             !clean(place.displayName?.text) ||
+            excludesPassengerCars(place.displayName.text) ||
             place.businessStatus !== 'OPERATIONAL' ||
             !Array.isArray(place.types)
           )
@@ -249,6 +253,8 @@ export async function findRestStops(
           maps.searchParams.set('api', '1')
           maps.searchParams.set('query', place.name)
           maps.searchParams.set('query_place_id', place.id)
+          if (Array.isArray(place.photos) && place.photos.length)
+            photoByPlace.set(place.id, place.photos[0])
           return {
             targetSeconds,
             status: 'found',
@@ -297,6 +303,26 @@ export async function findRestStops(
       ids.add(slot.stop.id)
       previous = slot.stop.fromOriginSeconds
     }
+  }
+  // Only request media for accepted, distinct stops, within one shared budget.
+  const stops = result.slots.flatMap(({ stop }) =>
+    stop && photoByPlace.has(stop.id) ? [stop] : [],
+  )
+  if (stops.length) {
+    const options = {
+      apiKey: placesApiKey,
+      fetcher,
+      signal: AbortSignal.any([deadline, AbortSignal.timeout(5000)]),
+    }
+    let next = 0
+    await Promise.all(
+      Array.from({ length: Math.min(4, stops.length) }, async () => {
+        while (next < stops.length && !options.signal.aborted) {
+          const stop = stops[next++]
+          stop.googlePhoto = await fetchPlacePhoto(stop, photoByPlace.get(stop.id), options)
+        }
+      }),
+    )
   }
   return decodeRestStopResult(result)
 }

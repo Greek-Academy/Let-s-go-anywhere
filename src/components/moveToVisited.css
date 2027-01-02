@@ -1,0 +1,39 @@
+.wishlist-screen .saved-destination-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0 12px;
+  margin: 6px 13px;
+}
+.wishlist-screen .saved-destination-actions .button,
+.wishlist-screen .saved-outing .move-to-visited {
+  font-size: var(--body-size);
+  color: var(--teal-dark);
+  padding: 6px 0;
+  margin: 0;
+  min-height: 44px;
+  width: auto;
+  gap: 6px;
+  line-height: 1.5;
+  justify-content: flex-start;
+}
+.wishlist-screen .saved-destination-actions .move-to-visited {
+  flex: 1 0 auto;
+  justify-content: center;
+  border-radius: 12px;
+  background: #e5f4ed;
+  padding-inline: 8px;
+}
+.wishlist-screen .saved-outing .move-to-visited {
+  margin-top: 6px;
+}
+.wishlist-screen .saved-list > .saved-outing .icon-button {
+  top: 0;
+  bottom: auto;
+}
+@media (max-width: 355px) {
+  .wishlist-screen .saved-destination-actions .button {
+    width: 100%;
+    justify-content: center;
+  }
+}

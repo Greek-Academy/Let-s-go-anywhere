@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { Page, APIRequestContext } from '@playwright/test'
-import { data, stamp, position } from '../../tests/helpers/savedMap'
+import { data, stamp, position, spot } from '../../tests/helpers/savedMap'
+import type { PersonalCache } from '../../src/firebase/personal/model'
 import { createInitialState } from '../../src/state/model'
 const password = 'Sync-only-test-123!'
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
@@ -156,6 +157,84 @@ test('migrates once, syncs stars and independent deletes across sessions, retain
   await expect(page.getByRole('button', { name: '検証施設1を保存解除', exact: true })).toBeVisible()
   await second.close()
 })
+test('「行ったところへ移動」と取り消しは保存・訪問の両方を同じ変更として同期する', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  const email = await account(request)
+  const state = createInitialState()
+  state.onboarded = true
+  const place = spot(1)
+  state.savedWebSpots = [place]
+  state.placeLocations = [{ recordKey: 'web_' + place.id, location: position(1) }]
+  await page.addInitScript(
+    (s) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(s)),
+    state,
+  )
+  await login(page, email)
+  await enable(page)
+  await tab(page, '行きたい')
+
+  const second = await browser.newContext({ baseURL })
+  await second.route(/https:\/\/(identitytoolkit|securetoken|firestore)\.googleapis\.com/, (r) =>
+    r.abort(),
+  )
+  const b = await second.newPage()
+  await seed(b, false)
+  await login(b, email)
+  await enable(b, false)
+  await tab(b, '行きたい')
+  await second.setOffline(true)
+  await b.getByRole('button', { name: '行ったところへ移動', exact: true }).click()
+  await expect.poll(async () => (await cache(b)).pending.length).toBe(2)
+
+  // Only acknowledged records in the persistent account cache count, not the optimistic UI.
+  const pair = async () => {
+    const { records, pending }: PersonalCache = await cache(page)
+    const entries = Object.entries(records)
+    const saved = entries.find(([key]) => key.startsWith('saved:'))?.[1]
+    const visited = entries.find(([key]) => key.startsWith('visited:'))?.[1]
+    return {
+      pending: pending.length,
+      together: !!saved?.mutationId && saved.mutationId === visited?.mutationId,
+      saved: saved?.value,
+      visited: visited?.value,
+    }
+  }
+  const expected = { id: place.id, location: { sourceId: 'node/1' } }
+  const move = page.getByRole('button', { name: '行ったところへ移動', exact: true })
+  await move.click()
+  await expect.poll(pair).toMatchObject({
+    pending: 0,
+    together: true,
+    saved: null,
+    visited: { ...expected, kind: 'visited', recordedAt: expect.any(String) },
+  })
+  await page.getByRole('button', { name: '元に戻す', exact: true }).click()
+  await expect.poll(pair).toMatchObject({
+    pending: 0,
+    together: true,
+    saved: { ...expected, kind: 'saved' },
+    visited: null,
+  })
+  await expect(move).toBeVisible()
+
+  // This device has a stale offline move. Choosing the server's undo must discard
+  // both edits and keep the original wishlist entry.
+  await second.setOffline(false)
+  await b.getByRole('button', { name: '同期を確認してください', exact: true }).click()
+  await expect(b.getByText(/移動前と移動後の記録/)).toBeVisible()
+  await b.getByRole('button', { name: 'クラウドの内容を使う', exact: true }).click()
+  await expect.poll(async () => (await cache(b)).pending.length).toBe(0)
+  await tab(b, '行きたい')
+  await expect(b.getByRole('button', { name: '行ったところへ移動', exact: true })).toBeVisible()
+  await tab(b, '行ったところ')
+  await expect(row(b)).toHaveCount(0)
+  await second.close()
+})
+
 test('offline changes survive reload; a conflicting star edit requires a choice; old changes do not resurrect deletion', async ({
   page,
   browser,

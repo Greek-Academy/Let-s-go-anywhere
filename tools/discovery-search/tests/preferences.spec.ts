@@ -71,7 +71,7 @@ async function expectIntroAboveTabs(page: Page, personal = false) {
   )
   if (personal) {
     await expect(page.locator('.drive-results-caption')).toContainText(
-      '「行きたい」と行った場所・評価',
+      '保存した場所や訪れた場所、星の評価',
     )
     await expect(page.locator('.drive-results-distance')).toHaveCount(0)
   }
@@ -128,12 +128,12 @@ test('tabs separate ordinary search from balanced personal results and retain de
   await switchTab(page)
   await expect(page.getByRole('tabpanel', { name: '通常検索', exact: true })).toBeHidden()
   await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toBeHidden()
-  await expect(panel(page).locator('.web-spot-card')).toHaveCount(6)
+  await expect(panel(page).locator('.web-spot-card')).toHaveCount(10)
   await expectIntroAboveTabs(page, true)
   for (const group of ['ご飯・カフェ', 'お出かけスポット'])
     await expect(
       panel(page).getByRole('region', { name: group, exact: true }).locator('.web-spot-card'),
-    ).toHaveCount(3)
+    ).toHaveCount(5)
   if (process.env.DRIVEPLUS_CAPTURE_TABS && info.project.name === 'mobile') {
     await page.screenshot({ path: 'docs/reviews/discovery-tabs/personal.png' })
     await panel(page)
@@ -165,7 +165,7 @@ test('tabs separate ordinary search from balanced personal results and retain de
   expect(JSON.stringify(queries[1])).not.toMatch(
     /履歴用|音楽|recordedAt|rating|sourceUrl|savedWebSpots/,
   )
-  await expect(panel(page).locator('.personal-recommendation-label')).toHaveCount(6)
+  await expect(panel(page).locator('.personal-recommendation-label')).toHaveCount(10)
   await page.setViewportSize({ width: 320, height: 568 })
   await expectIntroAboveTabs(page, true)
   expect(await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
@@ -227,7 +227,7 @@ test('no history sends only ordinary search; liking or editing hobbies waits unt
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
   await completed(page)
   await switchTab(page)
-  await expect(panel(page).locator('.web-spot-card')).toHaveCount(6)
+  await expect(panel(page).locator('.web-spot-card')).toHaveCount(10)
   await switchTab(page, '通常検索')
   expect(queries).toHaveLength(3)
   expect(queries[1].theme).toBe('音楽を楽しみたい')
@@ -431,7 +431,7 @@ test('one-sided and partial-failure results explain the missing group without fi
     panel(page)
       .getByRole('region', { name: 'ご飯・カフェ', exact: true })
       .locator('.web-spot-card'),
-  ).toHaveCount(3)
+  ).toHaveCount(5)
   const places = panel(page).getByRole('region', { name: 'お出かけスポット', exact: true })
   await expect(places.locator('.web-spot-card')).toHaveCount(0)
   await expect(places).toContainText('候補が見つかりませんでした')
@@ -470,7 +470,7 @@ test('personal candidates can be hidden, undone and restored without extra searc
   const ordinaryTitles = await normalCards(page).locator('h3').allTextContents()
   await switchTab(page)
   const cards = panel(page).locator('.web-spot-card')
-  await expect(cards).toHaveCount(6)
+  await expect(cards).toHaveCount(10)
   const titles = await cards.locator('h3').allTextContents()
   const history = await page.evaluate(() => {
     const { savedWebSpots, visitedPlaces } = JSON.parse(localStorage.getItem('driveplus.mock.v1')!)
@@ -481,12 +481,12 @@ test('personal candidates can be hidden, undone and restored without extra searc
       .getByRole('button', { name: `${name}を今後表示しない`, exact: true })
       .click()
   await hide(titles[0])
-  await expect(cards).toHaveCount(5)
+  await expect(cards).toHaveCount(titles.length - 1)
   await page.getByRole('button', { name: '元に戻す', exact: true }).click()
-  await expect(cards).toHaveCount(6)
+  await expect(cards).toHaveCount(10)
   for (const [index, name] of titles.entries()) {
     await hide(name)
-    await expect(cards).toHaveCount(5 - index)
+    await expect(cards).toHaveCount(titles.length - index - 1)
     await page.getByRole('button', { name: '通知を閉じる', exact: true }).click()
   }
   await expect(
@@ -497,7 +497,7 @@ test('personal candidates can be hidden, undone and restored without extra searc
   expect(await normalCards(page).locator('h3').allTextContents()).toEqual(ordinaryTitles)
   await switchTab(page)
   await page.getByRole('button', { name: '非表示にしたスポットを見る', exact: true }).click()
-  await expect(page.locator('.hidden-spots-list li')).toHaveCount(6)
+  await expect(page.locator('.hidden-spots-list li')).toHaveCount(titles.length)
   await page.getByRole('button', { name: `${titles[0]}を再び候補に表示する`, exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name: '見つける', exact: true }).click()
   await expect(cards).toHaveCount(1)
@@ -511,7 +511,7 @@ test('personal candidates can be hidden, undone and restored without extra searc
   const state = await page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!))
   expect(state.savedWebSpots).toEqual(history.savedWebSpots)
   expect(state.visitedPlaces).toEqual(history.visitedPlaces)
-  expect(state.hiddenWebSpots).toHaveLength(5)
+  expect(state.hiddenWebSpots).toHaveLength(titles.length - 1)
   expect(queries).toHaveLength(4)
   expect(JSON.stringify(queries)).not.toMatch(/hiddenWebSpots|hiddenEvents/)
 })
@@ -548,7 +548,7 @@ for (const departure of ['現在地', '新宿駅']) {
       await panel(page)
         .getByRole('button', { name: departure + 'からおすすめを探す' })
         .click()
-      await expect(panel(page).locator('.web-spot-card')).toHaveCount(6)
+      await expect(panel(page).locator('.web-spot-card')).toHaveCount(10)
       expect(requests).toHaveLength(3)
       for (const request of requests) {
         if (departure === '新宿駅') expect(request.stationId).toBe('1130208')

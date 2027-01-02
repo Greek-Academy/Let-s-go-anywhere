@@ -1,22 +1,6 @@
 .drive-preparation {
   margin-block: 12px;
 }
-.drive-preparation .drive-check {
-  margin-top: 12px;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--mint);
-}
-.drive-preparation .drive-check h3 {
-  margin: 0 0 8px;
-  color: var(--teal-dark);
-  font-weight: 600;
-  font-size: var(--body-size);
-}
 .drive-preparation .drive-note {
-  margin-top: 12px;
   min-height: 44px;
-}
-.drive-preparation .body-copy {
-  margin: 0 0 12px;
 }

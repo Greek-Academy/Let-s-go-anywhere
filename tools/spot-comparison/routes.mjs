@@ -1,3 +1,4 @@
+import { samePlace } from '../../src/domain/placeIdentity.ts'
 import { durationRange } from '../../src/domain/driveSearch.ts'
 import { balanceHobbyCandidates, searchHobbies } from '../../src/domain/hobbyBalance.ts'
 import { railStation } from '../../src/domain/railStations.ts'
@@ -5,19 +6,35 @@ import { balancePreferenceCandidates } from '../../src/domain/preferenceBalance.
 import { PREFERENCE_PURPOSE } from '../../src/domain/preferenceQuery.ts'
 
 const ENDPOINT = 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix'
-/** One bounded request per explicit search. No route geometry, logs, retries or stored response. */
+/** At most one bounded matrix per batch. No geometry, retries or persistent storage. */
 export async function addDrivingTimes(
   spots,
   query,
-  { apiKey = '', demo = false, fetcher = fetch, now = Date.now, candidateLimit = 20 } = {},
+  {
+    apiKey = '',
+    demo = false,
+    fetcher = fetch,
+    now = Date.now,
+    candidateLimit = 20,
+    routeChecks,
+  } = {},
 ) {
   if (!query.drive) return { spots, excluded: 0 }
   if (!Number.isSafeInteger(candidateLimit) || candidateLimit < 1 || candidateLimit > 50)
     throw new Error('Invalid routing candidate limit')
-  const candidates =
-    query.purpose === PREFERENCE_PURPOSE
-      ? balancePreferenceCandidates(spots, Math.ceil(candidateLimit / 2)).slice(0, candidateLimit)
-      : spots.slice(0, candidateLimit)
+  // Only the place identity and route are shared between batches. Attach the
+  // latest approved evidence to previously checked routes, even if too far away.
+  const retained = []
+  const pending = []
+  for (const spot of spots) {
+    const known = routeChecks?.find((entry) => samePlace(spot, entry))
+    if (known) retained.push({ ...spot, travel: known.travel })
+    else pending.push(spot)
+  }
+  const personal = query.purpose === PREFERENCE_PURPOSE
+  const candidates = personal
+    ? balancePreferenceCandidates(pending, Math.ceil(candidateLimit / 2)).slice(0, candidateLimit)
+    : pending.slice(0, candidateLimit)
   const [min, max] = durationRange(query.drive.duration)
   const checkedAt = new Date(now()).toISOString()
   const expiresAt = new Date(Date.parse(checkedAt) + 600000).toISOString()
@@ -108,23 +125,23 @@ export async function addDrivingTimes(
       }
     }
   }
-  let excluded = 0
-  const withTimes = candidates.flatMap((spot, i) => {
-    const time = travel[i]
-    if (
-      time.status !== 'unconfirmed' &&
-      (time.durationSeconds < min * 60 || time.durationSeconds > max * 60)
-    ) {
-      excluded++
-      return []
-    }
-    return [{ ...spot, travel: time }]
-  })
+  const fresh = candidates.map((spot, i) => ({ ...spot, travel: travel[i] }))
+  routeChecks?.push(...fresh)
+  const withinRange = ({ travel: time }) =>
+    time.status === 'unconfirmed' ||
+    (time.durationSeconds >= min * 60 && time.durationSeconds <= max * 60)
+  const prior = retained.filter(withinRange)
+  const added = fresh.filter(withinRange)
+  // Fill only the remaining slots for ordinary searches. Personal searches have
+  // one shared allowance for each category across both batches.
+  const hobbies = searchHobbies(query.drive)
   return {
-    spots:
-      query.purpose === PREFERENCE_PURPOSE
-        ? balancePreferenceCandidates(withTimes, 5)
-        : balanceHobbyCandidates(withTimes, searchHobbies(query.drive)),
-    excluded,
+    spots: personal
+      ? balancePreferenceCandidates([...prior, ...added], 5)
+      : [
+          ...balanceHobbyCandidates(prior, hobbies),
+          ...balanceHobbyCandidates(added, hobbies),
+        ].slice(0, 10),
+    excluded: retained.length + fresh.length - prior.length - added.length,
   }
 }

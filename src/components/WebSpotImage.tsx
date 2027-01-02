@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { SpotIllustration } from './SpotIllustration'
 import { spotIllustrationKind } from '../data/spotIllustrations'
-import { decodeSearchPlacePhoto } from '../domain/placePhoto'
+import { decodeSearchPlacePhoto, type PlacePhoto } from '../domain/placePhoto'
 import type { WebSpot } from '../domain/webSearch'
 
 export function WebSpotImage({
@@ -70,30 +70,36 @@ export function WebSpotImage({
         />,
         'web-spot-photo-open',
       )}
-      <span className="web-spot-photo-credit">
-        <span translate="no" className="web-spot-photo-google">
-          Google Maps
-        </span>
-        {photo.authors.map((author, index) => (
-          <a
-            key={`${author.url}-${index}`}
-            href={author.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            referrerPolicy="no-referrer"
-          >
-            {author.name}
-          </a>
-        ))}
+      <PhotoCredit photo={photo} />
+    </span>
+  )
+}
+
+export function PhotoCredit({ photo }: { photo: PlacePhoto }) {
+  return (
+    <span className="web-spot-photo-credit">
+      <span translate="no" className="web-spot-photo-google">
+        Google Maps
+      </span>
+      {photo.authors.map((author, index) => (
         <a
-          href={photo.sourceUrl}
+          key={`${author.url}-${index}`}
+          href={author.url}
           target="_blank"
           rel="noopener noreferrer"
           referrerPolicy="no-referrer"
         >
-          写真の出典
+          {author.name}
         </a>
-      </span>
+      ))}
+      <a
+        href={photo.sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerPolicy="no-referrer"
+      >
+        写真の出典
+      </a>
     </span>
   )
 }

@@ -269,3 +269,66 @@ test('保存した順で並べ替え、絞り込み中に誤って外した場�
   await expect(page.locator('.spot-expiry')).not.toContainText('過ぎたため')
   await expect(page.getByRole('button', { name: '同じ条件で探し直す' })).toHaveCount(0)
 })
+
+test('詳細を開いた時だけ追加の写真を読み込み、スワイプ・拡大・矢印で切り替えて出典を表示する', async ({
+  page,
+}) => {
+  const result = await fixture()
+  const spot = result.spots[0]
+  spot.googlePhoto.hasMore = true
+  const photos = [2, 3].map((i) => ({
+    ...spot.googlePhoto,
+    imageUrl: spot.googlePhoto.imageUrl + i,
+    sourceUrl: spot.googlePhoto.sourceUrl + i,
+    authors: [{ name: '撮影者' + i, url: 'https://www.google.com/maps/contrib/' + i }],
+  }))
+  const requests: unknown[] = []
+  await page.route('**/api/spot-search/detail-photos', (r) => {
+    requests.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: { photos: [spot.googlePhoto, ...photos, { ...photos[0], imageUrl: 'data:malformed' }] },
+    })
+  })
+  await enter(page, result)
+  expect(requests).toHaveLength(0)
+  await page.getByRole('button', { name: spot.name + 'の詳細を見る' }).click()
+  const hero = page.locator('.detail-hero')
+  await expect(hero.getByText('1 / 3')).toBeVisible()
+  expect(requests).toEqual([{ name: spot.name, area: spot.area, hasCover: true }])
+  const picture = hero.getByRole('button', { name: spot.name + 'の写真を拡大' })
+  await picture.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('1 / 3')).toBeVisible()
+  await dialog.getByRole('button', { name: '次の写真' }).click()
+  await expect(dialog.getByText('2 / 3')).toBeVisible()
+  await expect(dialog.getByRole('link', { name: '撮影者2' })).toHaveAttribute(
+    'href',
+    photos[0].authors[0].url,
+  )
+  await expect(dialog.getByRole('link', { name: '写真の出典' })).toHaveAttribute(
+    'href',
+    photos[0].sourceUrl,
+  )
+  await dialog.getByRole('button', { name: '前の写真' }).click()
+  await expect(dialog.getByText('1 / 3')).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await expect(dialog.getByText('3 / 3')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(hero.getByText('3 / 3')).toBeVisible()
+  const bounds = (await picture.boundingBox())!
+  await page.mouse.move(bounds.x + bounds.width / 2 + 55, bounds.y + 74)
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + bounds.width / 2 - 55, bounds.y + 75, { steps: 4 })
+  await page.mouse.up()
+  await expect(hero.getByText('1 / 3')).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  await page
+    .locator('.detail-body')
+    .getByRole('button', { name: '行きたいに保存', exact: true })
+    .click()
+  expect(requests).toHaveLength(1)
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toMatch(
+    /googleusercontent|photoviewer|撮影者2/,
+  )
+})

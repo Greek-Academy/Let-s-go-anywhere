@@ -222,7 +222,7 @@ function Explore({ available, active = true }: { available: boolean; active?: bo
           active && <ListSearch input={listInput} setInput={setListInput} />
         ) : (
           <p className="notice">
-            この確認用画面では公開リストに接続していません。場所の検索は「場所」から利用できます。
+            この画面では、みんなのリストを利用できません。「場所」に戻ると、行き先を名前で探せます。
           </p>
         )
       ) : (
@@ -287,6 +287,7 @@ function ListSearch({ input, setInput }: { input: string; setInput: (value: stri
     <>
       <p className="body-copy">季節やテーマから、誰かの「行きたい」を見つけよう。</p>
       <form
+        className="public-list-search"
         onSubmit={(e) => {
           e.preventDefault()
           setAfter(null)
@@ -420,8 +421,8 @@ function NeedLogin({ text }: { text: string }) {
 function Bookmarks() {
   const { uid, bookmarks, relationsReady, relationError } = useLists()
   return (
-    <Page title="みんなから保存したリスト">
-      <h1>みんなから保存したリスト</h1>
+    <Page title="保存したリスト">
+      <h1>保存したリスト</h1>
       <p className="body-copy">作成者が更新すると、ここからも最新の内容を確認できます。</p>
       {!uid ? (
         <NeedLogin text="リストの保存はログインして利用できます。" />

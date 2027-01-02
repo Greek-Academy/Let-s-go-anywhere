@@ -258,7 +258,7 @@ export function ShareCandidateSheet({
     <BottomSheet title="共有する内容を確認" onClose={onClose}>
       <DemoNotice switcher={false} />
       <p className="body-copy">
-        選んだ候補と、ここで書く共有メモだけを追加します。自分用メモ・チェックの回答・運転の不安は含めません。
+        共有するのは選んだ候補と、ここで書く共有メモだけです。自分用メモは共有されません。
       </p>
       <CandidatePreview candidate={candidate} photo={false} />
       <p className="small muted">

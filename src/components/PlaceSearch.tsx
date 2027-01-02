@@ -136,7 +136,7 @@ export function PlaceSearch({
               return
             }
             update((s) => setPlaceCategories(saveWebPlace(s, selected), selected, categories))
-            toast('カテゴリーと一緒に行きたいに保存しました')
+            toast('「行きたい」に保存しました')
             onClose()
           }}
         >
@@ -165,12 +165,12 @@ export function PlaceSearch({
       )}
       <p className="body-copy">
         {purpose === 'visited'
-          ? '場所の名前で探して、所在地を確かめて追加できます。「いいね」していない場所も選べます。'
-          : '場所の名前で探して、所在地とカテゴリーを確かめて「行きたい」に保存できます。訪問記録には追加しません。'}
+          ? '訪れた場所の名前を入力し、検索結果から選んで記録しましょう。「行きたい」にない場所も追加できます。'
+          : '名前で検索して「行きたい」に保存できます。'}
       </p>
       {needsParticipation && (
         <p className="notice">
-          場所の検索にはログイン、メール確認と参加コードが必要です。入力した場所名は参加画面から戻るまで残ります。
+          場所の検索にはログイン、メール確認と参加コードが必要です。ここに戻ると、入力した場所名から検索を続けられます。
         </p>
       )}
       <form
@@ -205,7 +205,7 @@ export function PlaceSearch({
       {memoryOnly && <p className="notice">この確認用画面では場所検索を利用できません。</p>}
       {loading && (
         <p role="status" className="small muted">
-          名前と所在地を調べています。少しお待ちください。
+          場所の名前と住所を調べています。
         </p>
       )}
       {error && (
@@ -224,13 +224,11 @@ export function PlaceSearch({
             「{result.query.theme}」の検索結果：{result.spots.length}件
           </p>
           {result.reports?.some((report) => report.state === 'failed') && (
-            <p className="notice">
-              一部の検索を完了できませんでした。取得できた候補を表示しています。
-            </p>
+            <p className="notice">一部の検索に失敗しました。見つかった場所だけを表示しています。</p>
           )}
           {result.spots.length === 0 && (
             <p className="body-copy">
-              場所が見つかりませんでした。正式名称や市区町村名を加えて検索してください。
+              場所が見つかりませんでした。正式な名前で探すか、市区町村名を加えてみてください。
             </p>
           )}
           {result.spots.map((spot) => {

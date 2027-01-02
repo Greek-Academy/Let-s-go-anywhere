@@ -66,6 +66,8 @@ function fixture(options = {}) {
         users: [{ localId: claims.sub, emailVerified: true, ...options.account }],
       })
     }
+    if (url.startsWith('https://places.googleapis.com/') && options.photoResponse)
+      return options.photoResponse(url)
     if (url.startsWith('https://geocoder.example/')) {
       await options.locationWait?.()
       return Response.json([
@@ -128,7 +130,9 @@ function fixture(options = {}) {
   const send = (uid, path = 'compare', changes = {}) =>
     app.fetch(
       new Request(`https://worker.example/api/spot-search/${path}`, {
-        method: ['compare', 'routes', 'rest-stops', 'saved-location'].includes(path)
+        method: ['compare', 'routes', 'rest-stops', 'detail-photos', 'saved-location'].includes(
+          path,
+        )
           ? 'POST'
           : 'GET',
         headers: {
@@ -138,7 +142,7 @@ function fixture(options = {}) {
           'X-Test-Code': code,
           ...changes.headers,
         },
-        ...(['compare', 'routes', 'rest-stops', 'saved-location'].includes(path)
+        ...(['compare', 'routes', 'rest-stops', 'detail-photos', 'saved-location'].includes(path)
           ? { body: JSON.stringify(changes.query ?? query) }
           : {}),
         ...changes.request,
@@ -677,4 +681,50 @@ test('rest stop failures release the account lease and sanitize upstream errors'
   assert.equal(response.status, 502)
   assert.doesNotMatch(await response.text(), /private-route/)
   assert.equal((await f.send('rest-user')).status, 200)
+})
+
+test('photo gallery uses authenticated Places only, retains no photos or provider references', async () => {
+  const f = fixture({
+    photoResponse: (url) =>
+      url.endsWith(':searchText')
+        ? Response.json({
+            places: [
+              {
+                id: 'place-123',
+                displayName: { text: '検証施設' },
+                addressComponents: [
+                  { shortText: 'JP', types: ['country'] },
+                  { longText: '東京都', types: ['administrative_area_level_1'] },
+                  { longText: '新宿区', types: ['locality'] },
+                ],
+                photos: [
+                  {
+                    name: 'places/place-123/photos/secret-reference',
+                    googleMapsUri: 'https://www.google.com/maps/photoviewer?photo=1',
+                  },
+                ],
+              },
+            ],
+          })
+        : Response.json({ photoUri: 'https://lh3.googleusercontent.com/test-detail-photo' }),
+  })
+  const query = { name: '検証施設', area: '東京都新宿区', hasCover: false }
+  assert.equal(
+    (await f.send('owner', 'detail-photos', { query, headers: { 'X-Test-Code': '' } })).status,
+    403,
+  )
+  assert.equal(
+    (await f.send('owner', 'detail-photos', { query: { ...query, key: 'injected' } })).status,
+    400,
+  )
+  assert.equal(f.paid().length, 0)
+  const result = await f.send('owner', 'detail-photos', { query })
+  assert.equal(result.status, 200)
+  assert.equal(result.headers.get('Cache-Control'), 'no-store')
+  const body = await result.json()
+  assert.equal(body.photos.length, 1)
+  assert.doesNotMatch(JSON.stringify(body), /private-|secret-reference/)
+  assert.equal(f.paid().length, 2)
+  assert.equal(await (await f.send('owner', 'comparison-result')).json(), null)
+  assert.equal(f.database.prepare('SELECT result FROM attempts').get().result, null)
 })

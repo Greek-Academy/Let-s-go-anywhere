@@ -365,9 +365,7 @@ test('guest registration keeps the mode and email while hidden, and drops the pa
   await expect(
     page.getByRole('button', { name: /友だちと計画する.*ログインして共有/ }),
   ).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: 'みんなから保存したリスト', exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('button', { name: '保存したリスト', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '作ったリスト', exact: true }).click()
   await page.getByRole('button', { name: 'ログイン・新規登録' }).click()
   await page.getByRole('button', { name: '新規登録', exact: true }).click()

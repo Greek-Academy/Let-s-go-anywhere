@@ -277,9 +277,7 @@ test('without a departure, wait for the rider and search around the selected rai
   await expect(page.getByLabel('探す駅・地域', { exact: true })).toHaveValue('大阪府 日本橋駅周辺')
 })
 
-test('rental search and the optional driving check both return to the outing that opened them', async ({
-  page,
-}) => {
+test('rental search returns to the outing without a driving check', async ({ page }) => {
   const initial = createInitialState()
   initial.onboarded = true
   initial.discover.region = 'station'
@@ -294,11 +292,7 @@ test('rental search and the optional driving check both return to the outing tha
   await expect(page.locator('.real-map-heading')).toContainText('東京駅周辺（東京都）')
   await back.click()
   await expect(page).toHaveURL(/#\/events\/fuji$/)
-  await expect(page.getByText('運転に不安があるときは（任意）', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '運転の不安・知識をチェック' }).click()
-  await page.getByRole('button', { name: '知識チェックをせずに整理を見る' }).click()
-  await back.click()
-  await expect(page).toHaveURL(/#\/events\/fuji$/)
+  await expect(page.getByText(/運転に不安があるときは|運転の不安・知識をチェック/)).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '富士山と、湖畔の小さな旅' })).toBeVisible()
 })
 
@@ -339,9 +333,7 @@ test('the car tab reuses an active discovery position once, without persisting o
   await expect(page.getByRole('heading', { name: 'どこで車を借りますか？' })).toBeVisible()
 })
 
-test('a saved web destination keeps its name across rental search, notes and a completed check', async ({
-  page,
-}) => {
+test('a saved web destination keeps its name across rental search and notes', async ({ page }) => {
   const initial = createInitialState()
   initial.onboarded = true
   initial.settings.largeText = true
@@ -370,10 +362,7 @@ test('a saved web destination keeps its name across rental search, notes and a c
   await back.click()
   expect((await state(page)).placeNotes[place.id].text).toBe('公園の駐車場を確認する')
   expect((await state(page)).memo.questions).toBe('')
-  await page.getByRole('button', { name: '運転の不安・知識をチェック' }).click()
-  await page.getByRole('button', { name: '知識チェックをはじめる' }).click()
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '未回答のまま次へ' }).click()
-  await back.click()
+  await expect(page.getByRole('button', { name: '運転の不安・知識をチェック' })).toHaveCount(0)
   await expect(page).toHaveURL(new RegExp('/web-spots/' + place.id + '$'))
   await expect(page.getByRole('heading', { name: place.name, exact: true })).toBeVisible()
 })

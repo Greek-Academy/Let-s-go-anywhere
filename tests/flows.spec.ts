@@ -168,42 +168,27 @@ test('saved outings stay synchronized; back restores scroll; unverified SNS stay
   ).toBeLessThan(15)
 })
 
-test('quiz separates knowledge, wrong answers, self-report and skipped items', async ({ page }) => {
-  await enter(page, '/check')
-  await page.getByRole('button', { name: '以前は運転していたが、今はしていない' }).click()
-  await page.getByRole('button', { name: '車線変更', exact: true }).click()
-  await page.getByRole('button', { name: '知識チェックをはじめる' }).click()
-  await page.getByRole('button', { name: '右側の歩行者を確認箇所に選ぶ' }).click()
-  await page.getByRole('button', { name: /B 横断歩道の周辺と、左右の見通し/ }).click()
-  await page.getByRole('button', { name: '次の問題へ' }).click()
-  await page.getByRole('button', { name: /B 画面に映る範囲だけで判断する/ }).click()
-  await page.getByRole('button', { name: '次の問題へ' }).click()
-  await page.getByRole('button', { name: '未回答のまま次へ' }).click()
-  await expect(
-    page.locator('.result-group').filter({ hasText: '知識を確認できた項目' }),
-  ).toContainText('一般道')
-  await expect(page.locator('.result-group').filter({ hasText: '復習したい項目' })).toContainText(
-    '駐車',
-  )
-  await expect(
-    page.locator('.result-group').filter({ hasText: '練習で確認したい項目' }),
-  ).toContainText('車線変更')
-  await expect(page.locator('.result-group.neutral')).toContainText('高速道路')
-  await expect(page.locator('.result-group.neutral')).toContainText('夜間')
-  const state = await readState(page)
-  expect(state.quiz.answers).toEqual({ 'q-road': 1, 'q-parking': 1, 'q-highway': null })
-  await page.reload()
-  await expect(page.locator('.knowledge-counter')).toContainText('2 / 3問')
-  await expect(page.locator('#app-scroll')).not.toContainText(
-    /運転準備度|一般道は問題なし|安全に運転できる|65%|予約可能/,
-  )
-  await page.getByRole('button', { name: '回答ごとの解説を見る' }).click()
-  await expect(page.getByRole('dialog').locator('article')).toHaveCount(3)
-  await expect(page.getByRole('dialog').locator('article').nth(1)).toContainText(
-    '画面に映る範囲だけで判断する',
-  )
-  await expect(page.getByRole('dialog').locator('article').nth(2)).toContainText('未回答')
-  await page.getByRole('button', { name: '振り返りに戻る' }).click()
+test('place search and visit search keep space between the field and submit button', async ({
+  page,
+}) => {
+  await page.goto('/#/saved')
+  await expect(page.locator('.wishlist-intro')).toContainText('気になる場所を保存')
+  for (const [route, action] of [
+    ['/saved', '場所・リストを探す'],
+    ['/visited', '場所を検索して追加'],
+  ]) {
+    await page.goto('/#' + route)
+    await page.getByRole('button', { name: action, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('searchbox', { name: '場所の名前' })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: '場所を検索', exact: true })).toBeVisible()
+    const gap = await dialog.locator('.visited-search-form').evaluate((form) => {
+      const field = form.querySelector('input')!.getBoundingClientRect()
+      const submit = form.querySelector('button')!.getBoundingClientRect()
+      return submit.top - field.bottom
+    })
+    expect(gap).toBeGreaterThanOrEqual(8)
+  }
 })
 
 test('map pins, station details, provider filters, lists and zero-result search', async ({
@@ -299,9 +284,7 @@ test('phone contains scroll; all routes render without errors, overflow or broke
     '/discover',
     '/events/fireworks',
     '/saved',
-    '/check',
-    '/quiz/0',
-    '/results',
+    '/visited',
     '/profile/notes',
     '/cars',
     '/stations/toyota-shibuya',

@@ -38,17 +38,11 @@ export interface Station {
   returnPolicy: string
   checkedAt: string
 }
-export interface Question {
-  id: string
-  category: string
-  title: string
-  prompt: string
-  options: string[]
-  correct: number
-  explanation: string
-  scene: 'road' | 'parking' | 'highway'
-}
+export const profileAvatars = ['person', 'car', 'mountain', 'camera', 'coffee'] as const
+export type ProfileAvatar = (typeof profileAvatars)[number]
+
 export interface UserProfile {
+  avatar?: ProfileAvatar
   stationId?: string | null
   name: string
   area: string

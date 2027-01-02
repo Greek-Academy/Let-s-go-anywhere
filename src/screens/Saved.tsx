@@ -4,6 +4,8 @@ import './publicLists.css'
 import './savedSpots.css'
 import { useCarDeparture } from '../hooks/useCarDeparture'
 import { SpotDirections } from '../components/SpotDirections'
+import { MoveToVisited } from '../components/MoveToVisited'
+import { outingDestination, webDestination } from '../domain/visitedPlaces'
 import { normalizePlaceText } from '../domain/placeIdentity'
 import { matchingSearch } from '../domain/savedSearch'
 import { restoreLocation } from '../domain/savedMap'
@@ -150,13 +152,20 @@ export function Saved({ views }: { views: Map<string, SavedView> }) {
             </select>
           )}
         </div>
+        <p className="wishlist-intro">
+          {current === 'cars'
+            ? '保存したレンタカーやカーシェアの場所を見返せます。'
+            : '気になる場所を保存して、友だちと計画を立てられます。'}
+        </p>
         <div className="wishlist-actions" role="group" aria-label="追加とリスト">
           <div className="wishlist-action-row">
             <PrimaryButton icon={Search} onClick={() => navigate('/saved/explore')}>
               場所・リストを探す
             </PrimaryButton>
             <PrimaryButton variant="secondary" icon={Plus} onClick={() => setSns(true)}>
-              SNSで見つけた場所を追加
+              SNSで見つけた
+              <wbr />
+              場所を追加
             </PrimaryButton>
           </div>
           <PrivateListSelector />
@@ -169,7 +178,7 @@ export function Saved({ views }: { views: Map<string, SavedView> }) {
                 variant="secondary"
                 onClick={() => navigate('/saved/explore/bookmarks')}
               >
-                みんなから保存したリスト
+                保存したリスト
               </PrimaryButton>
             </div>
           )}
@@ -249,7 +258,10 @@ export function Saved({ views }: { views: Map<string, SavedView> }) {
                             onClick={() => toggleSaved(spot)}
                           />
                         </article>
-                        <SpotDirections spot={spot} query={match?.result.query} compact />
+                        <div className="saved-destination-actions">
+                          <SpotDirections spot={spot} query={match?.result.query} compact />
+                          <MoveToVisited destination={webDestination(spot)} />
+                        </div>
                         <div className="saved-spot-sources">
                           <WebSpotStatus spot={spot} />
                           <WebSpotSource spot={spot} />
@@ -285,6 +297,7 @@ export function Saved({ views }: { views: Map<string, SavedView> }) {
                       disabled={storageProtected}
                       onClick={() => toggleEvent(o.id)}
                     />
+                    <MoveToVisited destination={outingDestination(o)} />
                   </article>
                 ))}
               </div>

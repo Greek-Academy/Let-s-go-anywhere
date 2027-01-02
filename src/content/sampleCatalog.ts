@@ -1,5 +1,5 @@
 import { lifecycleExamples } from '../data/lifecycleExamples'
-import { outings, stations, quizQuestions } from '../data/mockData'
+import { outings, stations } from '../data/mockData'
 import { arrivalGuides } from '../data/arrivalGuides'
 import { tripFacts } from '../data/tripFacts'
 import { createContentCatalog } from './catalog'
@@ -9,7 +9,6 @@ export const sampleCatalog = createContentCatalog({
   source: 'sample',
   outings: [...outings, ...lifecycleExamples],
   stations,
-  quizQuestions,
   arrivalGuides,
   tripFacts,
 })

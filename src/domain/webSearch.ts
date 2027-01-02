@@ -183,8 +183,14 @@ export async function parseWebSearchResult(
   expected: WebSearchResult['query'],
 ): Promise<WebSearchResult> {
   const data = record(value)
-  const reports = data.kind === 'comparison' ? decodeReports(data.reports) : undefined
-  const poolLimit = reports?.[0]?.provider === 'gemini' ? providerCandidateLimits.gemini : 20
+  const reports =
+    data.kind === 'comparison'
+      ? decodeReports(data.reports, data.searchBackend === 'brave' && !!expected.drive)
+      : undefined
+  const poolLimit =
+    reports?.[0]?.provider === 'gemini'
+      ? providerCandidateLimits.gemini * (reports[0].supplemented ? 2 : 1)
+      : 20
   const query = record(data.query)
   const drive = query.drive === undefined ? undefined : decodeDriveQuery(query.drive)
   if (

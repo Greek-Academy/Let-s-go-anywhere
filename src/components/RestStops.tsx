@@ -7,6 +7,7 @@ import type { RestStop, RestStopResult } from '../domain/restStops'
 import { travelTimeLabel } from '../domain/driveSearch'
 import { cachedRestStops, requestRestStops } from '../state/restStopCache'
 import { PrimaryButton } from './ui'
+import { PlacePhotoGallery } from './PlacePhotoGallery'
 import { SpotIllustration } from './SpotIllustration'
 import { ExternalModal } from './ExternalLinkModal'
 import { searchDate } from './WebSpotCard'
@@ -203,7 +204,12 @@ export function RestStops({
                           </p>
                           {slot.stop ? (
                             <>
-                              <RestStopArtwork stop={slot.stop} />
+                              <PlacePhotoGallery
+                                key={slot.stop.id}
+                                name={slot.stop.name}
+                                photos={slot.stop.googlePhoto ? [slot.stop.googlePhoto] : []}
+                                fallback={<RestStopArtwork stop={slot.stop} />}
+                              />
                               <div className="rest-stop-content">
                                 <p className="small muted">{restStopLabels[slot.stop.kind]}</p>
                                 <h3>{slot.stop.name}</h3>

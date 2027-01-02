@@ -8,6 +8,7 @@ import { conditionsError, drivingScenes } from '../domain/tripConditions'
 import type { TripConditions } from '../domain/tripConditions'
 import { validTimestamp } from '../domain/dates'
 import { prefectures } from '../data/regions'
+import { profileAvatars } from '../data/types'
 import { decodeSavedWebSpots } from '../domain/webSearch'
 import { decodeHiddenWebSpots } from '../domain/hiddenSpots'
 import { MAX_VISITED_PLACES, sameDestination } from '../domain/visitedPlaces'
@@ -189,8 +190,16 @@ const schema: Record<keyof AppState, Rule> = {
   }),
   onboarded: bool,
   profile: shape(
-    { name: text, area: text, stationId: nullable(id), companion: text, interests: list(text) },
+    {
+      name: text,
+      avatar: oneOf(profileAvatars),
+      area: text,
+      stationId: nullable(id),
+      companion: text,
+      interests: list(text),
+    },
     { ...initial.profile },
+    ['avatar'],
   ),
   savedEvents: list(id),
   savedWebSpots: decodeSavedWebSpots,
