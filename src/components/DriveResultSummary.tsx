@@ -1,8 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useApp } from '../state/AppState'
-import { visibleWebSpots } from '../domain/hiddenSpots'
-import { excludePromotedDuplicates } from '../domain/promotedSpots'
-import type { PromotedSpot } from '../domain/promotedSpots'
 import type { WebSearchResult } from '../domain/webSearch'
 import { queryLabel } from '../domain/driveSummary'
 import { searchDate } from './WebSpotCard'
@@ -12,24 +8,18 @@ export function DriveResultSummary({
   edited,
   restored,
   disabled,
-  excluded,
-  promotedCount,
+  spots,
+  count,
   onRepeat,
 }: {
   result: WebSearchResult
   edited: boolean
   restored: boolean
   disabled: boolean
-  excluded: PromotedSpot[]
-  promotedCount: number
+  spots: WebSearchResult['spots']
+  count: number
   onRepeat: () => void
 }) {
-  const { state } = useApp()
-  const spots = visibleWebSpots(
-    excludePromotedDuplicates(result.spots, excluded),
-    state.hiddenWebSpots,
-  )
-  const count = spots.length + promotedCount
   const [, refresh] = useState(0)
   const expires = Math.min(
     ...spots

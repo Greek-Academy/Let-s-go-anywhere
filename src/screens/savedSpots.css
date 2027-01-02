@@ -242,3 +242,82 @@
   min-width: 0;
   font-size: calc(var(--body-size) - 1px);
 }
+.wishlist-actions {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.wishlist-action-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wishlist-action-row .button {
+  margin: 0;
+  padding: 8px;
+  min-height: 46px;
+  font-size: var(--body-size);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.wishlist-actions .sharing-selector {
+  margin: 0;
+  padding: 8px 12px;
+  gap: 10px;
+}
+.wishlist-actions .sharing-selector strong {
+  font-size: var(--body-size);
+}
+.wishlist-actions .sharing-selector small {
+  margin: 0;
+}
+.saved-link-scope {
+  display: block;
+  color: var(--teal-dark);
+  font-size: var(--body-size);
+  line-height: 1.6;
+}
+.visited-keep {
+  display: flex;
+  gap: 10px;
+  min-height: 46px;
+  margin: 8px 0;
+  align-items: center;
+  font-size: var(--body-size);
+  color: var(--teal-dark);
+  cursor: pointer;
+}
+.visited-keep input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--teal-dark);
+}
+.wishlist-car {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.wishlist-car .real-station-card {
+  border: 0;
+  padding-bottom: 6px;
+}
+.wishlist-car .real-station-main strong {
+  font-size: calc(var(--body-size) + 2px);
+}
+.wishlist-car .real-station-main small {
+  font-size: var(--body-size);
+  color: #4e6863;
+  overflow-wrap: anywhere;
+}
+.wishlist-car .real-station-card > .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.wishlist-car > .text-button {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  min-height: 44px;
+  font-size: var(--body-size);
+  color: var(--teal-dark);
+}

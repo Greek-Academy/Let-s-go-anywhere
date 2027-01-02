@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ExternalLink, Heart, MapPinCheck, Search } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNeedsParticipation } from '../state/participation'
+import { usePlaceSearchDraft } from '../state/PlaceSearchDraft'
 import { useApp } from '../state/AppState'
 import { lookupPlaceByName } from '../state/WebSearchState'
 import { placeLookupQuery } from '../domain/placeLookup'
@@ -25,17 +26,24 @@ import { providerNames } from '../domain/recommendations'
 import { PrimaryButton, BottomSheet } from './ui'
 
 export function PlaceSearch({
-  onClose,
+  onClose: closeSheet,
   purpose,
   onFindLists,
+  initialName = '',
 }: {
   onClose: () => void
   purpose: 'visited' | 'saved'
-  onFindLists?: () => void
+  onFindLists?: (name: string) => void
+  initialName?: string
 }) {
   const { state, update, toast, storageProtected, memoryOnly } = useApp()
-  const navigate = useNavigate()
-  const [name, setName] = useState('')
+  const needsParticipation = useNeedsParticipation()
+  const { draft, pause, clear } = usePlaceSearchDraft()
+  const [name, setName] = useState(draft?.purpose === purpose ? draft.name : initialName)
+  const onClose = () => {
+    clear()
+    closeSheet()
+  }
   const [result, setResult] = useState<WebSearchResult | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -52,7 +60,7 @@ export function PlaceSearch({
   )
 
   const search = async () => {
-    if (controller.current || memoryOnly) return
+    if (controller.current || memoryOnly || needsParticipation) return
     setError('')
     setResult(null)
     try {
@@ -150,7 +158,7 @@ export function PlaceSearch({
           <button type="button" role="tab" aria-selected="true">
             場所
           </button>
-          <button type="button" role="tab" aria-selected="false" onClick={onFindLists}>
+          <button type="button" role="tab" aria-selected="false" onClick={() => onFindLists(name)}>
             みんなのリスト
           </button>
         </div>
@@ -160,10 +168,16 @@ export function PlaceSearch({
           ? '場所の名前で探して、所在地を確かめて追加できます。「いいね」していない場所も選べます。'
           : '場所の名前で探して、所在地とカテゴリーを確かめて「行きたい」に保存できます。訪問記録には追加しません。'}
       </p>
+      {needsParticipation && (
+        <p className="notice">
+          場所の検索にはログイン、メール確認と参加コードが必要です。入力した場所名は参加画面から戻るまで残ります。
+        </p>
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          void search()
+          if (needsParticipation) pause(purpose, name)
+          else void search()
         }}
         className="visited-search-form"
       >
@@ -185,7 +199,7 @@ export function PlaceSearch({
           }}
         />
         <PrimaryButton type="submit" icon={Search} disabled={loading || memoryOnly}>
-          {loading ? '検索中…' : '場所を検索'}
+          {needsParticipation ? '検索の参加・ログインを確認' : loading ? '検索中…' : '場所を検索'}
         </PrimaryButton>
       </form>
       {memoryOnly && <p className="notice">この確認用画面では場所検索を利用できません。</p>}
@@ -199,8 +213,8 @@ export function PlaceSearch({
           {error}
         </p>
       )}
-      {error && publicSearchOrigin && (
-        <PrimaryButton variant="secondary" onClick={() => navigate('/search/access')}>
+      {error && publicSearchOrigin && !needsParticipation && (
+        <PrimaryButton variant="secondary" onClick={() => pause(purpose, name)}>
           検索の参加・ログインを確認
         </PrimaryButton>
       )}

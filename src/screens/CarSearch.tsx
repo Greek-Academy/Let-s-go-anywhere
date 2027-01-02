@@ -1,11 +1,13 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { CarFront, ChevronRight, ExternalLink, MapPin, Search } from 'lucide-react'
 import { carProviders } from '../data/carProviders'
 import type { StationType } from '../data/types'
 import { resolveDiscoveryRegion } from '../domain/discoveryRegion'
 import { stationRegion } from '../domain/railStations'
+import { carStationSearch } from '../domain/carStationSearch'
 import { carSearchAreaError } from '../domain/carSearch'
-import type { CarSearchRequest } from '../domain/carSearch'
+import type { CarSearchConditions, CarSearchRequest } from '../domain/carSearch'
 import { useApp } from '../state/AppState'
 import { Chip, Header, PrimaryButton, Tag, useBack } from '../components/ui'
 import { ExternalModal } from '../components/ExternalLinkModal'
@@ -13,7 +15,10 @@ import { ExternalModal } from '../components/ExternalLinkModal'
 export function CarSearch() {
   const { state, update } = useApp()
   const back = useBack('/cars')
-  const conditions = state.carSearch
+  const carStationId = useLocation().state?.carStationId
+  // A branch lookup must not replace the user's last manual search or departure.
+  const [branch, setBranch] = useState(() => carStationSearch(carStationId, state.realMap))
+  const conditions = branch ?? state.carSearch
   const station = resolveDiscoveryRegion(
     state.discover.region,
     state.profile.stationId,
@@ -29,8 +34,9 @@ export function CarSearch() {
   const [external, setExternal] = useState<{ title: string; request: CarSearchRequest } | null>(
     null,
   )
-  const change = (patch: Partial<typeof conditions>) => {
-    update((s) => ({ ...s, carSearch: { ...s.carSearch, ...patch } }))
+  const change = (patch: Partial<CarSearchConditions>) => {
+    if (branch) setBranch({ ...branch, ...patch })
+    else update((s) => ({ ...s, carSearch: { ...s.carSearch, ...patch } }))
     setError(null)
   }
   const search = () => {
@@ -54,7 +60,11 @@ export function CarSearch() {
       <Header back={back} title="実際の車を探す" />
       <div className="page-pad">
         <h1>借りる場所を探す</h1>
-        <p className="body-copy">駅・地域から、外部地図や公式サイトで車を探せます。</p>
+        <p className="body-copy">
+          {branch?.name && area.includes(branch.name)
+            ? `「${branch.name}」の店名と地域を検索欄に入れました。必要に応じて変更できます。`
+            : '駅・地域から、外部地図や公式サイトで車を探せます。'}
+        </p>
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -78,6 +88,11 @@ export function CarSearch() {
               onChange={(event) => change({ area: event.target.value })}
             />
           </div>
+          {branch?.coordinates && area.includes(branch.coordinates) && (
+            <p className="small muted">
+              住所が未登録のため、公開地図に載っている拠点の緯度・経度を使います。
+            </p>
+          )}
           {error && (
             <p className="notice" role="alert" id="car-area-error">
               {error}

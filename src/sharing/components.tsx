@@ -2,7 +2,7 @@ import { usePersonalSync } from '../firebase/personal/PersonalSyncProvider'
 import { firebasePilot } from '../firebase/config'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, Heart, Users } from 'lucide-react'
+import { ChevronRight, Heart, Users } from 'lucide-react'
 import { SpotIllustration } from '../components/SpotIllustration'
 import { BottomSheet, Chip, PrimaryButton, Tag } from '../components/ui'
 import { OutingImage, OutingPhotoCredit, OutingStatus } from '../components/OutingStatus'
@@ -10,6 +10,8 @@ import { useContent } from '../content/ContentProvider'
 import { useApp } from '../state/AppState'
 import { actors } from './model'
 import type { Candidate } from './model'
+import type { SavedLink } from '../data/types'
+import { normalizeSavedUrl, savedUrlKey } from '../domain/savedUrls'
 import { useSharing } from './SharingProvider'
 import { canRead } from './domain'
 
@@ -73,6 +75,7 @@ function useSharingLabel(action: string) {
 
 export function PrivateListSelector() {
   const share = useSharingLabel('共有リストを見る')
+  const { memoryOnly } = useApp()
   const navigate = useNavigate()
   const { setActor } = useSharing()
   return (
@@ -80,21 +83,108 @@ export function PrivateListSelector() {
       className="sharing-selector"
       onClick={() => {
         setActor('self')
-        navigate(firebasePilot ? '/saved/cloud' : '/saved/lists')
+        navigate(firebasePilot && !memoryOnly ? '/saved/cloud' : '/saved/lists')
       }}
-      aria-label={share}
     >
       <span className="round-icon">
-        <Heart size={21} />
+        <Users size={21} />
       </span>
       <span>
-        <strong>私の行きたい</strong>
+        <strong>友だちと計画する</strong>
         <small>{share}</small>
       </span>
-      <ChevronDown size={18} />
+      <ChevronRight size={18} />
     </button>
   )
 }
+export function SaveListCandidate({
+  candidate,
+  savedFrom,
+}: {
+  candidate: Candidate
+  savedFrom: NonNullable<SavedLink['savedFrom']>
+}) {
+  const { state, updateAndSave, toast, storageProtected } = useApp()
+  const { outings } = useContent()
+  const [error, setError] = useState('')
+  const publicList = savedFrom === 'みんなのリスト'
+  const catalogId =
+    candidate.kind === 'catalog' && outings.some((o) => o.id === candidate.catalogId)
+      ? candidate.catalogId
+      : null
+  const linkKey = candidate.url && savedUrlKey(candidate.url)
+  const saved = catalogId
+    ? state.savedEvents.includes(catalogId)
+    : !!linkKey &&
+      (state.links.some((l) => savedUrlKey(l.url) === linkKey) ||
+        (publicList && state.savedWebSpots.some((s) => savedUrlKey(s.sourceUrl) === linkKey)))
+  const save = async () => {
+    setError('')
+    try {
+      let ok: boolean
+      if (catalogId) {
+        ok = await updateAndSave((s) => ({
+          ...s,
+          savedEvents: [...new Set([...s.savedEvents, catalogId])],
+        }))
+      } else {
+        if (!candidate.url) return
+        if (publicList && state.links.length >= 300)
+          throw new Error('保存リンクは300件までです。不要なリンクを削除してください。')
+        const link = normalizeSavedUrl(candidate.url)
+        const item: SavedLink = {
+          id: crypto.randomUUID(),
+          title: candidate.title,
+          url: link.url,
+          source: link.source,
+          savedFrom,
+          addedAt: new Date().toISOString(),
+        }
+        ok = await updateAndSave((s) =>
+          s.links.some((l) => savedUrlKey(l.url) === link.key)
+            ? s
+            : { ...s, links: [...s.links, item] },
+        )
+      }
+      if (ok)
+        toast(
+          catalogId ? '「行きたい」に保存しました' : 'この端末の「行きたい」にリンクを保存しました',
+        )
+      else setError('保存を確認できませんでした。保存状態を確認してください。')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  return (
+    <>
+      {!catalogId && candidate.url && !saved && (
+        <p className="small muted">
+          リンクとしてこの端末に保存します。ほかの端末には同期されません。
+        </p>
+      )}
+      <PrimaryButton
+        icon={Heart}
+        variant="secondary"
+        disabled={saved || storageProtected || (!catalogId && !candidate.url)}
+        onClick={() => void save()}
+      >
+        {publicList
+          ? saved
+            ? '行きたいに追加済み'
+            : '自分の行きたいに追加'
+          : saved
+            ? '私の行きたいに保存済み'
+            : '私の行きたいにも保存'}
+      </PrimaryButton>
+      {error && (
+        <p className="sharing-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  )
+}
+
 export function CandidatePreview({
   candidate,
   photo = true,

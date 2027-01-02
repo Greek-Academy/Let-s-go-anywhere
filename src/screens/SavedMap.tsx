@@ -117,6 +117,14 @@ export function SavedMap() {
             位置未確認 {unknown.length}件
           </button>
         </div>
+        {places.length > 0 && !located.length && (
+          <section className="saved-map-first" aria-label="地図にピンを表示するには">
+            <p>保存した{places.length}件は、位置を確認すると地図にピンが表示されます。</p>
+            <PrimaryButton icon={MapPin} onClick={() => setList('unknown')}>
+              最初の1件を確認する
+            </PrimaryButton>
+          </section>
+        )}
       </div>
       {all.length > 0 ? (
         <>
@@ -154,11 +162,6 @@ export function SavedMap() {
           {places.length === 0 && (
             <p className="notice" role="status">
               この条件に合う場所は0件です。表示対象や自分の評価を変えてください。
-            </p>
-          )}
-          {places.length > 0 && !located.length && (
-            <p className="notice">
-              位置を確認するとピンが表示されます。「位置未確認」から候補を確認してください。
             </p>
           )}
           {selected && (

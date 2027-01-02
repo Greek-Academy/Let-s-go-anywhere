@@ -16,13 +16,12 @@ import type { CloudDraft } from '../firebase/drafts'
 import { useCloud, useCloudList } from '../firebase/sharing/useCloud'
 import { expiresAt, invitePath, inviteUrl, parseInvite } from '../firebase/sharing/model'
 import type { CloudInvite, CloudItem, CloudList } from '../firebase/sharing/model'
-import { CandidatePreview } from '../sharing/components'
+import { CandidatePreview, SaveListCandidate } from '../sharing/components'
 import { fromLink, fromOuting, fromWebSpot } from '../sharing/candidates'
 import { checkCandidateFields } from '../sharing/codec'
 import { validateCandidate } from '../sharing/domain'
 import { colors, reactions } from '../sharing/model'
 import type { Candidate, Color } from '../sharing/model'
-import { normalizeSavedUrl, savedUrlKey } from '../domain/savedUrls'
 import '../sharing/sharing.css'
 import '../firebase/sharing/sharing.css'
 
@@ -551,7 +550,7 @@ function CloudListPage({ uid }: { uid: string }) {
                     出典・元のページを確認
                   </PrimaryButton>
                 )}
-                <SavePersonally candidate={selected.candidate} />
+                <SaveListCandidate savedFrom="共有リスト" candidate={selected.candidate} />
                 {(selected.authorId === uid || (selected.authorId === null && owner)) && (
                   <PrimaryButton
                     variant="secondary"
@@ -1203,42 +1202,5 @@ function AddCloudCandidate({
         </>
       )}
     </BottomSheet>
-  )
-}
-function SavePersonally({ candidate }: { candidate: Candidate }) {
-  const { state, update, toast, storageProtected } = useApp(),
-    { outings } = useContent()
-  const catalog = candidate.kind === 'catalog' && outings.some((o) => o.id === candidate.catalogId)
-  return (
-    <PrimaryButton
-      icon={Heart}
-      variant="secondary"
-      disabled={storageProtected || (!catalog && !candidate.url)}
-      onClick={() => {
-        if (catalog) {
-          if (!state.savedEvents.includes(candidate.catalogId!))
-            update((s) => ({ ...s, savedEvents: [...s.savedEvents, candidate.catalogId!] }))
-        } else if (candidate.url) {
-          const normalized = normalizeSavedUrl(candidate.url)
-          if (!state.links.some((l) => savedUrlKey(l.url) === normalized.key))
-            update((s) => ({
-              ...s,
-              links: [
-                ...s.links,
-                {
-                  id: crypto.randomUUID(),
-                  url: normalized.url,
-                  title: candidate.title,
-                  source: normalized.source,
-                  addedAt: new Date().toISOString(),
-                },
-              ],
-            }))
-        }
-        toast('この端末の「私の行きたい」に保存しました')
-      }}
-    >
-      私の行きたいにも保存
-    </PrimaryButton>
   )
 }

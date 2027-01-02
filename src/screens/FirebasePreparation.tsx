@@ -132,6 +132,8 @@ export default function FirebasePreparation({
   const logout = () =>
     perform(async () => {
       setSession(null)
+      setMode('login')
+      setAgreed(false)
       setEmail('')
       setPassword('')
       await signOut(auth)

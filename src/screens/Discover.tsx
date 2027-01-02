@@ -2,7 +2,7 @@ import { useCarDeparture } from '../hooks/useCarDeparture'
 import { DrivePreparation } from '../components/DrivePreparation'
 import { QuickDriveEdit } from '../components/QuickDriveEdit'
 import { DriveResultSummary } from '../components/DriveResultSummary'
-import { queryLabel, sameSearch } from '../domain/driveSummary'
+import { driveLabel, queryLabel, sameSearch } from '../domain/driveSummary'
 import { seasonalEmptyMessage } from '../domain/seasonalSearch'
 import type { WebSearchResult } from '../domain/webSearch'
 import './discoverSearch.css'
@@ -10,15 +10,16 @@ import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
 import { usePromotedSpots } from '../state/PromotedSpotsState'
 import {
   matchingPromotedSpots,
+  excludePromotedDuplicates,
   promotedHiddenId,
   promotedSpotCandidate,
 } from '../domain/promotedSpots'
-import { hiddenSpotRecord, sameHiddenSpot } from '../domain/hiddenSpots'
+import { hiddenSpotRecord, sameHiddenSpot, visibleWebSpots } from '../domain/hiddenSpots'
 import { firebasePilot } from '../firebase/config'
 import { useJapanDate } from '../hooks/useJapanDate'
 import { LOCATION_REGION } from '../domain/discoveryLocation'
 import { driveQuery, driveTheme, homeDriveMode } from '../domain/driveSearch'
-import type { DriveMode } from '../domain/driveSearch'
+import type { DriveChoices, DriveMode } from '../domain/driveSearch'
 import { DriveConditions, HobbyChoices, MoodChoices } from '../components/DriveSearchControls'
 import type { SearchDraft } from '../state/WebSearchState'
 import { publicSearchOrigin } from '../domain/publicSearchConfig'
@@ -199,8 +200,10 @@ export function Discover() {
   const navigate = useNavigate()
   const [sns, setSns] = useState(false)
   const [regionOpen, setRegionOpen] = useState<boolean | 'station'>(false)
-  const [hobbiesOpen, setHobbiesOpen] = useState(false)
-  const [moodsOpen, setMoodsOpen] = useState(false)
+  const [hobbyDraft, setHobbyDraft] = useState<string[] | null>(null)
+  const [moodDraft, setMoodDraft] = useState<DriveChoices['activities'] | null>(null)
+  const [expandSearch, setExpandSearch] = useState(false)
+  const resultsRef = useRef<HTMLDivElement>(null)
   const [searchMethod, setSearchMethod] = useState<'free' | 'conditions'>('free')
   const searchMethodId = useId()
   const discoverTabsId = useId()
@@ -298,11 +301,11 @@ export function Discover() {
     patch({ category: 'おすすめ', driveMode: nextMode, usageSamples: false })
     setManualMode(null)
     setShowFilters(false)
+    setExpandSearch(false)
     setSearchMethod('free')
     setPending(draft)
   }
-  const requestSearch = (nextMode: DriveMode) =>
-    begin(draftFor(nextMode === 'default' ? homeDriveMode(state.driveChoices) : nextMode))
+  const requestSearch = (nextMode: DriveMode) => begin(draftFor(nextMode))
   const retry = (query: WebSearchResult['query']) => {
     const drive = query.drive
     if (!drive || drive.mode === 'events' || query.purpose) return
@@ -323,7 +326,9 @@ export function Discover() {
       ...s,
       profile: drive.mode === 'default' ? { ...s.profile, interests: drive.hobbies } : s.profile,
       driveChoices:
-        drive.mode === 'free' ? s.driveChoices : { duration, activities, road, timing, pace },
+        drive.mode === 'free'
+          ? { ...s.driveChoices, duration }
+          : { duration, activities, road, timing, pace },
       discover: {
         ...s.discover,
         ...(station ? { region: 'station' as const, stationId: station.id } : {}),
@@ -408,6 +413,7 @@ export function Discover() {
   useEffect(() => {
     if (!acquired || !gps.fix) return
     setAcquired(false)
+    setExpandSearch(false)
     setManualMode(null)
     setSearchMethod('free')
     const searchMode =
@@ -432,16 +438,28 @@ export function Discover() {
   )
   const query = web.result?.query
   const intended = manualMode ?? (mode === 'default' ? homeDriveMode(state.driveChoices) : mode)
-  const edited = Boolean(query && !web.loading && !sameSearch(query, draftFor(intended)))
+  const draft = draftFor(intended)
+  const edited = Boolean(query && !web.loading && !sameSearch(query, draft))
+  const currentLabel = driveLabel(draft.drive, draft.theme)
+  const editMode =
+    intended === 'free' && !draft.theme ? homeDriveMode(state.driveChoices) : intended
+  const visibleSpots = web.result
+    ? visibleWebSpots(
+        excludePromotedDuplicates(web.result.spots, excludedPromoted),
+        state.hiddenWebSpots,
+      )
+    : []
+  const count = visibleSpots.length + (promotedSearch ? promotedMatches.length : 0)
+  const canJump = !!web.result && !web.previous && count > 0
+  const jumpToCandidates = () => {
+    const first = resultsRef.current?.querySelector<HTMLElement>('.card-title-button')
+    if (!first) return
+    first.focus({ preventScroll: true })
+    first.scrollIntoView({ block: 'center' })
+  }
   const available = web.recentResults.filter((r) => !r.query.purpose && r.query.drive)
   const compact = Boolean(
-    mode !== 'free' &&
-    web.result &&
-    !edited &&
-    !showFilters &&
-    region &&
-    !web.error &&
-    !web.loading,
+    web.result && !edited && !showFilters && region && !web.error && !web.loading,
   )
   const seasonal =
     query && !web.result?.spots.length && seasonalEmptyMessage(query, web.result?.seasonalOmitted)
@@ -512,17 +530,33 @@ export function Discover() {
               </button>
             </div>
           )}
-          <div className="drive-home-controls">
+          <div
+            className={`drive-home-controls${compact && canJump && !expandSearch ? ' results-condensed' : ''}`}
+          >
+            {canJump && (
+              <div className="drive-jump-row">
+                <button type="button" className="drive-jump" onClick={jumpToCandidates}>
+                  候補を見る（{count}件）
+                </button>
+                {compact && (
+                  <button
+                    type="button"
+                    className="text-button drive-expand"
+                    aria-expanded={expandSearch}
+                    onClick={() => setExpandSearch(!expandSearch)}
+                  >
+                    {expandSearch ? '閉じる' : '探し方を変更'}
+                  </button>
+                )}
+              </div>
+            )}
             <section className="drive-origin-card" aria-label="出発地と趣味・気分から探す">
               <div className="drive-origin-row">
                 <MapPin size={19} aria-hidden="true" />
                 <div className="drive-origin-label drive-shared-origin">
                   <strong>{originLabel}</strong>
                   <p className="drive-active-choices">
-                    {state.driveChoices.activities.length
-                      ? state.driveChoices.activities.join('・')
-                      : state.profile.interests.join('・') || '趣味は未選択'}{' '}
-                    ／ 片道{state.driveChoices.duration}
+                    <span>{currentLabel || '自由入力'}</span> ／ 片道{state.driveChoices.duration}
                   </p>
                 </div>
                 <button
@@ -564,7 +598,10 @@ export function Discover() {
                   <section className="drive-home-hobbies" aria-label="おすすめに使う趣味">
                     <Leaf size={20} aria-hidden="true" />
                     <p>{state.profile.interests.join('・') || '趣味は未選択'}</p>
-                    <button className="text-button" onClick={() => setHobbiesOpen(true)}>
+                    <button
+                      className="text-button"
+                      onClick={() => setHobbyDraft(state.profile.interests)}
+                    >
                       趣味を変更する
                     </button>
                   </section>
@@ -576,7 +613,10 @@ export function Discover() {
                           ? `今日の気分を優先：${state.driveChoices.activities.join('・')}`
                           : '気分は未選択・趣味から検索'}
                       </p>
-                      <button className="text-button" onClick={() => setMoodsOpen(true)}>
+                      <button
+                        className="text-button"
+                        onClick={() => setMoodDraft(state.driveChoices.activities)}
+                      >
                         気分を変更する
                       </button>
                     </div>
@@ -614,7 +654,7 @@ export function Discover() {
                   onClick={() =>
                     missingFix
                       ? web.startHomeSearch({ retry: true, interactive: true })
-                      : requestSearch('default')
+                      : requestSearch(editMode)
                   }
                 >
                   {gps.loading
@@ -743,15 +783,15 @@ export function Discover() {
               )}
             </section>
           </div>
-          <div className="drive-home-feed">
+          <div className="drive-home-feed" ref={resultsRef}>
             {web.result && !web.previous && (
               <DriveResultSummary
                 result={web.result}
                 edited={edited}
                 restored={web.restored}
                 disabled={web.loading}
-                excluded={excludedPromoted}
-                promotedCount={promotedSearch ? promotedMatches.length : 0}
+                spots={visibleSpots}
+                count={count}
                 onRepeat={() => retry(web.result!.query)}
               />
             )}
@@ -780,7 +820,8 @@ export function Discover() {
                 <div className="search-recovery">
                   {!web.error &&
                     !seasonal &&
-                    query?.drive?.mode === 'default' &&
+                    query?.drive &&
+                    query.drive.mode !== 'events' &&
                     query.drive.duration === '1時間以内' && (
                       <button
                         className="text-button"
@@ -889,6 +930,10 @@ export function Discover() {
         >
           <PersonalRecommendations
             excludedPromoted={excludedPromoted}
+            departure={selected ? selected.name + '駅' : gps.fix ? '現在地' : undefined}
+            onRefresh={() => {
+              if (!gps.loading && !web.loading && region) begin(draftFor(editMode))
+            }}
             onSearch={() => {
               web.setDiscoverTab('search')
               document.getElementById(`${discoverTabsId}-search-tab`)?.focus()
@@ -901,54 +946,46 @@ export function Discover() {
           origin={originLabel}
           duration={state.driveChoices.duration}
           hobbies={state.profile.interests}
-          mood={Boolean(state.driveChoices.activities.length)}
+          mode={editMode}
+          currentLabel={currentLabel}
           onClose={() => setQuickOpen(false)}
-          onSearch={(interests, duration, keepMood) => {
+          onSearch={(interests, duration, nextMode) => {
             const driveChoices = {
               ...state.driveChoices,
               duration,
-              activities: keepMood ? state.driveChoices.activities : [],
+              activities: nextMode === 'default' ? [] : state.driveChoices.activities,
             }
             update((s) => ({ ...s, profile: { ...s.profile, interests }, driveChoices }))
             setQuickOpen(false)
             setSearchMethod('free')
-            begin(draftFor(homeDriveMode(driveChoices), interests, driveChoices))
+            begin(draftFor(nextMode, interests, driveChoices))
           }}
         />
       )}
       {sns && <SnsSheet onClose={() => setSns(false)} />}
-      {hobbiesOpen && (
-        <BottomSheet title="趣味を変更する" onClose={() => setHobbiesOpen(false)}>
-          <HobbyChoices
-            value={state.profile.interests}
-            onChange={(values) =>
-              update((s) => ({ ...s, profile: { ...s.profile, interests: values } }))
-            }
-          />
+      {hobbyDraft && (
+        <BottomSheet title="趣味を変更する" onClose={() => setHobbyDraft(null)}>
+          <HobbyChoices value={hobbyDraft} onChange={setHobbyDraft} />
           <PrimaryButton
             onClick={() => {
+              update((s) => ({ ...s, profile: { ...s.profile, interests: hobbyDraft } }))
               setManualMode(homeDriveMode(state.driveChoices))
-              setHobbiesOpen(false)
+              setHobbyDraft(null)
             }}
           >
             この趣味にする
           </PrimaryButton>
         </BottomSheet>
       )}
-      {moodsOpen && (
-        <BottomSheet title="気分を変更する" onClose={() => setMoodsOpen(false)}>
-          <MoodChoices
-            hobbyFallback
-            value={state.driveChoices.activities}
-            onChange={(activities) =>
-              update((s) => ({ ...s, driveChoices: { ...s.driveChoices, activities } }))
-            }
-          />
+      {moodDraft && (
+        <BottomSheet title="気分を変更する" onClose={() => setMoodDraft(null)}>
+          <MoodChoices hobbyFallback value={moodDraft} onChange={setMoodDraft} />
           <p className="small muted">変更後に出発地の検索ボタンを押すと、結果を更新します。</p>
           <PrimaryButton
             onClick={() => {
-              setManualMode(homeDriveMode(state.driveChoices))
-              setMoodsOpen(false)
+              update((s) => ({ ...s, driveChoices: { ...s.driveChoices, activities: moodDraft } }))
+              setManualMode(moodDraft.length ? 'conditions' : 'default')
+              setMoodDraft(null)
             }}
           >
             この気分にする

@@ -20,21 +20,29 @@ export function PlaceLocationPicker({
   const [area, setArea] = useState(place.key.startsWith('link_') ? '' : place.area)
   const [candidates, setCandidates] = useState<PlaceLocation[]>([])
   const [selected, setSelected] = useState<PlaceLocation | null>(null)
-  const [phase, setPhase] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'loading' | 'done' | 'edited' | 'error'>('idle')
   const [error, setError] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [saving, setSaving] = useState(false)
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
-  const search = async (refresh: boolean) => {
-    if (request.current || !name.trim() || memoryOnly || place.sample) return
-    const controller = new AbortController()
-    request.current = controller
-    setPhase('loading')
+  const clearSelection = () => {
     setError('')
     setSelected(null)
     setCandidates([])
     setConfirmed(false)
+  }
+  const edited = () => {
+    if (phase === 'idle' || phase === 'edited') return
+    clearSelection()
+    setPhase('edited')
+  }
+  const search = async (refresh: boolean) => {
+    if (request.current || saving || !name.trim() || memoryOnly || place.sample) return
+    const controller = new AbortController()
+    request.current = controller
+    setPhase('loading')
+    clearSelection()
     try {
       const result = await searchSavedLocation(
         { name: name.trim(), area: area.trim(), ...(refresh ? { refresh: true } : {}) },
@@ -74,8 +82,11 @@ export function PlaceLocationPicker({
               value={name}
               maxLength={120}
               required
-              disabled={phase === 'loading' || place.sample || memoryOnly}
-              onChange={(e) => setName(e.target.value)}
+              disabled={phase === 'loading' || saving || place.sample || memoryOnly}
+              onChange={(e) => {
+                setName(e.target.value)
+                edited()
+              }}
             />
           </label>
           <label>
@@ -83,13 +94,16 @@ export function PlaceLocationPicker({
             <input
               value={area}
               maxLength={120}
-              disabled={phase === 'loading' || place.sample || memoryOnly}
-              onChange={(e) => setArea(e.target.value)}
+              disabled={phase === 'loading' || saving || place.sample || memoryOnly}
+              onChange={(e) => {
+                setArea(e.target.value)
+                edited()
+              }}
             />
           </label>
           <PrimaryButton
             type="submit"
-            disabled={!name.trim() || phase === 'loading' || place.sample || memoryOnly}
+            disabled={!name.trim() || phase === 'loading' || saving || place.sample || memoryOnly}
           >
             {phase === 'loading' ? '位置候補を取得中…' : '位置候補を検索'}
           </PrimaryButton>
@@ -100,6 +114,11 @@ export function PlaceLocationPicker({
         <p className="small muted">
           検索した施設名・所在地をOpenStreetMapの検索サービスに送信します。検索ボタンを押すまで通信しません。
         </p>
+        {phase === 'edited' && (
+          <p role="status" className="notice">
+            施設名または所在地が変わりました。もう一度検索してください。
+          </p>
+        )}
         {phase === 'loading' && <p role="status">位置候補を取得中です。</p>}
         {phase === 'error' && <p role="alert">取得失敗：{error}</p>}
         {phase === 'done' && !candidates.length && (
@@ -108,7 +127,7 @@ export function PlaceLocationPicker({
           </p>
         )}
         {(phase === 'done' || phase === 'error') && (
-          <button className="text-button" onClick={() => void search(true)}>
+          <button className="text-button" disabled={saving} onClick={() => void search(true)}>
             再検索
           </button>
         )}
@@ -121,6 +140,7 @@ export function PlaceLocationPicker({
               <button
                 key={c.sourceId}
                 className="location-candidate"
+                disabled={saving}
                 aria-pressed={selected?.sourceId === c.sourceId}
                 onClick={() => {
                   setSelected(c)
@@ -157,6 +177,7 @@ export function PlaceLocationPicker({
               <input
                 type="checkbox"
                 checked={confirmed}
+                disabled={saving}
                 onChange={(e) => setConfirmed(e.target.checked)}
               />
               名称・所在地・地図を確認し、保存した場所と一致しています

@@ -147,13 +147,18 @@ test('two accounts and a guest: private -> publish -> search/save/like -> update
     await expect(
       other.getByRole('button', { name: 'いいねを取り消す', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true')
+    await expect(
+      other.getByText('リンクとしてこの端末に保存します。ほかの端末には同期されません。'),
+    ).toBeVisible()
     await other.getByRole('button', { name: '自分の行きたいに追加', exact: true }).click()
     await expect(
       other.getByRole('button', { name: '行きたいに追加済み', exact: true }),
     ).toBeDisabled()
-    expect(
-      (await other.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!))).links,
-    ).toHaveLength(1)
+    await expect
+      .poll(() =>
+        other.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!).links),
+      )
+      .toEqual([expect.objectContaining({ savedFrom: 'みんなのリスト', title: '海辺の公園' })])
     await other.reload()
     // Existing authentication intentionally ends on reload; the references live in Firestore.
     await other.getByRole('button', { name: 'リストを保存', exact: true }).click()
@@ -351,4 +356,50 @@ test('failed bookmark/like writes stay unselected; a retry and repeated clicks c
   )
   await navigate(page, '/bookmarks')
   await expect(page.locator('.public-list-card')).toHaveCount(1)
+})
+
+test('guest registration keeps the mode and email while hidden, and drops the password', async ({
+  page,
+}) => {
+  await page.goto('/#/saved')
+  await expect(
+    page.getByRole('button', { name: /友だちと計画する.*ログインして共有/ }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'みんなから保存したリスト', exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: '作ったリスト', exact: true }).click()
+  await page.getByRole('button', { name: 'ログイン・新規登録' }).click()
+  await page.getByRole('button', { name: '新規登録', exact: true }).click()
+  const email = page.getByLabel('メールアドレス', { exact: true })
+  const secret = page.getByLabel('パスワード', { exact: true })
+  await email.fill('draft@example.test')
+  await secret.fill('only-a-test')
+  const visibility = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  await visibility(true)
+  await expect(secret).toHaveValue('')
+  await visibility(false)
+  await expect(email).toHaveValue('draft@example.test')
+  await expect(secret).toHaveAttribute('autocomplete', 'new-password')
+  await expect(secret).toHaveValue('')
+  await page.reload()
+  await expect(email).toHaveValue('')
+})
+
+test('place and public list search tabs keep their own unfinished queries', async ({ page }) => {
+  await page.goto(root)
+  const name = page.getByLabel('場所の名前', { exact: true })
+  const title = page.getByLabel('タイトル・タグ', { exact: true })
+  const lists = page.getByRole('dialog').getByRole('tab', { name: 'みんなのリスト' })
+  await name.fill('高尾山')
+  await lists.click()
+  await title.fill('日帰り')
+  await page.getByRole('tab', { name: '場所', exact: true }).click()
+  await expect(name).toHaveValue('高尾山')
+  await lists.click()
+  await expect(title).toHaveValue('日帰り')
 })

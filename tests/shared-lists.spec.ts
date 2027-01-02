@@ -17,7 +17,7 @@ async function enter(page: Page) {
   await page.evaluate((s) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(s)), personal)
   await page.goto('/#/saved')
   await page.reload()
-  await btn(page, '共有を試す（この端末のみ）').click()
+  await page.getByRole('button', { name: /友だちと計画する.*共有を試す（この端末のみ）/ }).click()
 }
 async function create(page: Page) {
   await btn(page, '新しいリストを作る').click()
@@ -145,8 +145,18 @@ test('link preview, duplicate detection, private save separation, narrow layout 
     await expect(page.locator('.header-title')).toHaveText('持ち寄った候補')
   }
   await add()
+  await expect(
+    page.getByText('リンクとしてこの端末に保存します。ほかの端末には同期されません。'),
+  ).toBeVisible()
   await btn(page, '私の行きたいにも保存').click()
   await expect(btn(page, '私の行きたいに保存済み')).toBeDisabled()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem('driveplus.mock.v1')!).links[0]?.savedFrom,
+      ),
+    )
+    .toBe('共有リスト')
   await btn(page, '戻る').click()
   await add()
   expect((await saved(page)).lists[0].items).toHaveLength(1)

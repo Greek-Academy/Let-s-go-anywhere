@@ -102,4 +102,106 @@ test('文字サイズの見本と本文・下部タブが連動し、320pxでも
   expect(await page.locator('#app-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   )
+
+  await page.getByRole('button', { name: 'この出発地からドライブ先を探す', exact: true }).click()
+  const jump = page.getByRole('button', { name: /候補を見る（/ })
+  await expect(jump).toBeInViewport({ ratio: 1 })
+  await jump.click()
+  const first = page.locator('.web-spot-card .card-title-button').first()
+  await expect(first).toBeInViewport({ ratio: 1 })
+  await expect(first).toBeFocused()
+  await page.getByRole('button', { name: '探し方を変更' }).click()
+  await expect(page.getByRole('textbox', { name: 'お出かけを検索' })).toBeVisible()
+})
+
+test('自由入力と気分検索の片道時間だけを変更できる', async ({ page }) => {
+  const state = createInitialState()
+  state.onboarded = true
+  state.discover.region = 'station'
+  state.discover.stationId = '1130208'
+  state.driveChoices.duration = '1時間以内'
+  const queries: WebSearchResult['query'][] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/spot-search/compare')) queries.push(r.postDataJSON())
+  })
+  await page.addInitScript(
+    (s) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(s)),
+    state,
+  )
+  await page.goto('/#/discover')
+  const click = async (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const search = async (name: string) => {
+    const n = queries.length
+    await click(name)
+    await expect.poll(() => queries.length).toBe(n + 1)
+    await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
+  }
+  await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('海の見えるカフェ')
+  await search('この希望で探す')
+  expect(queries[0]).toMatchObject({
+    theme: '海の見えるカフェ',
+    drive: { mode: 'free', duration: '1時間以内' },
+  })
+  await expect(page.locator('.drive-query-summary')).toContainText('片道1時間以内')
+  await click('条件を変更する')
+  await click('1〜2時間')
+  await search('片道1〜2時間で探し直す')
+  expect(queries[1]).toMatchObject({
+    theme: '海の見えるカフェ',
+    drive: { ...queries[0].drive, duration: '1〜2時間' },
+  })
+  await click('気分から選ぶ')
+  await click('一般道でゆっくり')
+  await click('夜・夜景')
+  await search('選んだ条件で探す')
+  await click('条件を変更する')
+  await click('2〜3時間')
+  await search('片道2〜3時間で探し直す')
+  expect(queries[2].drive).toMatchObject({
+    mode: 'conditions',
+    road: '一般道でゆっくり',
+    timing: '夜・夜景',
+    activities: [],
+  })
+  expect(queries[3].drive).toEqual({ ...queries[2].drive, duration: '2〜3時間' })
+})
+
+test('趣味・気分の編集を閉じると取り消し、決定した内容だけを保存する', async ({ page }) => {
+  const state = createInitialState()
+  state.onboarded = true
+  state.profile.interests = ['自然']
+  state.discover.region = 'station'
+  state.discover.stationId = '1130208'
+  await page.addInitScript(
+    (s) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(s)),
+    state,
+  )
+  await page.goto('/#/discover')
+  const click = async (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click('趣味・気分を編集')
+  for (const [kind, name] of [
+    ['趣味', 'グルメ'],
+    ['気分', '夜景を見たい'],
+  ]) {
+    await click(kind + 'を変更する')
+    await click(name)
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /閉じる/ })
+      .click()
+    await click(kind + 'を変更する')
+    await expect(
+      page.getByRole('dialog').getByRole('button', { name, exact: true }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    await click(name)
+    await click('この' + kind + 'にする')
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('driveplus.mock.v1')!)
+        return [s.profile.interests, s.driveChoices.activities]
+      }),
+    )
+    .toEqual([['自然', 'グルメ'], ['夜景を見たい']])
 })

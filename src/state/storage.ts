@@ -228,9 +228,19 @@ const schema: Record<keyof AppState, Rule> = {
   hiddenWebSpots: decodeHiddenWebSpots,
   learned: list(id),
   links: list(
-    shape({ id, url: text, originalUrl: text, title: text, source: text, addedAt: date }, {}, [
-      'originalUrl',
-    ]),
+    shape(
+      {
+        id,
+        url: text,
+        originalUrl: text,
+        title: text,
+        source: text,
+        savedFrom: oneOf(['共有リスト', 'みんなのリスト']),
+        addedAt: date,
+      },
+      {},
+      ['originalUrl', 'savedFrom'],
+    ),
     true,
   ),
   learningDates: dict(date),
@@ -247,6 +257,7 @@ const schema: Record<keyof AppState, Rule> = {
     { ...initial.quiz },
   ),
   memo: shape({ goal: text, when: text, vehicle: text, questions: text }),
+  placeNotes: dict(shape({ title: text, text })),
   consultations: list(consultation, true),
   reflections: list(
     shape({ id, type: text, outcome: text, note: text, advice: text, createdAt: date }),

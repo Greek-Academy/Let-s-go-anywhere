@@ -29,10 +29,11 @@ test('places and lists share the search entrance without requiring Firebase for 
   await page.goto('/#/saved')
   await page.getByRole('button', { name: '場所・リストを探す' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByLabel('場所の名前').fill('高尾山')
   await page.getByRole('dialog').getByRole('tab', { name: 'みんなのリスト' }).click()
   await expect(
     page.getByText('この確認用画面では公開リストに接続していません。', { exact: false }),
   ).toBeVisible()
   await page.getByRole('tab', { name: '場所', exact: true }).click()
-  await expect(page.getByLabel('場所の名前')).toBeVisible()
+  await expect(page.getByLabel('場所の名前')).toHaveValue('高尾山')
 })

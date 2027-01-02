@@ -14,22 +14,23 @@ export function SpotDirections({
   compact = false,
 }: {
   spot: WebSpot
-  query?: WebSearchResult['query']
+  query?: Pick<WebSearchResult['query'], 'stationId'> | null
   compact?: boolean
 }) {
   const { state } = useApp()
   const gps = useDiscoveryLocation()
   const [open, setOpen] = useState(false)
   if (spot.mode === 'sample') return null
-  const stationId = query
-    ? query.stationId
-    : gps.enabled
-      ? undefined
-      : resolveDiscoveryRegion(
-          state.discover.region,
-          state.profile.stationId,
-          state.discover.stationId,
-        )?.id
+  const stationId =
+    query !== undefined
+      ? query?.stationId
+      : gps.enabled
+        ? undefined
+        : resolveDiscoveryRegion(
+            state.discover.region,
+            state.profile.stationId,
+            state.discover.stationId,
+          )?.id
   const name = spot.event?.venue ?? spot.name
   return (
     <>

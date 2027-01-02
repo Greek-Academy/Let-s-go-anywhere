@@ -154,6 +154,20 @@ test('AI duration prose is removed before display/storage while Google times rem
   assert.equal(spot.matchReason, description)
   assert.equal(spot.recommendations[0].reason, description)
 })
+test('free search accepts a selected duration and excludes even a second beyond its upper bound', async () => {
+  const q = query('free', { duration: '1時間以内' })
+  assert.equal(validateComparisonQuery(q).drive.duration, '1時間以内')
+  assert.throws(() => decodeDriveQuery({ ...q.drive, road: '一般道でゆっくり' }))
+  const result = await addDrivingTimes(spots.slice(0, 3), q, {
+    apiKey: 'fixture',
+    fetcher: async () => ok([row(0, 3599), row(1, 3600), row(2, 3601)]),
+  })
+  assert.equal(result.excluded, 1)
+  assert.deepEqual(
+    result.spots.map((s) => s.travel.durationSeconds),
+    [3599, 3600],
+  )
+})
 test('time boundaries are inclusive; missing routes stay unconfirmed and out-of-range routes are excluded', async () => {
   const result = await addDrivingTimes(spots.slice(0, 8), query(), {
     apiKey: 'fixture',

@@ -1,11 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { App as NativeApp } from '@capacitor/app'
 import { isNativeApp } from '../platform/runtime'
-import { useApp } from '../state/AppState'
-import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
-import type { WebSearchResult, WebSpot } from '../domain/webSearch'
-import { sameCenter } from '../domain/discoveryLocation'
-import { railStation, stationLabel } from '../domain/railStations'
 import { travelTimeLabel } from '../domain/driveSearch'
 import { decodeRouteComparison, routesAreFresh } from '../domain/routeComparison'
 import type { RouteComparison as RouteResult, RouteQuery } from '../domain/routeComparison'
@@ -56,38 +51,12 @@ async function requestRoutes(query: RouteQuery, signal: AbortSignal) {
 }
 
 export function RouteComparison({
-  spot,
   query,
+  originLabel,
 }: {
-  spot: WebSpot
-  query?: WebSearchResult['query']
+  query: RouteQuery | null
+  originLabel: string
 }) {
-  const { state } = useApp()
-  const gps = useDiscoveryLocation()
-  const station = railStation(
-    query?.stationId ?? (!query ? (state.discover.stationId ?? state.profile.stationId) : null),
-  )
-  const fix =
-    gps.fix && (!query?.location || sameCenter(query.location, gps.fix.center)) ? gps.fix : null
-  const origin = station ? { stationId: station.id } : fix ? { location: fix.center } : null
-  const request: RouteQuery | null = origin
-    ? {
-        origin,
-        destination: { name: spot.event?.venue ?? spot.name, area: spot.area },
-        avoidHighways: query?.drive?.road === '一般道でゆっくり',
-        mode: spot.mode,
-      }
-    : null
-  return (
-    <RoutePanel
-      key={JSON.stringify(request)}
-      query={request}
-      originLabel={station ? stationLabel(station) : '取得した現在地の周辺'}
-    />
-  )
-}
-
-function RoutePanel({ query, originLabel }: { query: RouteQuery | null; originLabel: string }) {
   const [result, setResult] = useState<RouteResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -172,7 +141,7 @@ function RoutePanel({ query, originLabel }: { query: RouteQuery | null; originLa
         </>
       ) : (
         <p className="notice">
-          出発地を確認できません。「見つける」で現在地または駅を選んでから、詳細を開いてください。
+          出発地を確認できません。上の「出発地を選ぶ」から、現在地または駅を選んでください。
         </p>
       )}
       {error && (

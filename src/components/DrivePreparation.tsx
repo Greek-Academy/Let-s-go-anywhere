@@ -10,11 +10,13 @@ export function DrivePreparation({
   destination,
   query,
   outingId,
+  spotId,
   goal,
 }: {
   destination: string
   query?: WebSearchResult['query']
   outingId?: string
+  spotId?: string
   goal?: string
 }) {
   const cars = useCarDeparture(destination, query)
@@ -23,9 +25,11 @@ export function DrivePreparation({
   const location = useLocation()
   return (
     <section className="drive-preparation" aria-label="お出かけの準備">
-      <PrimaryButton icon={CarFront} variant="secondary" onClick={cars.open}>
-        {cars.label}
-      </PrimaryButton>
+      {!spotId && (
+        <PrimaryButton icon={CarFront} variant="secondary" onClick={cars.open}>
+          {cars.label}
+        </PrimaryButton>
+      )}
       <section className="drive-check">
         <h3>運転に不安があるときは（任意）</h3>
         <p className="body-copy">
@@ -52,7 +56,9 @@ export function DrivePreparation({
       {!outingId && (
         <button
           className="text-button drive-note"
-          onClick={() => navigate('/profile/notes', { state: { returnTitle: destination } })}
+          onClick={() =>
+            navigate('/profile/notes', { state: { returnTitle: destination, spotId } })
+          }
         >
           <Pencil size={16} /> あとで確認することをメモ
         </button>

@@ -5,21 +5,45 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useContent } from '../content/ContentProvider'
 import { useApp } from '../state/AppState'
+import type { AppState } from '../state/model'
+import { sameWebSpot } from '../domain/webSearch'
+import { saveWebPlace } from '../domain/placeCategoryState'
 import { sameDestination, visitTitle } from '../domain/visitedPlaces'
 import type { VisitedPlace } from '../domain/visitedPlaces'
 import { OutingImage, OutingPhotoCredit, OutingStatus } from '../components/OutingStatus'
 import { WebSpotImage, WebSpotStatus } from '../components/WebSpotCard'
 import { EmptyState, Header, IconButton, Modal, PrimaryButton } from '../components/ui'
 import { VisitRating } from '../components/VisitRating'
+import { usePlaceSearchDraft } from '../state/PlaceSearchDraft'
 import { VisitedPlaceSearch } from '../components/VisitedPlaceSearch'
+
+function onWishlist(state: AppState, place: VisitedPlace) {
+  return place.kind === 'outing'
+    ? state.savedEvents.includes(place.id)
+    : state.savedWebSpots.some((spot) => sameWebSpot(spot, place.spot))
+}
 
 export function Visited() {
   const sync = usePersonalSync()
-  const { state, update, toast, storageProtected } = useApp()
+  const { state, updateAndSave, toast, storageProtected, storagePending } = useApp()
   const { outings } = useContent()
   const navigate = useNavigate()
-  const [removing, setRemoving] = useState<VisitedPlace | null>(null)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [selected, setSelected] = useState<VisitedPlace | null>(null)
+  const [keep, setKeep] = useState(false)
+  const removing =
+    selected &&
+    state.visitedPlaces.find(
+      (p) => sameDestination(p, selected) && p.recordedAt === selected.recordedAt,
+    )
+  const saved = removing && onWishlist(state, removing)
+  const missing = removing?.kind === 'outing' && !outings.some((o) => o.id === removing.id)
+  const full =
+    removing?.kind === 'outing'
+      ? state.savedEvents.length >= 1000
+      : state.savedWebSpots.length >= 500
+  const canKeep = !saved && !missing && !full
+  const { draft } = usePlaceSearchDraft()
+  const [searchOpen, setSearchOpen] = useState(draft?.purpose === 'visited')
   const places = [...state.visitedPlaces].sort(
     (a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt),
   )
@@ -98,7 +122,10 @@ export function Visited() {
                         icon={Trash2}
                         label={`${title}の訪問記録を削除`}
                         disabled={storageProtected}
-                        onClick={() => setRemoving(place)}
+                        onClick={() => {
+                          setKeep(false)
+                          setSelected(place)
+                        }}
                       />
                     </article>
                     <VisitRating place={place} />
@@ -123,26 +150,69 @@ export function Visited() {
       </div>
       {searchOpen && <VisitedPlaceSearch onClose={() => setSearchOpen(false)} />}
       {removing && (
-        <Modal title="訪問記録を削除しますか？" onClose={() => setRemoving(null)}>
+        <Modal title="訪問記録を削除しますか？" onClose={() => setSelected(null)}>
           <p className="body-copy">
-            「{visitTitle(removing)}」を行ったところから削除します。「行きたい」の保存は残ります。
+            「{visitTitle(removing)}」の訪問記録{removing.rating && `と星${removing.rating}の評価`}
+            を削除します。
+            {saved
+              ? '「行きたい」の保存は残ります。'
+              : 'この場所は「行きたい」に保存していません。'}
           </p>
+          {canKeep ? (
+            <label className="visited-keep">
+              <input
+                type="checkbox"
+                checked={keep}
+                onChange={(event) => setKeep(event.target.checked)}
+              />
+              行きたいに残す
+            </label>
+          ) : (
+            !saved && (
+              <p className="small muted">
+                {missing ? '掲載終了のため' : '保存件数が上限のため'}
+                、この場所を「行きたい」に追加できません。
+              </p>
+            )
+          )}
           <PrimaryButton
             variant="danger"
-            disabled={storageProtected}
-            onClick={() => {
-              if (storageProtected) return
-              update((s) => ({
-                ...s,
-                visitedPlaces: s.visitedPlaces.filter((place) => !sameDestination(place, removing)),
-              }))
-              setRemoving(null)
-              toast('訪問記録を削除しました')
+            disabled={storageProtected || storagePending}
+            onClick={async () => {
+              if (storageProtected || storagePending) return
+              const preserve = canKeep && keep
+              let removed = false
+              // Save and remove in one change so the location and categories keep their owner.
+              const ok = await updateAndSave((s) => {
+                const visit = s.visitedPlaces.find((p) => sameDestination(p, removing))
+                if (
+                  !visit ||
+                  visit.recordedAt !== removing.recordedAt ||
+                  visit.rating !== removing.rating ||
+                  onWishlist(s, visit) !== saved
+                )
+                  return s
+                let next = s
+                if (preserve) {
+                  if (visit.kind === 'web') next = saveWebPlace(s, visit.spot)
+                  else if (s.savedEvents.length < 1000)
+                    next = { ...s, savedEvents: [...s.savedEvents, visit.id] }
+                  if (!onWishlist(next, visit)) return s
+                }
+                removed = true
+                return { ...next, visitedPlaces: s.visitedPlaces.filter((p) => p !== visit) }
+              })
+              setSelected(null)
+              if (!ok || !removed) toast('削除を完了できませんでした。保存状態を確認してください。')
+              else
+                toast(
+                  preserve ? '行きたいに残して訪問記録を削除しました' : '訪問記録を削除しました',
+                )
             }}
           >
-            訪問記録を削除
+            {canKeep && keep ? '行きたいに残して訪問記録を削除' : '訪問記録を削除'}
           </PrimaryButton>
-          <PrimaryButton variant="secondary" onClick={() => setRemoving(null)}>
+          <PrimaryButton variant="secondary" onClick={() => setSelected(null)}>
             キャンセル
           </PrimaryButton>
         </Modal>

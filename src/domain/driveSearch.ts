@@ -65,7 +65,7 @@ export function driveQuery(
 ): DriveQuery {
   return {
     ...(mode === 'conditions' ? choices : emptyDriveChoices()),
-    duration: mode === 'free' ? emptyDriveChoices().duration : choices.duration,
+    duration: choices.duration,
     mode,
     hobbies: mode === 'default' ? hobbies.filter((h) => interests.some((i) => i.name === h)) : [],
   }
@@ -109,7 +109,7 @@ export function decodeDriveQuery(value: unknown): DriveQuery {
     return fail()
   const parsed = decodeDriveChoices(choices)
   const allowed = emptyDriveChoices()
-  if (mode === 'default') allowed.duration = parsed.duration
+  if (mode === 'default' || mode === 'free') allowed.duration = parsed.duration
   if (mode !== 'conditions' && JSON.stringify(parsed) !== JSON.stringify(allowed)) return fail()
   if (mode !== 'default' && mode !== 'events' && hobbies.length) return fail()
   return { ...parsed, mode, hobbies: [...hobbies] }
