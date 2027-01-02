@@ -154,7 +154,7 @@ test('invited tester searches and saves; logout/reload isolate private results a
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
   await expect(page.locator(normalCards)).toHaveCount(10)
-  await expect(page.locator(personalCards)).toHaveCount(6)
+  await expect(page.locator(personalCards)).toHaveCount(10)
   await expect(
     page.getByRole('button', { name: 'サンプル01・小さな喫茶店を保存解除', exact: true }),
   ).toBeVisible()
@@ -217,7 +217,7 @@ test('more than five searches across modes and reload retain saved candidates', 
       .click()
     await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
     await expect(page.locator(normalCards)).toHaveCount(10)
-    await expect(page.locator(personalCards)).toHaveCount(i === 1 ? 0 : 6)
+    await expect(page.locator(personalCards)).toHaveCount(i === 1 ? 0 : 10)
     expect(queries.filter((query) => query.purpose !== 'preferences')).toHaveLength(i)
     expect(queries.filter((query) => query.purpose === 'preferences')).toHaveLength(i - 1)
     expect(calls).toHaveLength(2 * i - 1)
@@ -234,7 +234,7 @@ test('more than five searches across modes and reload retain saved candidates', 
   await page.getByRole('button', { name: 'この希望で探す', exact: true }).click()
   await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
   await expect(page.locator(normalCards)).toHaveCount(10)
-  await expect(page.locator(personalCards)).toHaveCount(6)
+  await expect(page.locator(personalCards)).toHaveCount(10)
   expect(queries.filter((query) => query.purpose !== 'preferences')).toHaveLength(7)
   expect(queries.filter((query) => query.purpose === 'preferences')).toHaveLength(6)
   expect(calls).toHaveLength(13)
