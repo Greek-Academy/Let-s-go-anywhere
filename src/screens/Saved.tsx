@@ -178,7 +178,7 @@ export function Saved({ views }: { views: Map<string, SavedView> }) {
                 variant="secondary"
                 onClick={() => navigate('/saved/explore/bookmarks')}
               >
-                みんなから保存したリスト
+                保存したリスト
               </PrimaryButton>
             </div>
           )}

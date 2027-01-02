@@ -287,6 +287,7 @@ function ListSearch({ input, setInput }: { input: string; setInput: (value: stri
     <>
       <p className="body-copy">季節やテーマから、誰かの「行きたい」を見つけよう。</p>
       <form
+        className="public-list-search"
         onSubmit={(e) => {
           e.preventDefault()
           setAfter(null)
@@ -420,8 +421,8 @@ function NeedLogin({ text }: { text: string }) {
 function Bookmarks() {
   const { uid, bookmarks, relationsReady, relationError } = useLists()
   return (
-    <Page title="みんなから保存したリスト">
-      <h1>みんなから保存したリスト</h1>
+    <Page title="保存したリスト">
+      <h1>保存したリスト</h1>
       <p className="body-copy">作成者が更新すると、ここからも最新の内容を確認できます。</p>
       {!uid ? (
         <NeedLogin text="リストの保存はログインして利用できます。" />
