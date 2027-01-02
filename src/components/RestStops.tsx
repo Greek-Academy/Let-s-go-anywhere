@@ -1,16 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { App as NativeApp } from '@capacitor/app'
 import { isNativeApp } from '../platform/runtime'
-import type { WebSpot, WebSearchResult } from '../domain/webSearch'
 import type { RouteQuery } from '../domain/routeComparison'
 import { restStopLabels, restStopsAreFresh } from '../domain/restStops'
 import type { RestStop, RestStopResult } from '../domain/restStops'
-import { railStation, stationLabel } from '../domain/railStations'
-import { sameCenter } from '../domain/discoveryLocation'
-import { locationLifetime } from '../domain/nearbyStations'
 import { travelTimeLabel } from '../domain/driveSearch'
-import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
 import { cachedRestStops, requestRestStops } from '../state/restStopCache'
 import { PrimaryButton } from './ui'
 import { SpotIllustration } from './SpotIllustration'
@@ -18,30 +12,6 @@ import { ExternalModal } from './ExternalLinkModal'
 import { searchDate } from './WebSpotCard'
 import './restStops.css'
 
-export function RestStops({ spot, query }: { spot: WebSpot; query?: WebSearchResult['query'] }) {
-  const gps = useDiscoveryLocation()
-  const station = railStation(query?.stationId)
-  // A saved place without its search origin must not silently use another search's origin.
-  const fix =
-    query?.location && gps.fix && sameCenter(query.location, gps.fix.center) ? gps.fix : null
-  const origin = station ? { stationId: station.id } : fix ? { location: fix.center } : null
-  const request: RouteQuery | null = origin
-    ? {
-        origin,
-        destination: { name: spot.event?.venue ?? spot.name, area: spot.area },
-        avoidHighways: query?.drive?.road === '一般道でゆっくり',
-        mode: spot.mode,
-      }
-    : null
-  return (
-    <RestStopPanel
-      key={JSON.stringify(request)}
-      query={request}
-      originExpiresAt={fix ? fix.timestamp + locationLifetime : undefined}
-      originLabel={station ? stationLabel(station) : '検索に使った現在地の周辺'}
-    />
-  )
-}
 function RestStopArtwork({ stop }: { stop: RestStop }) {
   if (stop.kind === 'cafe') return <SpotIllustration kind="cafe" compact />
   return (
@@ -71,7 +41,8 @@ function RestStopArtwork({ stop }: { stop: RestStop }) {
     </span>
   )
 }
-function RestStopPanel({
+export function RestStops({
+  onChooseOrigin,
   query,
   originLabel,
   originExpiresAt,
@@ -79,8 +50,8 @@ function RestStopPanel({
   query: RouteQuery | null
   originLabel: string
   originExpiresAt?: number
+  onChooseOrigin: () => void
 }) {
-  const navigate = useNavigate()
   const [result, setResult] = useState<RestStopResult | null>(() =>
     query ? (cachedRestStops(query)?.result ?? null) : null,
   )
@@ -179,9 +150,9 @@ function RestStopPanel({
       ) : (
         <>
           <p className="notice">
-            検索に使った出発地を確認できません。現在地または駅を選んで検索すると、道中の休憩候補を確認できます。
+            検索に使った出発地を確認できません。この場所に向かう出発地を選んでください。
           </p>
-          <PrimaryButton variant="secondary" onClick={() => navigate('/discover')}>
+          <PrimaryButton variant="secondary" onClick={onChooseOrigin}>
             出発地を選ぶ
           </PrimaryButton>
         </>

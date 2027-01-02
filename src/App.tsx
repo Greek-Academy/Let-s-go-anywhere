@@ -16,6 +16,7 @@ import {
 import { ContentProvider } from './content/ContentProvider'
 import { sampleCatalog } from './content/sampleCatalog'
 import type { ContentCatalog } from './content/catalog'
+import { PlaceSearchDraftProvider } from './state/PlaceSearchDraft'
 import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AppStateProvider, useApp } from './state/AppState'
 import { WebSearchProvider } from './state/WebSearchState'
@@ -31,7 +32,7 @@ import { Discover, EventDetail } from './screens/Discover'
 import { SearchJourney } from './screens/SearchJourney'
 import { DriveGuide } from './screens/DriveGuide'
 import { Arrival } from './screens/Arrival'
-import { Saved } from './screens/Saved'
+import { Saved, useSavedViews } from './screens/Saved'
 import { Visited } from './screens/Visited'
 import { RealCars, RealStationDetail, CarMapSources } from './screens/RealCars'
 import { Cars, StationDetail } from './screens/Cars'
@@ -71,6 +72,7 @@ function NotFound() {
   )
 }
 function AppRoutes() {
+  const savedViews = useSavedViews()
   const { memoryOnly } = useApp()
   return (
     <MobileFrame>
@@ -139,7 +141,10 @@ function AppRoutes() {
         <Route path="/events/:id" element={<EventDetail />} />
         <Route path="/web-spots/:id" element={<WebSpotDetail />} />
         <Route path="/events/:id/arrival" element={<Arrival />} />
-        <Route path="/saved" element={<Saved />} />
+        <Route
+          path="/saved"
+          element={<Saved key={savedViews.scope} views={savedViews.entries} />}
+        />
         <Route
           path="/saved/explore/*"
           element={
@@ -257,7 +262,9 @@ export default function App({
                 <SharingProvider>
                   <HashRouter>
                     <PromotedSpotsProvider>
-                      <AppRoutes />
+                      <PlaceSearchDraftProvider>
+                        <AppRoutes />
+                      </PlaceSearchDraftProvider>
                     </PromotedSpotsProvider>
                   </HashRouter>
                 </SharingProvider>

@@ -139,7 +139,13 @@ test('two independent accounts invite, approve, exchange candidates and reaction
     await expect(page.locator('.cloud-candidate-card')).toHaveCount(2)
     await page.getByRole('button', { name: 'カフェの候補の詳細' }).click()
     await expect(page.getByRole('button', { name: '共有メモを編集' })).toHaveCount(0)
+    await expect(
+      page.getByText('リンクとしてこの端末に保存します。ほかの端末には同期されません。'),
+    ).toBeVisible()
     await page.getByRole('button', { name: '私の行きたいにも保存' }).click()
+    await expect
+      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('driveplus.mock.v1')!).links))
+      .toContainEqual(expect.objectContaining({ savedFrom: '共有リスト', title: 'カフェの候補' }))
     await page.getByRole('button', { name: 'リストに戻る', exact: true }).click()
     await page.getByRole('button', { name: 'メンバーと設定' }).click()
     await page.getByRole('button', { name: '外す', exact: true }).click()

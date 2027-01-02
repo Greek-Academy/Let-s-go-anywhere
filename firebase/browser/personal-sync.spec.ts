@@ -25,7 +25,17 @@ async function account(request: APIRequestContext) {
 async function seed(page: Page, full = true) {
   const s = full ? data() : createInitialState()
   s.onboarded = true
-  if (full) s.savedWebSpots[0].manualCategories = { values: ['自然'], updatedAt: stamp }
+  if (full) {
+    s.savedWebSpots[0].manualCategories = { values: ['自然'], updatedAt: stamp }
+    s.links.push({
+      id: 'local-only',
+      url: 'https://example.com/local-link',
+      source: 'example.com',
+      title: '端末に保存したカフェ',
+      savedFrom: '共有リスト',
+      addedAt: stamp,
+    })
+  }
   await page.addInitScript((s) => {
     if (!localStorage.getItem('driveplus.mock.v1'))
       localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
@@ -105,13 +115,20 @@ test('migrates once, syncs stars and independent deletes across sessions, retain
     )
     .toBe(true)
   await tab(page, '行きたい')
+  await expect(page.locator('.saved-link-scope')).toContainText('共有リストから追加')
+  await expect(page.locator('.saved-link-scope')).toContainText(
+    'リンクとしてこの端末に保存・同期対象外',
+  )
   await page.getByRole('button', { name: '検証施設1を保存解除', exact: true }).click()
   await expect(
     page.getByRole('button', { name: '個人データは同期済み', exact: true }),
   ).toBeVisible()
   await expect(row(b)).toBeVisible()
   await tab(b, '行きたい')
+  await expect(b.getByRole('button', { name: '検証施設2を保存解除', exact: true })).toBeVisible()
   await expect(b.getByRole('button', { name: '検証施設1を保存解除', exact: true })).toHaveCount(0)
+  await expect(b.getByText('端末に保存したカフェ')).toHaveCount(0)
+  expect(JSON.stringify(await cache(b))).not.toContain('example.com/local-link')
   // Simulate a temporary failure while restoring the existing account's cache.
   await b.addInitScript(() => {
     const get = Storage.prototype.getItem

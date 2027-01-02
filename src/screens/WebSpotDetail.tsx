@@ -9,9 +9,7 @@ import { WebEventSchedule } from '../components/WebEventSchedule'
 import { WebSpotFacts } from '../components/WebSpotFacts'
 import { TravelInformation } from '../components/DriveTravelInfo'
 import { WebSpotReservation } from '../components/WebSpotReservation'
-import { RestStops } from '../components/RestStops'
-import { RouteComparison } from '../components/RouteComparison'
-import { SpotDirections } from '../components/SpotDirections'
+import { SpotTrip } from '../components/SpotTrip'
 import { DrivePreparation } from '../components/DrivePreparation'
 import { RecommendationBadges, RecommendationFeatures } from '../components/RecommendationFeedback'
 import { providerNames } from '../domain/recommendations'
@@ -212,33 +210,36 @@ export function WebSpotDetail() {
           {sync?.enabled ? 'ログイン中のアカウントに同期します。' : 'この端末に保存します。'}
         </p>
         <WebSpotFacts spot={spot} origin={origin} saved={saved} />
-        <SpotDirections spot={spot} query={sourceResult?.query} />
-        {fromList && <RepeatSearch query={sourceResult?.query} />}
-        <VisitButton destination={webDestination(spot)} />
-        <section className="spot-checks">
-          <h2>出かける前に確かめること</h2>
-          <p>
-            {spot.mode === 'sample'
-              ? '架空の検索サンプルです。出典リンクも動作確認用です。'
-              : '営業時間・料金・駐車場の入口は未確認です。施設の公式サイトなどで最新情報をご確認ください。'}
-          </p>
-          <WebSpotReservation spot={spot} />
-          <WebEventSchedule spot={spot} />
-          <WebSpotSeason spot={spot} />
-          {spot.mode === 'live' && <WebSpotStatus spot={spot} />}
-          <p className="small muted">
-            AIが検索情報を整理しました。検索日時は{searchDate(spot.retrievedAt)}
-            です（情報の確認日ではありません）。
-          </p>
-          <WebSpotSource spot={spot} />
-          <TravelInformation />
-          {found && sourceResult?.searchAttribution && (
-            <GoogleSearchAttribution html={sourceResult.searchAttribution.html} />
-          )}
-        </section>
-        <DrivePreparation destination={spot.name} query={sourceResult?.query} />
-        <RouteComparison spot={spot} query={sourceResult?.query} />
-        <RestStops spot={spot} query={sourceResult?.query} />
+        <SpotTrip key={spot.id} spot={spot} query={sourceResult?.query}>
+          {fromList && <RepeatSearch query={sourceResult?.query} />}
+          <VisitButton destination={webDestination(spot)} />
+          <section className="spot-checks">
+            <h2>出かける前に確かめること</h2>
+            <p>
+              {spot.mode === 'sample'
+                ? '架空の検索サンプルです。出典リンクも動作確認用です。'
+                : '営業時間・料金・駐車場の入口は未確認です。施設の公式サイトなどで最新情報をご確認ください。'}
+            </p>
+            <WebSpotReservation spot={spot} />
+            <WebEventSchedule spot={spot} />
+            <WebSpotSeason spot={spot} />
+            {spot.mode === 'live' && <WebSpotStatus spot={spot} />}
+            <p className="small muted">
+              AIが検索情報を整理しました。検索日時は{searchDate(spot.retrievedAt)}
+              です（情報の確認日ではありません）。
+            </p>
+            <WebSpotSource spot={spot} />
+            <TravelInformation />
+            {found && sourceResult?.searchAttribution && (
+              <GoogleSearchAttribution html={sourceResult.searchAttribution.html} />
+            )}
+          </section>
+        </SpotTrip>
+        <DrivePreparation
+          spotId={stored?.id ?? visitedSpot?.id ?? spot.id}
+          destination={spot.name}
+          query={sourceResult?.query}
+        />
         <ShareCandidateButton candidate={fromWebSpot(spot)} />
         <PlaceCategoryEditor spot={spot} />
         <SectionHeading title={spot.event ? 'イベントを提案した理由' : '希望に合うと考えた理由'} />

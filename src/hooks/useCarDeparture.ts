@@ -9,14 +9,17 @@ import { useDiscoveryLocation } from '../state/DiscoveryLocationState'
 import { useLocationSearch } from '../state/LocationSearchState'
 
 /** Prefer the origin used to find this spot over a later, unsubmitted edit. */
-export function useCarDeparture(returnTitle?: string, query?: WebSearchResult['query']) {
+export function useCarDeparture(
+  returnTitle?: string,
+  query?: Pick<WebSearchResult['query'], 'stationId' | 'location' | 'locationSearch'> | null,
+) {
   const { state, update, memoryOnly } = useApp()
   const location = useDiscoveryLocation()
   const cars = useLocationSearch()
   const navigate = useNavigate()
   const station = query?.stationId
     ? railStation(query.stationId)
-    : location.enabled || query?.location || query?.locationSearch
+    : query === null || location.enabled || query?.location || query?.locationSearch
       ? null
       : resolveDiscoveryRegion(
           state.discover.region,
@@ -25,7 +28,9 @@ export function useCarDeparture(returnTitle?: string, query?: WebSearchResult['q
         )
   // Never restore GPS from a result or extend its original lifetime.
   const fix =
-    !station && (!query?.location || sameCenter(query.location, location.fix?.center))
+    query !== null &&
+    !station &&
+    (!query?.location || sameCenter(query.location, location.fix?.center))
       ? location.fix
       : null
   const label = memoryOnly

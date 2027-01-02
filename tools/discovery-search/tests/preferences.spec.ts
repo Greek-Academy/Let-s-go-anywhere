@@ -219,7 +219,8 @@ test('no history sends only ordinary search; liking or editing hobbies waits unt
     .getByRole('button', { name: 'サンプル01・小さな喫茶店を保存', exact: true })
     .click()
   await switchTab(page)
-  await expect(panel(page)).toContainText('出発地を選んで検索すると')
+  await expect(panel(page)).toContainText('次の検索からおすすめに反映')
+  await expect(panel(page).getByRole('button', { name: '現在地からおすすめを探す' })).toBeVisible()
   await switchTab(page, '通常検索')
   expect(queries).toHaveLength(1)
   await page.getByRole('textbox', { name: 'お出かけを検索' }).fill('音楽を楽しみたい')
@@ -514,3 +515,49 @@ test('personal candidates can be hidden, undone and restored without extra searc
   expect(queries).toHaveLength(4)
   expect(JSON.stringify(queries)).not.toMatch(/hiddenWebSpots|hiddenEvents/)
 })
+
+for (const departure of ['現在地', '新宿駅']) {
+  test(
+    departure + 'から初めての保存だけでは検索せず、利用者の操作で同じ出発地からおすすめを探す',
+    async ({ page }) => {
+      const requests: { stationId?: string; location?: unknown }[] = []
+      page.on('request', (r) => {
+        if (r.url().endsWith('/api/spot-search/compare')) requests.push(r.postDataJSON())
+      })
+      if (departure === '新宿駅') {
+        const state = createInitialState()
+        state.onboarded = true
+        state.discover.region = 'station'
+        state.discover.stationId = '1130208'
+        await page.addInitScript(
+          (s) => localStorage.setItem('driveplus.mock.v1', JSON.stringify(s)),
+          state,
+        )
+        await page.goto('/#/discover')
+        await page
+          .getByRole('button', { name: 'この出発地からドライブ先を探す', exact: true })
+          .click()
+      } else await enter(page, false)
+      await completed(page)
+      await normalCards(page)
+        .first()
+        .getByRole('button', { name: 'サンプル01・小さな喫茶店を保存', exact: true })
+        .click()
+      await switchTab(page)
+      expect(requests).toHaveLength(1)
+      await panel(page)
+        .getByRole('button', { name: departure + 'からおすすめを探す' })
+        .click()
+      await expect(panel(page).locator('.web-spot-card')).toHaveCount(6)
+      expect(requests).toHaveLength(3)
+      for (const request of requests) {
+        if (departure === '新宿駅') expect(request.stationId).toBe('1130208')
+        else expect(request.location).toEqual(requests[0].location)
+      }
+      await expect(page.getByRole('tab', { name: 'あなたへのおすすめ' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+    },
+  )
+}

@@ -26,7 +26,6 @@ import {
 import { ExternalModal } from '../components/ExternalLinkModal'
 import { useContent, useContentTime } from '../content/ContentProvider'
 import { evaluateOuting } from '../domain/outingLifecycle'
-import { normalizeSavedUrl, savedUrlKey } from '../domain/savedUrls'
 import { useApp } from '../state/AppState'
 import { useSharing } from '../sharing/SharingProvider'
 import { allInterested, canRead } from '../sharing/domain'
@@ -35,6 +34,7 @@ import { actors, colors, reactions } from '../sharing/model'
 import type { Actor, Candidate, Color, Command, SharedItem, SharedList } from '../sharing/model'
 import {
   CandidatePreview,
+  SaveListCandidate,
   DemoNotice,
   ShareCandidateSheet,
   SharingStatus,
@@ -494,8 +494,6 @@ export function SharedCandidateDetail() {
   const { listId, itemId } = useParams()
   const sharing = useSharing()
   const { state, actor, run, pending } = sharing
-  const app = useApp()
-  const { outings } = useContent()
   const navigate = useNavigate()
   const [external, setExternal] = useState(false)
   const [edit, setEdit] = useState(false)
@@ -508,10 +506,6 @@ export function SharedCandidateDetail() {
   const c = item.candidate
   const canEdit = item.author === actor || (item.author === null && list.owner === actor)
   const canRemove = item.author === actor || list.owner === actor
-  const knownOuting = c.kind === 'catalog' && outings.some((o) => o.id === c.catalogId)
-  const saved = knownOuting
-    ? app.state.savedEvents.includes(c.catalogId!)
-    : !!c.url && app.state.links.some((l) => savedUrlKey(l.url) === savedUrlKey(c.url!))
   return (
     <div className="screen">
       <Header back title="持ち寄った候補" />
@@ -541,35 +535,8 @@ export function SharedCandidateDetail() {
           </PrimaryButton>
         )}
         {c.url && c.sample && <p className="small muted">サンプルの出典リンクは開きません。</p>}
-        {actor === 'self' && (knownOuting || (c.url && !c.sample)) && (
-          <PrimaryButton
-            icon={Heart}
-            variant="secondary"
-            disabled={saved || app.storageProtected}
-            onClick={() => {
-              if (knownOuting) app.toggleEvent(c.catalogId!)
-              else if (c.url) {
-                const normalized = normalizeSavedUrl(c.url)
-                app.update((s) => ({
-                  ...s,
-                  links: s.links.some((l) => savedUrlKey(l.url) === normalized.key)
-                    ? s.links
-                    : [
-                        ...s.links,
-                        {
-                          id: crypto.randomUUID(),
-                          url: normalized.url,
-                          title: c.title,
-                          source: normalized.source,
-                          addedAt: new Date().toISOString(),
-                        },
-                      ],
-                }))
-              }
-            }}
-          >
-            {saved ? '私の行きたいに保存済み' : '私の行きたいにも保存'}
-          </PrimaryButton>
+        {actor === 'self' && (c.kind === 'catalog' || (c.url && !c.sample)) && (
+          <SaveListCandidate savedFrom="共有リスト" candidate={c} />
         )}
         {canEdit && (
           <PrimaryButton

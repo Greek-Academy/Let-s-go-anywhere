@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { driveDurations } from '../domain/driveSearch'
-import type { DriveChoices } from '../domain/driveSearch'
+import type { DriveChoices, DriveMode } from '../domain/driveSearch'
 import { HobbyChoices } from './DriveSearchControls'
 import { BottomSheet, Chip, PrimaryButton } from './ui'
 
@@ -9,20 +9,22 @@ export function QuickDriveEdit({
   origin,
   duration,
   hobbies,
-  mood,
+  mode,
+  currentLabel,
   onClose,
   onSearch,
 }: {
   origin: string
   duration: DriveChoices['duration']
   hobbies: string[]
-  mood: boolean
+  mode: DriveMode
+  currentLabel: string
   onClose: () => void
-  onSearch: (interests: string[], duration: DriveChoices['duration'], keepMood: boolean) => void
+  onSearch: (interests: string[], duration: DriveChoices['duration'], nextMode: DriveMode) => void
 }) {
   const [next, setNext] = useState(duration)
   const [interests, setInterests] = useState(hobbies)
-  const [keepMood, setKeepMood] = useState(mood)
+  const [keepSearch, setKeepSearch] = useState(mode !== 'default')
   return (
     <BottomSheet title="条件を変更する" onClose={onClose}>
       <div className="quick-drive-edit">
@@ -37,24 +39,34 @@ export function QuickDriveEdit({
             ))}
           </div>
         </fieldset>
-        {mood && (
+        {mode !== 'default' && (
+          <p className="quick-search-label">
+            {mode === 'free' ? '入力した希望' : '選んだ条件'}　{currentLabel}
+          </p>
+        )}
+        {mode !== 'default' && (
           <label className="quick-mood">
             <input
               type="checkbox"
-              checked={keepMood}
-              onChange={(e) => setKeepMood(e.target.checked)}
+              checked={keepSearch}
+              onChange={(e) => setKeepSearch(e.target.checked)}
             />
-            選んだ気分を趣味より優先する
+            {mode === 'free'
+              ? '入力した希望を引き継ぐ'
+              : '選んだ気分・道・時間帯・ペースを引き継ぐ'}
           </label>
         )}
-        {!keepMood && (
+        {!keepSearch && (
           <>
             <h3>好きなこと（任意）</h3>
             <HobbyChoices compact value={interests} onChange={setInterests} />
           </>
         )}
         <p className="small muted">検索するまで、今の条件と結果は変わりません。</p>
-        <PrimaryButton icon={Search} onClick={() => onSearch(interests, next, keepMood)}>
+        <PrimaryButton
+          icon={Search}
+          onClick={() => onSearch(interests, next, keepSearch ? mode : 'default')}
+        >
           片道{next}で探し直す
         </PrimaryButton>
         <button type="button" className="text-button centered" onClick={onClose}>

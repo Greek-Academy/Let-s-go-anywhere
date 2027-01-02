@@ -78,6 +78,7 @@ export interface SavedLink {
   id: string
   url: string
   originalUrl?: string
+  savedFrom?: '共有リスト' | 'みんなのリスト'
   title: string
   source: string
   addedAt: string

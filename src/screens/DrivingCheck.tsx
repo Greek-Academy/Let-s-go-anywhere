@@ -41,6 +41,11 @@ export function CheckSetup() {
   const navigate = useNavigate()
   const location = useLocation()
   const quiz = state.quiz
+  const { quizQuestions } = useContent()
+  const hasProgress = quizQuestions.some((q) => Object.hasOwn(quiz.answers, q.id))
+  // A skipped question is recorded as null and is still unanswered.
+  const firstUnanswered = quizQuestions.findIndex((q) => typeof quiz.answers[q.id] !== 'number')
+  const resume = hasProgress && firstUnanswered >= 0
   return (
     <div className="screen">
       <Header back title="知識・不安チェック" />
@@ -112,14 +117,23 @@ export function CheckSetup() {
             次は短い知識チェックです。実車での操作や運転能力を評価するものではありません。
           </span>
         </div>
-        <PrimaryButton
-          icon={ArrowRight}
-          onClick={() => navigate('/quiz/0', { state: location.state })}
-        >
-          {Object.keys(quiz.answers).length
-            ? '回答を確認・続きから進める'
-            : '知識チェックをはじめる'}
-        </PrimaryButton>
+        {resume && (
+          <PrimaryButton
+            icon={ArrowRight}
+            onClick={() => navigate(`/quiz/${firstUnanswered}`, { state: location.state })}
+          >
+            第{firstUnanswered + 1}問から再開
+          </PrimaryButton>
+        )}
+        {(!resume || firstUnanswered > 0) && (
+          <PrimaryButton
+            icon={hasProgress ? RotateCcw : ArrowRight}
+            variant={resume ? 'secondary' : 'primary'}
+            onClick={() => navigate('/quiz/0', { state: location.state })}
+          >
+            {hasProgress ? '最初から見直す' : '知識チェックをはじめる'}
+          </PrimaryButton>
+        )}
         <PrimaryButton
           variant="ghost"
           onClick={() => navigate('/results', { state: location.state })}

@@ -26,7 +26,7 @@ import { useApp } from '../state/AppState'
 import { Chip, Header, MenuRow, Modal, PrimaryButton, SectionHeading, Tag } from '../components/ui'
 
 export function Profile() {
-  const { state, memoryOnly } = useApp()
+  const { state } = useApp()
   const navigate = useNavigate()
   return (
     <div className="screen profile-screen">
@@ -110,13 +110,6 @@ export function Profile() {
             onClick={() => navigate('/reflection')}
           />
           <MenuRow icon={Settings} title="設定" onClick={() => navigate('/settings')} />
-          {firebasePilot && !memoryOnly && (
-            <MenuRow
-              icon={ClipboardList}
-              title="スポット管理（運営用）"
-              onClick={() => navigate('/admin/spots')}
-            />
-          )}
         </div>
         <div className="profile-footer">
           <Leaf size={22} strokeWidth={1.3} />
@@ -371,12 +364,23 @@ export function AppSettings() {
     </div>
   )
 }
+const reflectionTypes = ['お出かけ', '練習'] as const
+const blankDraft = { outcome: '', note: '', advice: '' }
+
 export function Reflection() {
-  const { state, update, toast } = useApp()
-  const [type, setType] = useState('お出かけ')
-  const [outcome, setOutcome] = useState('')
-  const [note, setNote] = useState('')
-  const [advice, setAdvice] = useState('')
+  const { state, updateAndSave, storageProtected, storageError, toast } = useApp()
+  const [type, setType] = useState<(typeof reflectionTypes)[number]>('お出かけ')
+  const [drafts, setDrafts] = useState({ お出かけ: blankDraft, 練習: blankDraft })
+  const [saving, setSaving] = useState(false)
+  const draft = drafts[type]
+  const { outcome, note, advice } = draft
+  const edit = (patch: Partial<typeof blankDraft>) =>
+    setDrafts((current) => ({ ...current, [type]: { ...current[type], ...patch } }))
+  const canSave =
+    !saving &&
+    !storageProtected &&
+    !storageError &&
+    Boolean(outcome || note.trim() || (type === '練習' && advice.trim()))
   const navigate = useNavigate()
   const outcomes =
     type === 'お出かけ'
@@ -396,23 +400,18 @@ export function Reflection() {
           あなたの選択を、あなたの言葉で。
         </p>
         <div className="segmented">
-          {['お出かけ', '練習'].map((t) => (
-            <Chip
-              key={t}
-              selected={type === t}
-              onClick={() => {
-                setType(t)
-                setOutcome('')
-              }}
-            >
+          {reflectionTypes.map((t) => (
+            <Chip key={t} selected={type === t} onClick={() => setType(t)}>
               {t}の振り返り
             </Chip>
           ))}
         </div>
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
-            update((s) => ({
+            if (!canSave) return
+            setSaving(true)
+            const ok = await updateAndSave((s) => ({
               ...s,
               reflections: [
                 {
@@ -426,15 +425,22 @@ export function Reflection() {
                 ...s.reflections,
               ],
             }))
-            setNote('')
-            setAdvice('')
-            setOutcome('')
-            toast('振り返りを保存しました')
+            setSaving(false)
+            // A slow device write must not clear a newer draft or the other tab.
+            if (ok)
+              setDrafts((current) =>
+                current[type] === draft ? { ...current, [type]: blankDraft } : current,
+              )
+            toast(
+              ok
+                ? '振り返りを保存しました'
+                : '保存できませんでした。画面上部の保存状態をご確認ください。',
+            )
           }}
         >
           <div className="chips wrap reflection-chips">
             {outcomes.map((o) => (
-              <Chip key={o} selected={outcome === o} onClick={() => setOutcome(o)}>
+              <Chip key={o} selected={outcome === o} onClick={() => edit({ outcome: o })}>
                 {o}
               </Chip>
             ))}
@@ -443,7 +449,8 @@ export function Reflection() {
             思ったこと・学んだこと
             <textarea
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              maxLength={20000}
+              onChange={(e) => edit({ note: e.target.value })}
               placeholder="小さなことから、自由にどうぞ。"
             />
           </label>
@@ -452,16 +459,13 @@ export function Reflection() {
               教わったこと <span>自分の記録と分けて残せます</span>
               <textarea
                 value={advice}
-                onChange={(e) => setAdvice(e.target.value)}
+                maxLength={20000}
+                onChange={(e) => edit({ advice: e.target.value })}
                 placeholder="練習中に教わったこと"
               />
             </label>
           )}
-          <PrimaryButton
-            type="submit"
-            icon={Check}
-            disabled={!outcome && !note.trim() && !advice.trim()}
-          >
+          <PrimaryButton type="submit" icon={Check} disabled={!canSave}>
             振り返りを保存
           </PrimaryButton>
         </form>

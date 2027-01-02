@@ -49,6 +49,7 @@ import {
   stationLicense,
 } from '../domain/realStations'
 import type { Bounds, RealMapState, RealStation } from '../domain/realStations'
+import { carLandmark } from '../domain/carLandmark'
 import { mapTileCache } from '../domain/mapTiles'
 import vectorLicense from '../data/vector-tile-licenses.txt?raw'
 import { useLocationSearch } from '../state/LocationSearchState'
@@ -94,7 +95,9 @@ export function RealStationCard({
   station,
   onClick,
   origin,
+  landmark,
 }: {
+  landmark?: string
   station: RealStation
   onClick: () => void
   origin?: { lat: number; lng: number; name?: string }
@@ -114,6 +117,7 @@ export function RealStationCard({
         <span>
           <Tag>{station.type}</Tag>
           <strong>{station.name}</strong>
+          {landmark && <small>{landmark}</small>}
           <small>営業状況は公式サイトでご確認ください</small>
           {origin && (
             <small>
@@ -129,7 +133,7 @@ export function RealStationCard({
       </button>
       <IconButton
         icon={Heart}
-        label={`${station.name}を${saved ? '保存解除' : '保存'}`}
+        label={`${station.name}${landmark ? `（${landmark}）` : ''}を${saved ? '保存解除' : '保存'}`}
         className={saved ? 'heart-active' : ''}
         disabled={storageProtected}
         onClick={() => toggleStation(station.id)}
@@ -145,7 +149,7 @@ function StationFacts({ station }: { station: RealStation }) {
       </p>
       <InfoRows
         rows={[
-          ['所在地の目安', station.locality],
+          ['所在地の目安', carLandmark(station)],
           ['空き状況・料金', '公式サイトでご確認ください'],
           ['データ取得日', station.retrievedAt],
         ]}
@@ -440,6 +444,18 @@ export function RealCars() {
             <Info size={13} /> 出典・掲載範囲
           </button>
         </div>
+        {!choosing && map.providers.length > 0 && (
+          <div className="real-active-providers">
+            <span>事業者：{map.providers.join('・')}</span>
+            <button
+              className="text-button"
+              onClick={() => patch({ providers: [], selected: null })}
+            >
+              {!filtered.length && (departure ? `${departure.name}駅のまま` : 'このエリアのまま')}
+              事業者指定を外す
+            </button>
+          </div>
+        )}
         {choosing && (
           <PrimaryButton variant="secondary" icon={ExternalLink} onClick={externalSearch}>
             掲載外の地域・拠点を探す
@@ -833,12 +849,17 @@ export function RealStationDetail() {
             公式で空き状況・予約を確認
           </PrimaryButton>
         ) : (
-          <PrimaryButton icon={Search} onClick={() => navigate('/cars/search')}>
+          <PrimaryButton
+            icon={Search}
+            onClick={() => navigate('/cars/search', { state: { carStationId: station.id } })}
+          >
             外部の検索で事業者を探す
           </PrimaryButton>
         )}
         <p className="small muted">
-          公式ボタンは事業者の検索ページを開きます。この拠点の営業・掲載を確認したものではありません。
+          {station.officialSearchProvider
+            ? '公式ボタンは事業者の検索ページを開きます。この拠点の営業・掲載を確認したものではありません。'
+            : 'この拠点の情報を使って検索できます。外部地図を開く前に、検索内容を確認できます。'}
         </p>
         <PrimaryButton
           variant="secondary"

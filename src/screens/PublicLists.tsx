@@ -22,11 +22,10 @@ import type { PublicListsRepository } from '../firebase/publicLists/repository'
 import { matchesList } from '../firebase/publicLists/model'
 import type { ListFields, PersonalList, PublicItem } from '../firebase/publicLists/model'
 import { useListAction, useListDetail } from '../firebase/publicLists/hooks'
-import { CandidatePreview } from '../sharing/components'
+import { CandidatePreview, SaveListCandidate } from '../sharing/components'
 import { fromLink, fromOuting, fromWebSpot } from '../sharing/candidates'
 import type { Candidate } from '../sharing/model'
 import { candidateKey } from '../sharing/domain'
-import { normalizeSavedUrl, savedUrlKey } from '../domain/savedUrls'
 import FirebasePreparation from './FirebasePreparation'
 import '../sharing/sharing.css'
 import './publicLists.css'
@@ -150,7 +149,10 @@ function ListSession() {
     login: () =>
       navigate(`${root}/login?return=${encodeURIComponent(location.pathname + location.search)}`),
   }
-  if (!ready || !active)
+  // The login form clears credentials when hidden. Keep the non-secret fields and
+  // the two search drafts mounted, while suspending reads of list data.
+  const keepForm = location.pathname === root || location.pathname === root + '/login'
+  if (!ready || (!active && !keepForm))
     return (
       <Page title="みんなのリスト">
         <p role="status">{!active ? '画面へ戻ると最新の内容を読み直します。' : '読み込み中…'}</p>
@@ -167,7 +169,7 @@ function ListSession() {
         </div>
       )}
       <Routes>
-        <Route index element={<Explore available />} />
+        <Route index element={<Explore key={uid ?? 'guest'} available active={active} />} />
         <Route path="login" element={<ListLogin />} />
         <Route path="mine" element={<OwnLists key={uid ?? 'guest'} />} />
         <Route path="bookmarks" element={<Bookmarks key={uid ?? 'guest'} />} />
@@ -191,39 +193,33 @@ function ListLogin() {
     </FirebasePreparation>
   )
 }
-function Explore({ available }: { available: boolean }) {
+function Explore({ available, active = true }: { available: boolean; active?: boolean }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const lists = params.get('tab') === 'lists'
-  const [placeOpen, setPlaceOpen] = useState(!lists)
+  const [placeName, setPlaceName] = useState('')
+  const [listInput, setListInput] = useState(params.get('q') ?? '')
+  const switchTab = (tab: 'places' | 'lists') => {
+    const next = new URLSearchParams(params)
+    next.set('tab', tab)
+    setParams(next)
+  }
   return (
     <Page title="場所・リストを探す">
       <h1>次の行き先を探そう</h1>
-      <div className="segmented public-search-tabs" role="tablist" aria-label="検索対象">
-        <button
-          role="tab"
-          aria-selected={!lists}
-          onClick={() => {
-            setParams({ tab: 'places' })
-            setPlaceOpen(true)
-          }}
-        >
-          場所
-        </button>
-        <button
-          role="tab"
-          aria-selected={lists}
-          onClick={() => {
-            setPlaceOpen(false)
-            setParams({ tab: 'lists' })
-          }}
-        >
-          みんなのリスト
-        </button>
-      </div>
+      {lists && (
+        <div className="segmented public-search-tabs" role="tablist" aria-label="検索対象">
+          <button role="tab" aria-selected="false" onClick={() => switchTab('places')}>
+            場所
+          </button>
+          <button role="tab" aria-selected="true">
+            みんなのリスト
+          </button>
+        </div>
+      )}
       {lists ? (
         available ? (
-          <ListSearch />
+          active && <ListSearch input={listInput} setInput={setListInput} />
         ) : (
           <p className="notice">
             この確認用画面では公開リストに接続していません。場所の検索は「場所」から利用できます。
@@ -232,30 +228,25 @@ function Explore({ available }: { available: boolean }) {
       ) : (
         <>
           <p className="body-copy">場所の名前から探して、自分の「行きたい」に追加できます。</p>
-          <PrimaryButton icon={Search} onClick={() => setPlaceOpen(true)}>
-            場所の検索を開く
-          </PrimaryButton>
-          {placeOpen && (
-            <PlaceSearch
-              purpose="saved"
-              onClose={() => navigate('/saved')}
-              onFindLists={() => {
-                setPlaceOpen(false)
-                setParams({ tab: 'lists' })
-              }}
-            />
-          )}
+          <PlaceSearch
+            purpose="saved"
+            initialName={placeName}
+            onClose={() => navigate('/saved')}
+            onFindLists={(name) => {
+              setPlaceName(name)
+              switchTab('lists')
+            }}
+          />
         </>
       )}
     </Page>
   )
 }
-function ListSearch() {
+function ListSearch({ input, setInput }: { input: string; setInput: (value: string) => void }) {
   const { repo } = useLists()
   const [params, setParams] = useSearchParams()
   const term = params.get('q') ?? ''
-  const [input, setInput] = useState(term),
-    [after, setAfter] = useState<string | null>(null)
+  const [after, setAfter] = useState<string | null>(null)
   const [lists, setLists] = useState<PersonalList[] | null>(null),
     [error, setError] = useState(''),
     [retry, setRetry] = useState(0)
@@ -429,8 +420,8 @@ function NeedLogin({ text }: { text: string }) {
 function Bookmarks() {
   const { uid, bookmarks, relationsReady, relationError } = useLists()
   return (
-    <Page title="保存したリスト">
-      <h1>保存したリスト</h1>
+    <Page title="みんなから保存したリスト">
+      <h1>みんなから保存したリスト</h1>
       <p className="body-copy">作成者が更新すると、ここからも最新の内容を確認できます。</p>
       {!uid ? (
         <NeedLogin text="リストの保存はログインして利用できます。" />
@@ -535,8 +526,8 @@ function OwnLists() {
     }
   }, [uid, repo, retry])
   return (
-    <Page title="自分のリスト">
-      <h1>自分のリスト</h1>
+    <Page title="作ったリスト">
+      <h1>作ったリスト</h1>
       <p className="body-copy">
         テーマを決めて、行きたい場所をまとめよう。最初は自分だけに見える非公開リストです。
       </p>
@@ -734,7 +725,9 @@ function Detail() {
               <article className="public-list-card" key={item.id}>
                 <CandidatePreview candidate={item.candidate} />
                 <p className="body-copy public-list-description">{item.introduction}</p>
-                {!owner && <SavePlace candidate={item.candidate} />}
+                {!owner && (
+                  <SaveListCandidate savedFrom="みんなのリスト" candidate={item.candidate} />
+                )}
                 {owner && (
                   <>
                     <button className="text-button" onClick={() => setPlace(item)}>
@@ -924,62 +917,5 @@ function PlaceEditor({
         </>
       )}
     </BottomSheet>
-  )
-}
-function SavePlace({ candidate }: { candidate: Candidate }) {
-  const { state, update, toast, storageProtected } = useApp(),
-    { outings } = useContent()
-  const catalog = candidate.kind === 'catalog' && outings.some((o) => o.id === candidate.catalogId)
-  const saved = catalog
-    ? state.savedEvents.includes(candidate.catalogId!)
-    : !!candidate.url &&
-      (state.links.some((l) => savedUrlKey(l.url) === savedUrlKey(candidate.url!)) ||
-        state.savedWebSpots.some((s) => savedUrlKey(s.sourceUrl) === savedUrlKey(candidate.url!)))
-  const [error, setError] = useState('')
-  return (
-    <>
-      <PrimaryButton
-        icon={Heart}
-        variant="secondary"
-        disabled={saved || storageProtected || (!catalog && !candidate.url)}
-        onClick={() => {
-          try {
-            if (catalog)
-              update((s) => ({
-                ...s,
-                savedEvents: [...new Set([...s.savedEvents, candidate.catalogId!])],
-              }))
-            else if (candidate.url) {
-              if (state.links.length >= 300)
-                throw new Error('保存リンクは300件までです。不要なリンクを削除してください。')
-              const link = normalizeSavedUrl(candidate.url)
-              update((s) =>
-                s.links.some((l) => savedUrlKey(l.url) === link.key)
-                  ? s
-                  : {
-                      ...s,
-                      links: [
-                        ...s.links,
-                        {
-                          id: crypto.randomUUID(),
-                          title: candidate.title,
-                          url: link.url,
-                          source: link.source,
-                          addedAt: new Date().toISOString(),
-                        },
-                      ],
-                    },
-              )
-            }
-            toast('この端末の「行きたい」に追加しました')
-          } catch (e) {
-            setError((e as Error).message)
-          }
-        }}
-      >
-        {saved ? '行きたいに追加済み' : '自分の行きたいに追加'}
-      </PrimaryButton>
-      <ErrorText>{error}</ErrorText>
-    </>
   )
 }

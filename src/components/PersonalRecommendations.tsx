@@ -11,12 +11,16 @@ import type { PromotedSpot } from '../domain/promotedSpots'
 export function PersonalRecommendations({
   excludedPromoted = [],
   onSearch,
+  departure,
+  onRefresh,
 }: {
   excludedPromoted?: PromotedSpot[]
   onSearch: () => void
+  departure?: string
+  onRefresh: () => void
 }) {
   const { state } = useApp()
-  const { result, personal, preferences, loading, error } = useWebSearch()
+  const { result, personal, preferences, loading, error, needsParticipation } = useWebSearch()
   const originalCandidates = personal?.result
     ? excludePromotedDuplicates(
         newPreferenceCandidates(personal.result.spots, result?.spots ?? [], state),
@@ -72,9 +76,24 @@ export function PersonalRecommendations({
         </>
       ) : (
         <p className="personal-recommendation-note">
-          「通常検索」で出発地を選んで検索すると、保存した場所や評価からあなた向けのおすすめも探します。
+          {departure
+            ? '保存した場所や評価は、次の検索からおすすめに反映されます。'
+            : '「通常検索」で出発地を選んで検索すると、保存した場所や評価からあなた向けのおすすめも探します。'}
         </p>
       )}
+      {departure &&
+        preferences.topics.length > 0 &&
+        !needsParticipation &&
+        (!personal?.result || changed) && (
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={loading}
+            onClick={onRefresh}
+          >
+            {departure}からおすすめを探す
+          </button>
+        )}
       <button className="text-button" onClick={onSearch}>
         通常検索で条件を確認する
       </button>

@@ -1,0 +1,49 @@
+.spot-trip-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  margin-block: 10px;
+  gap: 8px;
+}
+.spot-trip-actions .button {
+  font-size: var(--body-size);
+  height: 100%;
+  padding: 10px 6px;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.spot-trip {
+  scroll-margin-top: 12px;
+  margin-block: 22px;
+}
+.spot-trip-origin {
+  background: #eaf5f0;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+}
+.spot-trip-origin p {
+  font-size: var(--body-size);
+  margin: 0;
+  flex: 1 1 150px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.spot-trip-origin svg {
+  vertical-align: middle;
+  margin-right: 6px;
+  color: var(--teal);
+}
+.spot-trip-origin button {
+  min-height: 44px;
+}
+.large-text .spot-trip-actions {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 360px) {
+  .spot-trip-actions {
+    grid-template-columns: 1fr;
+  }
+}

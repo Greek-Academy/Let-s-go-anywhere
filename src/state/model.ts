@@ -52,6 +52,7 @@ export interface AppState {
     completed: boolean
   }
   memo: ConsultationMemo
+  placeNotes: Record<string, { title: string; text: string }>
   /** Retired demo records: preserve for v1 compatibility; no active UI or sending. */
   consultations: Consultation[]
   reflections: Reflection[]
@@ -102,6 +103,7 @@ export const createInitialState = (): AppState => ({
   learningDates: {},
   quiz: { experience: '', concerns: [], answers: {}, completed: false },
   memo: { goal: '', when: '', vehicle: '相談して決めたい', questions: '' },
+  placeNotes: {},
   consultations: [],
   reflections: [],
   goals: {},

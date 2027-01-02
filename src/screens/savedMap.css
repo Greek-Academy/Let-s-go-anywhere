@@ -248,3 +248,15 @@
   padding: 7px 3px;
   white-space: normal;
 }
+.saved-map-first {
+  margin: 6px 0 14px;
+  padding: 12px;
+  background: #eef7f3;
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: var(--body-size);
+  line-height: 1.65;
+}
+.saved-map-first p {
+  margin: 0 0 10px;
+}

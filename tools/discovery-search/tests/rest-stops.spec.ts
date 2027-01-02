@@ -35,7 +35,8 @@ async function enter(page: Page, personal = false, station = false) {
     },
   ]
   await page.addInitScript((s) => {
-    localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
+    if (!localStorage.getItem('driveplus.mock.v1'))
+      localStorage.setItem('driveplus.mock.v1', JSON.stringify(s))
     Object.defineProperty(navigator, 'permissions', {
       configurable: true,
       value: { query: async () => ({ state: 'granted' }) },
@@ -269,8 +270,33 @@ test('a saved place without its search origin offers origin selection without sp
   await page.goto(`/#/web-spots/web_sample_${'1'.repeat(64)}`)
   await expect(panel(page).getByText(/検索に使った出発地を確認できません/)).toBeVisible()
   await panel(page).getByRole('button', { name: '出発地を選ぶ' }).click()
-  await expect(page).toHaveURL(/#\/discover$/)
+  await page.getByText('駅を出発地にする', { exact: true }).click()
+  await page.getByRole('combobox', { name: '出発する駅' }).fill('しんじゅく')
+  await page.getByRole('option').filter({ hasText: '新宿駅（東京都）' }).first().click()
+  await page.getByRole('button', { name: 'この駅を出発地にする', exact: true }).click()
+  await expect(page).toHaveURL(/web-spots/)
+  await expect(page.locator('.route-endpoints')).toContainText('新宿駅')
+  await expect(page.locator('.rest-stop-endpoints')).toContainText('新宿駅')
+  await page.reload()
+  await page.getByRole('button', { name: 'ルート・休憩', exact: true }).click()
+  await expect(page.locator('.spot-trip')).toBeFocused()
+  await expect(page.locator('.route-endpoints')).toContainText('新宿駅')
+  await expect(page.locator('.rest-stop-endpoints')).toContainText('新宿駅')
   expect(calls).toBe(0)
+})
+
+test('車の地図から戻っても詳細で変更した駅から経路と休憩を調べられる', async ({ page }) => {
+  await enter(page)
+  await page.locator('.spot-trip-origin').getByRole('button', { name: '出発地を変更' }).click()
+  await page.getByText('駅を出発地にする', { exact: true }).click()
+  await page.getByRole('combobox', { name: '出発する駅' }).fill('しんじゅく')
+  await page.getByRole('option').filter({ hasText: '新宿駅（東京都）' }).first().click()
+  await page.getByRole('button', { name: 'この駅を出発地にする', exact: true }).click()
+  await page.getByRole('button', { name: '新宿駅周辺で車を探す' }).click()
+  await page.locator('.real-car-return').click()
+  await expect(page.locator('.route-endpoints')).toContainText('新宿駅')
+  await expect(page.locator('.rest-stop-endpoints')).toContainText('新宿駅')
+  await expect(page.getByRole('button', { name: '新宿駅周辺で車を探す' })).toBeVisible()
 })
 
 test('a late lookup never extends GPS retention and reacquiring the same location cannot revive it', async ({
@@ -289,13 +315,9 @@ test('a late lookup never extends GPS retention and reacquiring the same locatio
   await page.clock.fastForward(360001)
   await expect(panel(page).getByText(/検索に使った出発地を確認できません/)).toBeVisible()
   await panel(page).getByRole('button', { name: '出発地を選ぶ', exact: true }).click()
-  await page.getByRole('button', { name: '現在地からドライブ先を探す', exact: true }).click()
-  await page.getByRole('button', { name: '現在地を取得して検索', exact: true }).click()
-  await expect(page.locator('.web-search-results')).toHaveAttribute('aria-busy', 'false')
-  await cards(page)
-    .first()
-    .getByRole('button', { name: /の詳細を見る/ })
-    .click()
+  await page.getByRole('button', { name: '現在地を取得して設定', exact: true }).click()
+  await expect(page.locator('.route-endpoints')).toContainText('現在地')
+  await expect(page.locator('.rest-stop-endpoints')).toContainText('現在地')
   await expect(panel(page).getByRole('listitem')).toHaveCount(0)
   await panel(page).getByRole('button', { name: '道中の休憩候補を探す' }).click()
   await expect(panel(page).getByRole('listitem')).toHaveCount(3)

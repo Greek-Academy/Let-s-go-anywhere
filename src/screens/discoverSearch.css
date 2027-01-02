@@ -235,3 +235,70 @@
     width: 100%;
   }
 }
+
+.quick-search-label {
+  padding: 12px;
+  background: #eff7f3;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.drive-jump-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.drive-jump {
+  color: var(--teal);
+  background: #e7f4ef;
+  min-height: 44px;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: var(--body-size);
+  font-weight: 700;
+  flex: 1;
+}
+.drive-jump-row .drive-expand {
+  display: none;
+}
+.drive-home-controls .drive-origin-label {
+  min-width: 0;
+}
+.results-condensed .drive-active-choices span {
+  max-width: 100%;
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.with-results .drive-results-intro .drive-results-kicker {
+  margin-bottom: 0;
+}
+.with-results .drive-results-intro h2 {
+  line-height: 1.25;
+}
+/* Keep the full query with the results. Offer a compact, reversible view on small screens. */
+@media (max-width: 360px), (max-height: 600px) {
+  .with-results .drive-results-intro,
+  .results-condensed .drive-request-card,
+  .results-condensed .drive-quick-more,
+  .results-condensed .drive-repeat {
+    display: none;
+  }
+  .drive-jump-row .drive-expand {
+    display: block;
+    min-height: 44px;
+  }
+}
+.large-text .with-results .drive-results-intro,
+.large-text .results-condensed .drive-request-card,
+.large-text .results-condensed .drive-quick-more,
+.large-text .results-condensed .drive-repeat {
+  display: none;
+}
+.large-text .drive-jump-row .drive-expand {
+  display: block;
+  min-height: 44px;
+}

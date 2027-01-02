@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import { carProviders } from '../src/data/carProviders'
 import { carSearchAreaError, carSearchDestination } from '../src/domain/carSearch'
 import type { CarSearchRequest } from '../src/domain/carSearch'
+import { carStationSearch } from '../src/domain/carStationSearch'
+import { createRealMapState, realStations } from '../src/domain/realStations'
 import { evaluateExternalRequest } from '../src/domain/externalLinks'
 import { createInitialState } from '../src/state/model'
 import { decodeStoredState } from '../src/state/storage'
@@ -74,4 +76,18 @@ test('existing saves migrate without loss and new car conditions round-trip; unk
       JSON.stringify({ ...initial, carSearch: { ...initial.carSearch, provider: 'unknown' } }),
     ).problem,
   ).toBe('invalid')
+})
+
+test('every branch without an official shortcut has a usable local search, even on remote islands', () => {
+  const map = createRealMapState()
+  const invalid = realStations.filter((station) => {
+    if (station.officialSearchProvider) return false
+    const query = carStationSearch(station.id, map)
+    return !query?.area || !!carSearchAreaError(query.area) || query.type !== station.type
+  })
+  expect(invalid).toEqual([])
+  const island = realStations.find((station) => station.id === 'osm-node-13739128293')!
+  const point = `${island.latitude},${island.longitude}`
+  expect(carStationSearch(island.id, map)).toMatchObject({ area: point, coordinates: point })
+  expect(carStationSearch('unlisted', map)).toBeNull()
 })

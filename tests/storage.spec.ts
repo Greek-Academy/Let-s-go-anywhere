@@ -162,3 +162,14 @@ test('consultation history never gains missing consent or unselected snapshot fi
     link.url,
   )
 })
+
+test('links keep their origin across reloads and reject unknown origin labels', () => {
+  const data = sample()
+  const decode = (savedFrom: string) =>
+    decodeStoredState(JSON.stringify({ ...data, links: [{ ...data.links[0], savedFrom }] }))
+  for (const source of ['共有リスト', 'みんなのリスト']) {
+    expect(decode(source).problem).toBeNull()
+    expect(decode(source).state.links[0].savedFrom).toBe(source)
+  }
+  expect(decode('unrecognized').problem).toBe('invalid')
+})

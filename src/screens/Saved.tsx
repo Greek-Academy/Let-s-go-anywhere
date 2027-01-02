@@ -9,19 +9,22 @@ import { matchingSearch } from '../domain/savedSearch'
 import { restoreLocation } from '../domain/savedMap'
 import { savedUrlKey } from '../domain/savedUrls'
 import { PrivateListSelector } from '../sharing/components'
-import { realStations } from '../domain/realStations'
+import { realStations, type RealStation } from '../domain/realStations'
 import { RealStationCard } from './RealCars'
 import { ExternalModal } from '../components/ExternalLinkModal'
 import { OutingImage, OutingStatus, OutingPhotoCredit } from '../components/OutingStatus'
 import { useContent } from '../content/ContentProvider'
-import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLayoutEffect, useMemo, useState } from 'react'
+import { carLandmark } from '../domain/carLandmark'
+import { usePersonalSync } from '../firebase/personal/PersonalSyncProvider'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
   CarFront,
   ChevronRight,
   Heart,
   Link2,
+  MapPin,
   Plus,
   Search,
   Trash2,
@@ -35,20 +38,68 @@ import { SnsSheet } from './Discover'
 import { useWebSearch } from '../state/WebSearchState'
 import { WebSpotImage, WebSpotStatus, WebSpotSource } from '../components/WebSpotCard'
 
-export function Saved() {
+function SavedCar({ station }: { station: RealStation }) {
+  const navigate = useNavigate()
+  const [map, setMap] = useState(false)
+  const landmark = carLandmark(station)
+  return (
+    <div className="wishlist-car">
+      <RealStationCard
+        station={station}
+        landmark={landmark}
+        onClick={() => navigate(`/cars/places/${station.id}`, { state: { tab: 'saved' } })}
+      />
+      <button
+        className="text-button"
+        aria-label={`${station.name}（${landmark}）の位置を外部地図で確認`}
+        onClick={() => setMap(true)}
+      >
+        <MapPin size={17} aria-hidden="true" /> 外部地図で位置を確認
+      </button>
+      {map && (
+        <ExternalModal
+          title={`${station.name}（${landmark}）`}
+          request={{ type: 'station-snapshot', id: station.id, target: 'map' }}
+          onClose={() => setMap(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+type SavedView = { filter: string; events: boolean; cars: boolean }
+
+// Keep filters with the list's navigation entry, never in the URL, history state or storage.
+export function useSavedViews() {
+  const { state } = useApp()
+  const sync = usePersonalSync()
+  const scope = JSON.stringify([sync?.controller?.uid, sync?.enabled, state.onboarded])
+  return useMemo(() => ({ scope, entries: new Map<string, SavedView>() }), [scope])
+}
+
+export function Saved({ views }: { views: Map<string, SavedView> }) {
   const { outings, stations } = useContent()
   const { state, update, toggleEvent, toggleStation, toast, storageProtected } = useApp()
   const { toggleSaved, savedSpots, recentResults } = useWebSearch()
   const cars = useCarDeparture('行きたい')
-  const [filter, setFilter] = useState('')
-  const [newest, setNewest] = useState(true)
+  const { key } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const current = params.get('type') === 'cars' ? 'cars' : 'events'
+  const [view, setView] = useState<SavedView>(
+    () => views.get(key) ?? { filter: '', events: true, cars: true },
+  )
+  const newest = view[current]
+  const filter = view.filter
+  const setFilter = (filter: string) => setView({ ...view, filter })
+  useLayoutEffect(() => {
+    views.set(key, view)
+    if (views.size > 100) views.delete(views.keys().next().value!)
+  }, [views, key, view])
   const term = normalizePlaceText(filter)
   const matches = (...fields: string[]) =>
     !term || fields.some((field) => normalizePlaceText(field).includes(term))
   const order = <T,>(items: T[]) => (newest ? [...items].reverse() : items)
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
-  const current = params.get('type') === 'cars' ? 'cars' : 'events'
   const [sns, setSns] = useState(false)
   const [external, setExternal] = useState<string | null>(() => params.get('link'))
   const externalLink = state.links.find((link) => link.id === external)
@@ -92,11 +143,35 @@ export function Saved() {
             <select
               aria-label="種類ごとの並び順"
               value={newest ? 'newest' : 'oldest'}
-              onChange={(e) => setNewest(e.target.value === 'newest')}
+              onChange={(e) => setView({ ...view, [current]: e.target.value === 'newest' })}
             >
               <option value="newest">新しい順</option>
               <option value="oldest">古い順</option>
             </select>
+          )}
+        </div>
+        <div className="wishlist-actions" role="group" aria-label="追加とリスト">
+          <div className="wishlist-action-row">
+            <PrimaryButton icon={Search} onClick={() => navigate('/saved/explore')}>
+              場所・リストを探す
+            </PrimaryButton>
+            <PrimaryButton variant="secondary" icon={Plus} onClick={() => setSns(true)}>
+              SNSで見つけた場所を追加
+            </PrimaryButton>
+          </div>
+          <PrivateListSelector />
+          {firebasePilot && (
+            <div className="wishlist-action-row">
+              <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/mine')}>
+                作ったリスト
+              </PrimaryButton>
+              <PrimaryButton
+                variant="secondary"
+                onClick={() => navigate('/saved/explore/bookmarks')}
+              >
+                みんなから保存したリスト
+              </PrimaryButton>
+            </div>
           )}
         </div>
         <div className="segmented">
@@ -216,7 +291,7 @@ export function Saved() {
             )}
             {links.length > 0 && (
               <>
-                <h2 className="saved-subheading">SNSからの「行きたい」</h2>
+                <h2 className="saved-subheading">保存したリンク</h2>
                 {links.map((link) => (
                   <article className="saved-link" key={link.id}>
                     <div className="saved-link-top">
@@ -226,6 +301,11 @@ export function Saved() {
                       <div>
                         <Tag tone="peach">内容未確認</Tag>
                         <h3>{link.title}</h3>
+                        <small className="saved-link-scope">
+                          {link.savedFrom ?? link.source}から追加
+                          <br />
+                          リンクとしてこの端末に保存・同期対象外
+                        </small>
                       </div>
                       <IconButton
                         icon={Trash2}
@@ -261,7 +341,8 @@ export function Saved() {
                     </div>
                     <p className="link-url">{link.url}</p>
                     <button className="text-button" onClick={() => setExternal(link.id)}>
-                      元の投稿を確認 <ArrowRight size={14} />
+                      {link.savedFrom ? '元のリンクを確認' : '元の投稿を確認'}{' '}
+                      <ArrowRight size={14} />
                     </button>
                   </article>
                 ))}
@@ -276,25 +357,12 @@ export function Saved() {
                 onAction={() => navigate('/discover')}
               />
             )}
-            <h2 className="saved-subheading">別の場所を追加</h2>
-            <PrimaryButton icon={Search} onClick={() => navigate('/saved/explore')}>
-              場所・リストを探す
-            </PrimaryButton>
-            <PrimaryButton variant="secondary" icon={Plus} onClick={() => setSns(true)}>
-              SNSで見つけた場所を追加
-            </PrimaryButton>
           </>
         ) : (
           <>
             <div className="station-list">
               {order(realStationList).map((station) => (
-                <RealStationCard
-                  key={station.id}
-                  station={station}
-                  onClick={() =>
-                    navigate(`/cars/places/${station.id}`, { state: { tab: 'saved' } })
-                  }
-                />
+                <SavedCar station={station} key={station.id} />
               ))}
               {order(missingStations).map((id) => (
                 <article className="real-source-card" key={id}>
@@ -331,17 +399,6 @@ export function Saved() {
             )}
             <p className="muted small">空き状況・料金・予約は公式サービスで確認します。</p>
           </>
-        )}
-        <PrivateListSelector />
-        {firebasePilot && (
-          <div className="public-list-actions">
-            <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/mine')}>
-              自分のリスト
-            </PrimaryButton>
-            <PrimaryButton variant="secondary" onClick={() => navigate('/saved/explore/bookmarks')}>
-              保存したリスト
-            </PrimaryButton>
-          </div>
         )}
         <button className="car-banner" onClick={cars.open}>
           <CarFront size={27} />

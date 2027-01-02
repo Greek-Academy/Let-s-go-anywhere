@@ -8,6 +8,7 @@ import { BottomSheet, Choice, PrimaryButton } from './ui'
 export function DiscoveryRegionSheet({
   value,
   preferStation = false,
+  onRouteLocation,
   stationId,
   originId,
   onSave,
@@ -15,6 +16,7 @@ export function DiscoveryRegionSheet({
 }: {
   value: DiscoveryRegion
   preferStation?: boolean
+  onRouteLocation?: () => void
   stationId?: string | null
   originId?: string | null
   onSave: (region: 'origin' | 'station' | 'all', stationId: string | null) => void
@@ -68,8 +70,10 @@ export function DiscoveryRegionSheet({
         {mode === 'location' && (
           <div className="notice discovery-location-notice">
             <p>
-              許可したときだけ一度取得します。位置は約100m単位に丸め、ホームの検索ボタンを押したときに接続先のAI（OpenAI・Anthropic、またはGoogleのGemini）へ、経路計算が有効な場合はGoogle
-              Mapsへ送ります。Brave検索を利用する場合は、近くの駅・地域名と検索条件をBraveへ送ります。
+              許可したときだけ一度取得します。位置は約100m単位に丸め、
+              {onRouteLocation
+                ? '経路や休憩候補を調べるときに目的地と一緒にGoogle Mapsへ送ります。'
+                : 'ホームの検索ボタンを押したときに接続先のAI（OpenAI・Anthropic、またはGoogleのGemini）へ、経路計算が有効な場合はGoogle Mapsへ送ります。Brave検索を利用する場合は、近くの駅・地域名と検索条件をBraveへ送ります。'}
             </p>
             <p className="small muted">
               座標は端末や検索結果の保管先に保存しません。取得から10分間は車探しにも利用します。地図を開くと、地図の配信元に表示する区画が伝わります。一時的なタブ・アプリの切り替えでは検索を続け、再読み込みや終了で位置を破棄します。送信先での扱いは各社のデータポリシーに従います。
@@ -91,13 +95,18 @@ export function DiscoveryRegionSheet({
         )}
       </div>
       <p className="small muted">
-        この操作では出発地だけを設定します。行き先はホームの検索ボタンから探せます。
+        {onRouteLocation
+          ? 'この場所までの経路・休憩候補・車探しの出発地を設定します。「見つける」の出発地にも反映します。自動では検索しません。'
+          : 'この操作では出発地だけを設定します。行き先はホームの検索ボタンから探せます。'}
       </p>
       {mode === 'location' ? (
         <PrimaryButton
           disabled={gps.loading}
           onClick={async () => {
-            if (await gps.locate()) onClose()
+            if (await gps.locate()) {
+              onRouteLocation?.()
+              onClose()
+            }
           }}
         >
           {gps.loading ? '現在地を取得中…' : '現在地を取得して設定'}

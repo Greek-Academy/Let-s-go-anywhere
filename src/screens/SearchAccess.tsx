@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { usePlaceSearchDraft } from '../state/PlaceSearchDraft'
 import { useApp } from '../state/AppState'
 import FirebasePreparation from './FirebasePreparation'
 import { joinPublicSearch } from '../firebase/publicSearch'
@@ -20,6 +21,7 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
   const navigate = useNavigate()
   const { state } = useApp()
   const location = useLocation()
+  const { draft } = usePlaceSearchDraft()
   const fromGuide = location.state?.fromGuide === true
   const next = state.onboarded ? '/discover' : fromGuide ? '/onboarding/1' : '/onboarding/guide'
   return (
@@ -31,6 +33,10 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
         setError('')
         try {
           await joinPublicSearch(code.trim())
+          if (draft) {
+            navigate(-1)
+            return
+          }
           navigate(next, {
             replace: true,
             state: fromGuide ? { fromGuide, guidePage: location.state.guidePage } : null,
@@ -45,7 +51,10 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
     >
       <h2>AI検索の公開テストに参加</h2>
       <p className="body-copy">
-        案内された参加コードを入力してください。検索回数の上限はありません。検索は出発地と条件を選んでから始めます。
+        案内された参加コードを入力してください。検索回数の上限はありません。
+        {draft
+          ? '場所名は元の画面に戻り、「場所を検索」を押すまで送信されません。'
+          : '検索は出発地と条件を選んでから始めます。'}
       </p>
       <label className="field-label">
         参加コード
@@ -85,11 +94,13 @@ function Participation({ parentBusy }: { parentBusy: boolean }) {
       <PrimaryButton type="submit" disabled={!agreed || busy || parentBusy}>
         {busy
           ? '参加状態を確認中…'
-          : state.onboarded
-            ? '参加して見つけるへ'
-            : fromGuide
-              ? '参加して趣味を選ぶ'
-              : '参加して使い方を見る'}
+          : draft
+            ? '参加して場所の検索に戻る'
+            : state.onboarded
+              ? '参加して見つけるへ'
+              : fromGuide
+                ? '参加して趣味を選ぶ'
+                : '参加して使い方を見る'}
       </PrimaryButton>
       <p className="small muted">再読み込み後は、ログインと参加コードを入力し直してください。</p>
     </form>

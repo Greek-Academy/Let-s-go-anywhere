@@ -192,3 +192,67 @@ test.afterEach(async ({ page }, info) => {
       contentType: 'image/png',
     })
 })
+
+test('editing either location field invalidates the selected branch and its confirmation', async ({
+  page,
+}) => {
+  const state = data()
+  state.savedWebSpots = []
+  state.visitedPlaces = []
+  state.placeLocations = []
+  state.links = [
+    {
+      id: 'sns-1',
+      title: '気になる投稿',
+      url: 'https://www.instagram.com/p/example/',
+      source: 'Instagram',
+      addedAt: stamp,
+    },
+  ]
+  const branches = [
+    position(1, { name: '検証喫茶 新宿店', address: '東京都新宿区' }),
+    position(2, { name: '検証喫茶 池袋店', address: '東京都豊島区' }),
+  ]
+  await page.route('**/api/spot-search/comparison-status', (r) =>
+    r.fulfill({ json: { token: 'a'.repeat(64) } }),
+  )
+  await page.route('**/api/spot-search/saved-location', (r) =>
+    r.fulfill({
+      json: { candidates: branches.filter((b) => b.name === r.request().postDataJSON().name) },
+    }),
+  )
+  await seed(page, state)
+  await page.getByRole('button', { name: '最初の1件を確認する' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '位置を確認する' }).click()
+  const name = page.getByLabel('施設名', { exact: true })
+  const area = page.getByLabel('所在地・市区町村')
+  const submit = page.getByRole('button', { name: 'この場所の位置を登録', exact: true })
+  const search = async (branch: string) => {
+    await page.getByRole('button', { name: '位置候補を検索', exact: true }).click()
+    await page.locator('.location-candidate').filter({ hasText: branch }).click()
+    await expect(submit).toBeDisabled()
+    await page.getByRole('checkbox').check()
+    await expect(submit).toBeEnabled()
+  }
+  await name.fill(branches[0].name)
+  await area.fill(branches[0].address)
+  await search('新宿店')
+  await name.fill(branches[1].name)
+  await expect(submit).toHaveCount(0)
+  await expect(page.locator('.location-candidate')).toHaveCount(0)
+  await expect(page.getByText(/もう一度検索してください/)).toBeVisible()
+  await search('池袋店')
+  await area.fill(branches[1].address)
+  await expect(submit).toHaveCount(0)
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  expect((await stored(page)).placeLocations).toEqual([])
+  await search('池袋店')
+  await submit.click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect((await stored(page)).placeLocations).toEqual([
+    {
+      recordKey: 'link_sns-1',
+      location: expect.objectContaining({ sourceId: 'node/2', name: branches[1].name }),
+    },
+  ])
+})

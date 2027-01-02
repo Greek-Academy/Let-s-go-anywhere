@@ -311,3 +311,49 @@ for (const readFirst of [false, true]) {
     expect(calls).toHaveLength(0)
   })
 }
+
+for (const purpose of ['saved', 'visited']) {
+  test(`${purpose} place search resumes after cancellation and participation, with no automatic submission`, async ({
+    page,
+    context,
+    request,
+  }) => {
+    const { calls, queries } = await mockPublicSearch(context)
+    await page.goto('/#/' + purpose)
+    await page
+      .getByRole('button', {
+        name: purpose === 'saved' ? '場所・リストを探す' : '場所を検索して追加',
+        exact: true,
+      })
+      .click()
+    const place = page.getByLabel('場所の名前', { exact: true })
+    const access = page.getByRole('button', { name: '検索の参加・ログインを確認', exact: true })
+    await expect(page.getByRole('dialog')).toContainText(
+      '場所の検索にはログイン、メール確認と参加コードが必要です',
+    )
+    await place.fill('高尾山')
+    await access.click()
+    await expect(page.getByLabel('メールアドレス', { exact: true })).toBeVisible()
+    expect(
+      await page.evaluate(() =>
+        JSON.stringify([history.state, localStorage, sessionStorage]).includes('高尾山'),
+      ),
+    ).toBe(false)
+    await page.goBack()
+    await expect(place).toHaveValue('高尾山')
+    await access.click()
+    await login(page, await account(request))
+    await page.getByLabel('参加コード', { exact: true }).fill(code)
+    await page.getByLabel('検索条件の送信・保存と、検索費用を確認しました').check()
+    await page.getByRole('button', { name: '参加して場所の検索に戻る' }).click()
+    await expect(place).toHaveValue('高尾山')
+    const submit = page.getByRole('button', { name: '場所を検索', exact: true })
+    await expect(submit).toBeEnabled()
+    expect(calls).toHaveLength(0)
+    await submit.click()
+    await expect
+      .poll(() => queries)
+      .toEqual([{ purpose: 'place-lookup', theme: '高尾山', region: '日本全国' }])
+    await expect(page.getByRole('region', { name: '場所の検索結果' })).toBeVisible()
+  })
+}
