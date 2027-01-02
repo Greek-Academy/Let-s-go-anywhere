@@ -1,4 +1,4 @@
-import { useLocatingCount } from '../state/AutoLocations'
+import { useLocationProgress } from '../state/AutoLocations'
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MapPin, X } from 'lucide-react'
@@ -30,7 +30,7 @@ export function SavedMap() {
     (p) => p.key === view.selected || p.recordKeys.includes(view.selected ?? ''),
   )
   const [fitRequest, setFitRequest] = useState(!view.positioned && located.length ? 1 : 0)
-  const locating = useLocatingCount()
+  const { count: locating, remaining, more } = useLocationProgress()
   const previousLocations = useRef(located.length)
   useEffect(() => {
     if (!view.positioned && located.length > previousLocations.current) setFitRequest((n) => n + 1)
@@ -131,7 +131,12 @@ export function SavedMap() {
             保存した場所を地図で探しています（残り{locating}件）
           </p>
         )}
-        {places.length > 0 && !located.length && !locating && (
+        {!locating && remaining > 0 && (
+          <PrimaryButton variant="secondary" onClick={more}>
+            続けて位置を探す（残り{remaining}件）
+          </PrimaryButton>
+        )}
+        {places.length > 0 && !located.length && !locating && !remaining && (
           <section className="saved-map-first" aria-label="地図にピンを表示するには">
             <p>
               保存した{places.length}

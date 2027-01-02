@@ -139,3 +139,23 @@ test('automatic pins require one matching Japanese name, prefecture and municipa
   assert.equal(locationQueryFor({ mode: 'sample', name: '架空', area: '京都府京都市' }), undefined)
   assert.equal(locationQueryFor({ mode: 'live', name: '施設名', area: '京都府' }), undefined)
 })
+
+test('similarly named neighbouring cities and wards never count as an exact address', async () => {
+  const { locationQueryFor, uniqueLocation } =
+    await import('../../../src/domain/automaticLocation.ts')
+  for (const [area, other] of [
+    ['大阪府大阪市', '東大阪市, 大阪府'],
+    ['大阪府大阪市淀川区', '大阪府大阪市西淀川区'],
+    ['大阪府大阪市淀川区', '東淀川区, 大阪市, 大阪府'],
+  ]) {
+    const name = '喫茶テスト'
+    const query = locationQueryFor({ name, area, mode: 'live' })
+    assert.ok(query)
+    assert.equal(
+      uniqueLocation(query, [{ name, address: name + ', ' + other + ', 日本' }]),
+      undefined,
+    )
+    assert.ok(uniqueLocation(query, [{ name, address: area }]))
+    assert.ok(uniqueLocation(query, [{ name, address: name + ', ' + query.area + ', 日本' }]))
+  }
+})

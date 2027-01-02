@@ -16,7 +16,7 @@ export function preferenceGroup(spot: { tags?: readonly string[] }) {
 /** Only choose from already eligible candidates; unfilled slots are never backfilled. */
 export function balancePreferenceCandidates<T extends { tags?: readonly string[] }>(
   candidates: T[],
-  perGroup = 3,
+  perGroup = 5,
 ): T[] {
   const groups = preferenceGroups.map(({ key }) =>
     candidates.filter((spot) => preferenceGroup(spot) === key).slice(0, perGroup),

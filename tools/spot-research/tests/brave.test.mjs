@@ -14,6 +14,7 @@ import {
 } from '../../spot-comparison/core.mjs'
 import { driveQuery, driveTheme } from '../../../src/domain/driveSearch.ts'
 import { createPilot } from '../server.mjs'
+import { preferenceQuery } from '../../../src/domain/preferenceQuery.ts'
 import { eventDates } from '../../../src/domain/eventSearch.ts'
 
 const drive = driveQuery('default', undefined, ['自然', 'グルメ', '温泉'])
@@ -479,4 +480,138 @@ test('a short drive list gets one new regional batch, preserving duration, evide
     )
     assert.equal(result.reports[0].usage.inputTokens, failure ? 200 : 400)
   }
+})
+
+function destination(name, fields = {}) {
+  return {
+    name,
+    area: '東京都新宿区',
+    summary: '検証用の候補です。',
+    matchReason: '検証条件に一致します。',
+    tags: ['自然'],
+    sourceId: 's0',
+    matchedHobbies: ['自然'],
+    ...fields,
+  }
+}
+const typical = { topic: '紅葉', period: '例年11月中旬〜12月上旬' }
+const observedGarden = (status) =>
+  destination('検証庭園', {
+    season: {
+      ...typical,
+      current: {
+        asOf: '2026-12-05',
+        status,
+        evidence:
+          status === 'active' ? '2026-12-05 検証庭園：紅葉見頃' : '2026-12-05 検証庭園：落葉',
+      },
+    },
+  })
+
+async function runBatches(first, second, { input = query, seconds = () => 7200 } = {}) {
+  const { context, extraction } = fixture()
+  context.grounding.generic[0].snippets.push(
+    '紅葉 ' + typical.period,
+    observedGarden('active').season.current.evidence,
+    observedGarden('after').season.current.evidence,
+  )
+  const matrices = []
+  let calls = 0
+  const result = await runComparison({
+    query: input,
+    now: new Date('2026-12-05T03:00:00Z'),
+    searchProvider: 'brave',
+    braveApiKey: 'test',
+    geminiApiKey: 'test',
+    routesApiKey: 'test',
+    fetcher: async (url, options) => {
+      if (url.includes('api.search.brave.com')) return Response.json(context)
+      if (url.includes('generativelanguage')) {
+        const spots = calls++ === 0 ? first : second
+        extraction.candidates[0].content.parts[0].text = spots ? JSON.stringify({ spots }) : '{'
+        return Response.json(extraction)
+      }
+      const { destinations } = JSON.parse(options.body)
+      const addresses = destinations.map(({ waypoint }) => waypoint.address)
+      matrices.push(addresses)
+      return Response.json(
+        addresses.map((address, i) => ({
+          destinationIndex: i,
+          status: {},
+          condition: 'ROUTE_EXISTS',
+          duration: seconds(address) + 's',
+          distanceMeters: 10000,
+        })),
+      )
+    },
+  })
+  assert.equal(calls, 2)
+  return { result, matrices }
+}
+
+test('better seasonal evidence replaces the first card and reuses even an out-of-range journey', async () => {
+  for (const duration of [600, 7200]) {
+    const { result, matrices } = await runBatches(
+      [destination('検証庭園', { season: typical })],
+      [observedGarden('active')],
+      { seconds: () => duration },
+    )
+    assert.equal(matrices.length, 1)
+    assert.equal(result.seasonalOmitted, 1)
+    assert.equal(result.duplicates, 0)
+    if (duration === 600) {
+      assert.equal(result.omitted, 2)
+      assert.deepEqual(result.spots, [])
+    } else {
+      assert.equal(result.omitted, 1)
+      assert.equal(result.spots.length, 1)
+      assert.equal(result.spots[0].season.current.status, 'active')
+      assert.equal(result.spots[0].travel.durationSeconds, duration)
+    }
+  }
+})
+
+test('a season ending after a route was rejected counts that candidate only once', async () => {
+  const batch = (prefix) => Array.from({ length: 29 }, (_, i) => destination(prefix + i))
+  const { result, matrices } = await runBatches(
+    [destination('検証庭園', { season: typical }), ...batch('初回')],
+    [observedGarden('after'), ...batch('追加')],
+    { seconds: () => 600 },
+  )
+  assert.deepEqual(
+    matrices.map((rows) => rows.length),
+    [30, 29],
+  )
+  assert.equal(result.seasonalOmitted, 2)
+  assert.equal(result.omitted, 60)
+  assert.equal(result.reports[0].count, 60)
+  assert.equal(result.duplicates, 0)
+  assert.deepEqual(result.spots, [])
+})
+
+test('personal suggestions share five slots per group across the two batches', async () => {
+  const batch = (prefix, tag) =>
+    Array.from({ length: 5 }, (_, i) =>
+      destination(prefix + i, { tags: [tag], matchedHobbies: undefined }),
+    )
+  const first = batch('最初の食事', 'カフェ')
+  const places = batch('新しい見どころ', '自然')
+  const { result } = await runBatches(first, [...batch('追加の食事', 'カフェ'), ...places], {
+    input: preferenceQuery(query, ['自然', 'カフェ']),
+  })
+  assert.deepEqual(
+    result.spots.map((s) => s.name),
+    first.flatMap((s, i) => [s.name, places[i].name]),
+  )
+})
+
+test('a malformed paid supplement leaves the first cards and counts usage from both responses', async () => {
+  const { result } = await runBatches([destination('初回候補')], null)
+  assert.deepEqual(
+    result.spots.map((s) => s.name),
+    ['初回候補'],
+  )
+  assert.equal(result.reports[0].supplementError, 'format')
+  assert.equal(result.reports[0].usage.inputTokens, 400)
+  assert.equal(result.reports[0].usage.outputTokens, 1000)
 })

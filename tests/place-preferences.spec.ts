@@ -102,7 +102,7 @@ test('second panel removes normal, liked and visited duplicates without reorderi
   expect(normal).toEqual([spot(1), spot(2)])
 })
 
-test('new recommendations reserve three slots per genre after duplicates and history exclusions', () => {
+test('new recommendations reserve five slots per genre after duplicates and history exclusions', () => {
   const state = createInitialState()
   const food = Array.from({ length: 8 }, (_, i) => spot(i + 1, ['カフェ', '景色']))
   const places = Array.from({ length: 8 }, (_, i) => spot(i + 20, ['自然']))
@@ -117,18 +117,26 @@ test('new recommendations reserve three slots per genre after duplicates and his
     places[2],
     food[4],
     places[3],
+    food[5],
+    places[4],
+    food[6],
+    places[5],
   ])
   expect(candidates).toEqual(before)
   expect(newPreferenceCandidates([...food, places[0]], [], state)).toEqual([
     food[0],
     food[2],
     food[3],
+    food[4],
+    food[5],
   ])
   expect(newPreferenceCandidates([...food, places[1]], [], state)).toEqual([
     food[0],
     places[1],
     food[2],
     food[3],
+    food[4],
+    food[5],
   ])
   expect(newPreferenceCandidates([], [], state)).toEqual([])
   // A private annotation or ambience alone cannot turn an unknown venue into a genre.

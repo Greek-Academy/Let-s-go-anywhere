@@ -262,14 +262,16 @@ export async function runComparison({
     )
   }
   const filtered = results.map(filterBatch)
-  let seasonalOmitted = filtered.reduce((sum, result) => sum + (result.seasonalOmitted ?? 0), 0)
-  const combined = combineCandidates(filtered)
-  const driving = await addDrivingTimes(combined.spots, query, {
+  const routeOptions = {
     candidateLimit: searchProvider !== 'comparison' ? providerCandidateLimits.gemini : 20,
     apiKey: routesApiKey,
     demo,
     fetcher,
-  })
+    // Kept only inside this search to reuse both eligible and out-of-range routes.
+    routeChecks: searchProvider === 'brave' && !demo ? [] : undefined,
+  }
+  let combined = combineCandidates(filtered)
+  let driving = await addDrivingTimes(combined.spots, query, routeOptions)
 
   // One bounded supplemental batch after a successful drive search only. Keep
   // good results if extra evidence is unavailable and never repeat a failed request.
@@ -287,36 +289,25 @@ export async function runComparison({
     const other = extra.report
     report.braveSearchCalls += other.braveSearchCalls
     report.elapsedMs += other.elapsedMs
+    // Gemini may report billable tokens even if its candidates failed validation.
+    if (report.usage && other.usage) {
+      for (const key of ['inputTokens', 'outputTokens', 'searchCalls'])
+        report.usage[key] += other.usage[key]
+    } else if (other.state === 'completed') report.usage = null
     if (other.state === 'completed') {
       report.supplemented = true
       report.count += other.count
       report.omitted += other.omitted
-      if (report.usage && other.usage) {
-        for (const key of ['inputTokens', 'outputTokens', 'searchCalls'])
-          report.usage[key] += other.usage[key]
-      } else report.usage = null
-      const previous = [...pool]
       pool.push(...extra.spots)
-      // New evidence may also report the end of a season for a first-round place.
-      const stillCurrent = filterBatch(results[0])
-      filtered[0] = stillCurrent
-      driving.spots = driving.spots.filter((s) => stillCurrent.spots.some((o) => samePlace(o, s)))
-      const more = filterBatch(extra)
-      filtered.push(more)
-      seasonalOmitted = filtered.reduce((sum, r) => sum + (r.seasonalOmitted ?? 0), 0)
-      const fresh = combineCandidates([more]).spots.filter(
-        (s) => !previous.some((o) => samePlace(o, s)),
-      )
-      combined.duplicates += more.spots.length - fresh.length
-      const supplement = await addDrivingTimes(fresh, query, {
-        candidateLimit: providerCandidateLimits.gemini,
-        apiKey: routesApiKey,
-        fetcher,
-      })
-      driving.excluded += supplement.excluded
-      driving.spots.push(...supplement.spots.slice(0, 10 - driving.spots.length))
+      // Rebuild from the preferred evidence before merging. A later observation can
+      // replace or retire a previously routed place, including an out-of-range one.
+      filtered[0] = filterBatch(results[0])
+      filtered.push(filterBatch(extra))
+      combined = combineCandidates([{ spots: filtered.flatMap((r) => r.spots) }])
+      driving = await addDrivingTimes(combined.spots, query, routeOptions)
     } else report.supplementError = other.errorCode
   }
+  const seasonalOmitted = filtered.reduce((sum, r) => sum + (r.seasonalOmitted ?? 0), 0)
   // The visitor supplies their own stars; named lookups need no Google rating request.
   const rated = await addPlaceRatings(driving.spots, {
     apiKey: query.purpose === PLACE_LOOKUP_PURPOSE ? undefined : placesApiKey,

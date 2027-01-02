@@ -333,3 +333,46 @@ test('a delayed automatic lookup cannot resurrect a place removed while the requ
   await expect(page.locator('.saved-map-pin')).toHaveCount(0)
   expect((await stored(page)).placeLocations).toEqual([])
 })
+
+test('automatic lookups follow the map filter, and a fresh save can reacquire its removed pin', async ({
+  page,
+}) => {
+  const state = data()
+  const place = { ...spot(1), area: '東京都新宿区' }
+  state.savedWebSpots = [place]
+  state.visitedPlaces = [
+    { ...webDestination({ ...spot(2), area: '東京都渋谷区' }), recordedAt: stamp },
+  ]
+  state.placeLocations = []
+  state.savedMap.filter = 'visited'
+  const names: string[] = []
+  await page.route('**/api/spot-search/detail-photos', (route) =>
+    route.fulfill({ json: { photos: [] } }),
+  )
+  await page.route('**/api/spot-search/comparison-status', (route) =>
+    route.fulfill({ json: { demo: false, token: 'a'.repeat(64) } }),
+  )
+  await page.route('**/api/spot-search/saved-location', (route) => {
+    const { name, area } = route.request().postDataJSON()
+    names.push(name)
+    return route.fulfill({
+      json: { candidates: [position(name === place.name ? 1 : 2, { address: area })] },
+    })
+  })
+  await seed(page, state)
+  await count(page, 1)
+  expect(names).toEqual(['検証施設2'])
+  await target(page, '行きたい').click()
+  await expect.poll(() => names.length).toBe(2)
+  await count(page, 1)
+  await selectFromList(page, place.name)
+  await page.getByRole('button', { name: '詳細を見る', exact: true }).click()
+  await page.getByRole('button', { name: '行きたいから外す', exact: true }).click()
+  await expect.poll(async () => (await stored(page)).placeLocations.length).toBe(1)
+  await page
+    .locator('.detail-body')
+    .getByRole('button', { name: '行きたいに保存', exact: true })
+    .click()
+  await expect.poll(async () => (await stored(page)).placeLocations.length).toBe(2)
+  expect(names).toEqual(['検証施設2', '検証施設1', '検証施設1'])
+})
